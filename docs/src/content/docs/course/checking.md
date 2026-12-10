@@ -1,0 +1,70 @@
+---
+title: Checking a course
+description: The two commands that check a course, and every error and warning they report.
+---
+
+There are two checks, because there are two kinds of content. Both are run from the root of this repository. Both take one or more course folders, print `ok:` for a clean course, and exit 1 on any error.
+
+```
+cargo run -p anneal-core --bin anneal-validate -- examples/equations
+npm run check:courses -- examples/equations
+```
+
+| Command | What it checks | How |
+| --- | --- | --- |
+| `anneal-validate` | The folder, the headers, the links, and the graph | One pass in the library. It runs no course code. |
+| `check:courses` | The bodies and the components | Checks the components' types, runs the build the app runs, then renders each lesson and question once. |
+
+The app runs the pass and the build when it opens a course. It lists what either found before the first lesson. An error stays on screen and the course does not open. A warning stays on screen and the course opens.
+
+The pass keeps going after a problem, so one bad file does not hide the next.
+
+## Errors from the pass
+
+The app refuses a course with any of these.
+
+The folder:
+
+- `course.toml` missing, not the [record it should be](/course/layout/#coursetoml), another format, or with an `id` that is not usable
+- no topics
+- an `.mdx` file in a group, which is not in any topic
+- a topic with no question
+- two folders that come to the same topic name, or two files that come to the same question
+- a topic inside a topic
+- a folder in `questions/` with no `question.mdx`
+
+A header:
+
+- a header that is not the record on [Topics and questions](/course/topics-and-questions/), or that is opened and never closed
+- a question with no header or no prompt
+- a repeated choice
+- a `custom` question with no component
+- an alias that clashes with a topic or with another alias
+
+A link:
+
+- a link to a file that is not there, or that leaves the course
+- an import of anything but a file of the course, `anneal`, or `react`
+
+The graph:
+
+- a prerequisite or a practiced topic that does not exist, or that is the topic itself
+- the same topic named twice in one list
+- a cycle in the prerequisites, or in the practice edges
+
+## Warnings from the pass
+
+The app accepts these, and the author probably did not mean them.
+
+- a topic with no lesson
+- a practice edge to a topic that is not a direct or indirect prerequisite
+- an image with no description
+- a repeated string in `accept`
+
+## Errors from the build
+
+- a type error in a component, when the course has a `tsconfig.json`. Only `check:courses` finds this. The app removes types without checking them.
+- MDX or a component that does not compile. The message names the file and the line.
+- a component that throws when it is rendered. Only `check:courses` finds this ahead of time. In the app it shows on the card that uses it.
+
+The build reaches every file any lesson can load, so a broken component is found when the course is opened and not when a learner reaches it. [Builder](/reference/builder/) says how.

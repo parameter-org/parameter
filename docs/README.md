@@ -1,6 +1,6 @@
 # Anneal docs
 
-The protocol, the builder and scheduler design, and the notes that are not requirements.
+How to write a course, how to use the app, and how it works. The map of the pages is in `../AGENTS.md`.
 
 ```
 npm install

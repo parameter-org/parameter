@@ -1,5 +1,5 @@
 ---
-title: Attempts
+title: Attempt log
 description: The private log. One JSON object per rated try.
 ---
 
@@ -7,7 +7,7 @@ The attempt log is a file named `attempts.jsonl`. It is the learner's, and it is
 
 The desktop app keeps one log per course in its own data folder. Deleting or replacing the course folder does not touch the log.
 
-A course that sets `id` in `course.toml` keeps its log under that name, at `progress/courses/<id>/attempts.jsonl`. The folder can move, or be cloned again somewhere else, and the progress is still found. A course with no `id` is known only by where its folder is, at `progress/folders/<a hash of the path>/attempts.jsonl`, so moving the folder starts it over.
+[Using the app](/app/using/#where-progress-is-kept) says where each course's log is.
 
 The library itself takes the path of the log as an argument and does not choose one.
 
@@ -46,7 +46,7 @@ The reader uses these field names and ignores extra JSON fields. A missing field
 
 The reader drops a trailing partial line. If the file is non-empty and does not end in a newline, the last line is not an attempt. Empty lines are skipped. Every remaining line must parse.
 
-Replay sorts the parsed attempts by `(at, position in the file)`. Equal timestamps keep the order they were read. After that sort, an `at` later than the app's clock is an error.
+[Replay](/reference/scheduling/#replay) sorts the parsed attempts by `(at, position in the file)`. Equal timestamps keep the order they were read. After that sort, an `at` later than the app's clock is an error.
 
 Shuffling lines that have distinct timestamps does not change the memory or the next question.
 
@@ -65,4 +65,4 @@ Nothing next to the log records how an old line was joined. The path and the cou
 
 The log is the only learner record. Memory is rebuilt by replaying it. Nothing in the course folder stores a memory, a last review, whether a topic is learned, or when it is due.
 
-A reveal is not a line. The app writes a line only for a rated try, and it writes the line the [app](/protocol/app/) page describes.
+A reveal is not a line. The app writes a line only for a rated try, and it writes the line the [app](/reference/app/#grading) page describes.

@@ -7,21 +7,28 @@ export default defineConfig({
 	integrations: [
 		starlight({
 			title: 'Anneal',
-			description: 'The course folder, the attempt log, and the app that replays them.',
+			description: 'A desktop tutor that reads a course folder, asks the next question, and spaces the reviews.',
 			sidebar: [
-				{ label: 'Overview', link: '/' },
+				{ label: 'Start', items: [{ label: 'Overview', link: '/' }, { slug: 'start/first-course' }] },
 				{
-					label: 'Protocol',
+					label: 'Writing a course',
 					items: [
-						{ slug: 'protocol' },
-						{ slug: 'protocol/graph' },
-						{ slug: 'protocol/attempts' },
-						{ slug: 'protocol/app' },
+						{ slug: 'course/layout' },
+						{ slug: 'course/topics-and-questions' },
+						{ slug: 'course/components' },
+						{ slug: 'course/checking' },
 					],
 				},
+				{ label: 'Using the app', items: [{ slug: 'app/using' }] },
 				{
-					label: 'Design',
-					items: [{ slug: 'design/builder' }, { slug: 'design/scheduler' }, { slug: 'design/open' }],
+					label: 'How it works',
+					items: [
+						{ slug: 'reference/scheduling' },
+						{ slug: 'reference/attempts' },
+						{ slug: 'reference/builder' },
+						{ slug: 'reference/app' },
+						{ slug: 'reference/limits' },
+					],
 				},
 			],
 		}),

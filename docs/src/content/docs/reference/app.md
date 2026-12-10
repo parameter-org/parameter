@@ -1,0 +1,96 @@
+---
+title: App
+description: What the desktop app does with a course - opening, grading, and the commands between the page and the process - and how long each takes.
+---
+
+This page is for someone working on the app. [Using the app](/app/using/) is the page for someone studying with it.
+
+The app is two halves. The **process** is Rust, in `src-tauri`. It holds the open course and calls the library. The **page** is React, in `src`. It shows cards and compiles MDX. They talk through the commands below.
+
+```
+course folder ─┐
+               ├─▶ library (anneal-core) ─▶ process (src-tauri) ◀── commands ──▶ page (src)
+attempt log ───┘        validate, schedule,     holds the open course,              shows cards,
+                        build, grade            serves course://                    compiles MDX
+```
+
+## Opening a course
+
+`open_example` opens a course that ships with the app, `open_course` opens a folder the person chose, and `reopen_course` opens the one that was open last.
+
+1. The library reads the folder in [one pass](/course/checking/) and returns everything it found. With an error, the course does not open. The same lines are printed to the process's stderr.
+2. The process reads the [retention target](/app/using/#retention) and the course's [log](/reference/attempts/), and replays the log once.
+3. The page asks for the MDX with `course_mdx`, compiles it, and sends it back with `course_build`. The library links and builds the rest, as [Builder](/reference/builder/) describes. A file that does not build is an error like any other.
+
+After that the course is held in memory: its files read, its graph built, its log replayed, and every module built. The course folder is not read again for a step or an answer, and the log is not replayed again.
+
+The page shows one course for as long as it lives. Choosing another course opens it and reloads the page, so no module of the course before it is still loaded.
+
+The library takes the log's path and the retention target as arguments and reads neither from a place of its own. The process chooses both, in `src-tauri/src/settings.rs` and `commands.rs`.
+
+## A step
+
+`current_step` asks the [scheduler](/reference/scheduling/#the-next-question) for the next question, with the system time in unix seconds as the clock. The step holds:
+
+- the kind, `teach` or `review`
+- the topic, its title, and whether it has a lesson and whether to show it first
+- the course paths of the lesson's file and the prompt's file. The page loads both by path, so no source is sent.
+- the question path
+- the check: `exact`, `choice` with its choice strings, `self`, or `custom`. The answer key for `exact` and `choice` stays in the process until a reveal or a graded outcome.
+- `refreshes`, the successes so far, the attempts so far, and how many successes a topic needs
+
+## Grading
+
+`submit_attempt` takes a reply for the question the scheduler just returned. A reply for any other question is an error. The reply carries the question path, whether this is a reveal, optional text, an optional choice, and an optional rating.
+
+A reveal appends nothing. The outcome says nothing was logged and returns the answer or the criterion. The page does not offer a reveal on a `custom` question, where the component holds its own answer.
+
+Otherwise, by the question's [check](/course/topics-and-questions/#question-file):
+
+- `exact` requires non-empty text. The process [compares](/course/topics-and-questions/#how-a-typed-answer-is-compared) it with each accepted string and ignores any rating on the reply. A match is Good. Anything else is Again.
+- `choice` requires a choice. The process compares it with the answer the same way and ignores any rating on the reply. A match is Good. Anything else is Again.
+- `self` is two steps. A reply with text and no rating appends nothing and returns the criterion, so the person can see it. A later reply that carries a rating appends it.
+- `custom` requires a rating. It comes from a component in the prompt, which calls `submit(rating)`. The page takes a report only from the question that is on screen, and only once.
+
+A graded reply appends one line to the log, flushes it to disk, and adds the attempt to the replay the course holds. The outcome says whether a line was written, the rating if one was, whether an `exact` or `choice` answer was correct, and the criterion text when there is one.
+
+## The commands
+
+| Command | Does |
+| --- | --- |
+| `list_examples` | The courses that ship with the app. |
+| `open_example`, `open_course`, `reopen_course` | Open a course, as above. Each returns what the pass found. |
+| `close_course` | Forgets the open course. |
+| `course_snapshot` | The course's title and a [label](/app/using/#topic-labels) for each topic. |
+| `course_mdx`, `course_build` | The two halves of the build. |
+| `current_step`, `submit_attempt` | A step and a reply. |
+| `register_app_modules` | Tells the process which modules the page provides to a course. |
+
+The types of everything that crosses this boundary are written once, in Rust. `cargo test` writes the matching TypeScript into `src/bindings`. The JSON uses camelCase names. The log file does not.
+
+Course files reach the page over the `course://` scheme, and not through a command. [Builder](/reference/builder/#serving) describes it.
+
+## The session screen
+
+The page is a column of cards in `src/Session.tsx`. The keys it keeps for itself are listed on [Using the app](/app/using/#keys).
+
+A component in a lesson or a question is part of the page. It gets the pointer and the trackpad on its own elements with nothing in between. For the keyboard it calls `useKeys`, and gets each key press before the app's shortcuts while its card is the current one. A key with Cmd or Ctrl held, and typing in a text field, are never passed on.
+
+## How long things take
+
+`cargo run --release -p anneal-core --example bench` writes courses and logs of several sizes and times the parts a learner waits on. On 2026-12-02, on an Apple M-series laptop:
+
+| Topics | Attempts | Open the course | Build components | Next step | Answer and next step |
+| --- | --- | --- | --- | --- | --- |
+| 50 | 1,000 | 5 ms | 1 ms | 0.04 ms | 11 ms |
+| 500 | 10,000 | 51 ms | 11 ms | 0.5 ms | 15 ms |
+| 500 | 100,000 | 94 ms | 11 ms | 0.5 ms | 21 ms |
+| 2,000 | 100,000 | 258 ms | 48 ms | 2 ms | 20 ms |
+
+Opening is reading every file of the course, then one replay. An answer is almost all the write to disk: the line is flushed before the answer counts.
+
+The table leaves out compiling MDX, which the page does. `npm run check:app` prints how long the real window took to reach the first card. For the Intervals example in a development build that is about 80 ms.
+
+## Checking the app
+
+`npm run check:app` starts the real app with no course open, chooses the example course, goes from the first lesson to the first question, answers it, and exits with what it saw. It is the check that the chooser, the page, the course scheme, and the session work together. It keeps its progress in a temporary folder, and it is only in a development build. The script is `src/smoke.ts`.

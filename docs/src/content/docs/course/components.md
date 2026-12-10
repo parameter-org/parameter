@@ -1,0 +1,109 @@
+---
+title: Components and media
+description: Linking to components, snippets, images, sound, and video, and the anneal module a component uses to report a rating and read the keyboard.
+---
+
+The body of a lesson or a question is MDX, so it can import a React component and use it beside the text. This page covers what a body can link to, and what the app gives a component.
+
+```mdx
+import Balance from "./Balance"
+import BothSides from "@course/snippets/both-sides.mdx"
+
+![A balance with a pan on each side, level](scale.svg)
+
+<Balance left="x + 5" right="2 + 5" />
+
+<BothSides />
+```
+
+## Links
+
+A file links to another file the ordinary way.
+
+| Written as | Leads to |
+| --- | --- |
+| `./Balance`, `scale.svg` | a file beside the file the link is written in |
+| `../Balance`, `../../Balance` | a file further up |
+| `@course/components/Listen` | a file from the course root, wherever the link is written |
+| `anneal` | what the app provides to a course |
+| `react` | React, which the app provides |
+
+A link is a path on disk, with its numbers: `../../01-foundations/02-equality/Balance`. It is not a topic name. For something more than one topic uses, `@course/` keeps the link the same when a folder is renumbered.
+
+Two limits. A link stays inside the course folder and does not enter a hidden folder. And nothing else can be imported: there are no packages to install, so a course is only its own folder. A course that needs a library carries the library's code as its own files.
+
+## What a link can lead to
+
+- **A component**: a `.tsx`, `.ts`, `.jsx`, or `.js` file, written for React. The extension may be left off. A component may import other components by the same rules, with `import` or with `import()`. An `import()` names its file as a plain string, so the build can follow it.
+- **A snippet**: another `.mdx` file, used like a component. The extension is written. Name it with a leading `_` when it sits where it could be taken for a question.
+- **An image, a sound, or a video**: shown with Markdown's image syntax, `![description](file)`. A sound or a video becomes a player. Write a description between the square brackets. An image without one is a warning. A component can also import a media file, and gets its address as the default export.
+
+## The `anneal` module
+
+A component imports three things from `anneal`.
+
+| Name | What it is |
+| --- | --- |
+| `Rating` | `Rating.Again`, `Rating.Hard`, `Rating.Good`, `Rating.Easy`: the numbers 1 through 4. |
+| `useAttempt()` | `submit(rating)` reports how the question went. It counts once, and only for the question on screen. `done` is true once the question has been answered, and always true in a lesson, where nothing is rated. |
+| `useKeys(handler)` | The handler gets each key press while this component's card is the current one, before the app's own shortcuts. Returning true takes the key. Typing in a text field is never passed on. |
+
+The one description of the module is `types/anneal.d.ts` in this repository.
+
+A component that reports a rating belongs in a question whose check is [`custom`](/course/topics-and-questions/#question-file):
+
+```tsx
+import { Rating, useAttempt, useKeys } from "anneal"
+
+export default function Pick({ options, answer }) {
+  const { submit, done } = useAttempt()
+  const pick = (option) => submit(option === answer ? Rating.Good : Rating.Again)
+
+  // A digit picks the option in that place.
+  useKeys((event) => {
+    const option = options[Number(event.key) - 1]
+    if (done || !option) return false
+    pick(option)
+    return true
+  })
+
+  return options.map((option) => (
+    <button key={option} disabled={done} onClick={() => pick(option)}>
+      {option}
+    </button>
+  ))
+}
+```
+
+The pointer and the trackpad need nothing from `anneal`. A component is part of the page, and gets those events on its own elements.
+
+A component can use state and effects as in any React app. It gets the app's copy of React, so a course does not carry its own.
+
+A component that throws while it is shown is reported on its own card, and the session goes on.
+
+## Trust
+
+A component runs with the app's own privileges. A course is code, in the way a browser extension is, and opening a course from someone else means trusting them. The app does not sandbox a course and does not yet ask before it opens one.
+
+## Editor support
+
+A course can carry a `tsconfig.json`, which tells an editor what `@course/` means and that components are React. It also lists `anneal.d.ts`, the description of the `anneal` module. The examples point at `types/anneal.d.ts` in this repository, and a course kept somewhere else copies it. Without these an editor marks correct components as errors.
+
+```json
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "paths": { "@course/*": ["./*"] }
+  },
+  "include": ["**/*.ts", "**/*.tsx", "anneal.d.ts"]
+}
+```
+
+The build only removes types and does not check them. [`npm run check:courses`](/course/checking/) does, for a course that has a `tsconfig.json`.

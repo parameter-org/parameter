@@ -42,14 +42,14 @@ accept = ["660", "660 Hz"]
 A note is 440 Hz. What frequency is a perfect fifth higher?
 ```
 
-The layout is described once, in [the course layout](docs/src/content/docs/protocol/graph.md). The app builds a course when it opens it, and [the builder](docs/src/content/docs/design/builder.md) says how. Check a course with both of these. The first reads the headers and the graph. The second builds and renders every lesson and question.
+[Your first course](docs/src/content/docs/start/first-course.md) writes one from nothing. The layout is described once, in [Layout and names](docs/src/content/docs/course/layout.md). The app builds a course when it opens it, and [the builder](docs/src/content/docs/reference/builder.md) says how. Check a course with both of these. The first reads the headers and the graph. The second builds and renders every lesson and question.
 
 ```
 cargo run -p anneal-core --bin anneal-validate -- examples/intervals
 npm run check:courses -- examples/intervals
 ```
 
-Progress is one log per course, one line per rated attempt, kept in the app's own data folder and not in the course. It is described in [attempts](docs/src/content/docs/protocol/attempts.md).
+Progress is one log per course, one line per rated attempt, kept in the app's own data folder and not in the course. It is described in [the attempt log](docs/src/content/docs/reference/attempts.md).
 
 ## Checks
 
@@ -68,8 +68,12 @@ npm run check:app               start the real app, choose a course, go through 
 
 `npm run docs` serves the docs site in `docs/`.
 
-- [The protocol](docs/src/content/docs/protocol/index.md): the course folder, the attempt log, and what an app does with them.
-- [The scheduler](docs/src/content/docs/design/scheduler.md): why the next question is chosen the way it is.
+- [Writing a course](docs/src/content/docs/start/first-course.md): a walkthrough, then the layout, the headers, components, and the checks.
+- [Using the app](docs/src/content/docs/app/using.md): keys, labels, retention, and where progress is kept.
+- [Scheduling](docs/src/content/docs/reference/scheduling.md): how the next question is chosen, and why.
+- [Limits and what is next](docs/src/content/docs/reference/limits.md): what is not built.
+
+[AGENTS.md](AGENTS.md) maps the repository and says which page holds which rule, for anyone changing the code.
 
 ## Retention
 

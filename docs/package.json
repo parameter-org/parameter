@@ -1,6 +1,6 @@
 {
   "name": "anneal-docs",
-  "description": "Anneal protocol and design notes",
+  "description": "Anneal documentation",
   "type": "module",
   "version": "0.0.1",
   "scripts": {

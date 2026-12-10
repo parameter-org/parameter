@@ -5,7 +5,13 @@ description: How the app turns the files of a course into what a learner sees.
 
 A course is source: MDX files and the components they import. The app builds it. An author does not run a build, and a course folder never holds built files.
 
-The [course layout](/protocol/graph/) page says what a course may contain. This page says what happens to it.
+[Layout and names](/course/layout/) and [Components and media](/course/components/) say what a course may contain. This page says what happens to it.
+
+```
+topic.mdx, question.mdx ──▶ MDX compiler (in the page) ──┐
+                                                         ├──▶ link (library) ──▶ modules in memory ──▶ course://localhost/<path>
+Balance.tsx, Listen.tsx ──▶ oxc (in the library) ────────┘
+```
 
 ## The shape of it
 
@@ -91,10 +97,10 @@ There is an MDX compiler written in Rust, `mdxjs`. It would put the whole build 
 
 `npm run check:courses -- <course>` runs the build without the app. It first checks the types of the course's components, when the course has a `tsconfig.json`. Node then compiles the MDX with the same compiler and the same options, from `src/mdx.ts`. The library links it, compiles the components, and writes each module to a folder as a file, with every import a relative path. Node then imports each lesson and prompt and renders it once. An author, or a script that publishes a course, can run it to find a broken lesson before the app does.
 
-`npm run check:app` starts the real app with no course open, chooses the example course, goes from the first lesson to the first question, answers it, and exits with what it saw. It is the check that the chooser, the page, the course scheme, and the session work together. It keeps its progress in a temporary folder, and it is only in a development build.
-
 ## What this does not do
 
 - **Packages.** There is no install step, so a course cannot import from npm. A course that needs a library carries the library's code as its own files.
-- **Sandboxing.** A course's modules run in the page with the app. Opening a course is trusting it. The app opens the courses that ship with it and any folder the person chooses, and it does not yet ask before it opens one.
-- **Keeping a build between runs.** The course is built again each time the app opens it. The build is the MDX compiler over each body and a fast native compiler over each component, and nothing is written to disk.
+- **Sandboxing.** A course's modules run in the page with the app. Opening a course is trusting it.
+- **Keeping a build between runs.** The course is built again each time the app opens it, and nothing is written to disk.
+
+[Limits and what is next](/reference/limits/) says what each of these would take.

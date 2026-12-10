@@ -1,0 +1,195 @@
+---
+title: Your first course
+description: Write a two-topic course, check it, and open it in the app.
+---
+
+This page builds a small course about percentages. It has two topics, four questions, and one component. It takes about ten minutes. The commands are run from the root of this repository, after `npm install`.
+
+A finished course to read alongside is `examples/intervals`.
+
+## 1. The folder
+
+Make a folder anywhere. Give it a `course.toml` and one folder per topic.
+
+```
+percent/
+  course.toml
+  topics/
+    01-percent-of/
+      topic.mdx
+      questions/
+        ten-percent.mdx
+        a-quarter.mdx
+    02-discount/
+      topic.mdx
+      questions/
+        explain.mdx
+```
+
+`course.toml`:
+
+```toml
+format = 3
+title = "Percentages"
+```
+
+The number in front of a folder orders it. It is not part of the topic's name: the two topics are `percent-of` and `discount`.
+
+## 2. A topic
+
+`topics/01-percent-of/topic.mdx` is the lesson. The header between the `+++` lines is data. Everything after it is what the learner reads.
+
+```mdx
++++
+title = "A percent of a number"
++++
+
+Percent means out of a hundred. To take 10% of a number, divide it by 10. To take 1%, divide it by 100.
+
+Worked example: 10% of 80 is 8, so 30% of 80 is three of those, 24.
+```
+
+## 3. Two questions
+
+A question is a file in the topic's `questions/` folder. Its header says how the answer is checked, and its body is the prompt.
+
+`questions/ten-percent.mdx` takes a typed answer:
+
+```mdx
++++
+[check]
+kind = "exact"
+accept = ["6"]
++++
+
+What is 10% of 60?
+```
+
+`questions/a-quarter.mdx` shows one button per choice:
+
+```mdx
++++
+[check]
+kind = "choice"
+choices = ["20", "25", "40"]
+answer = "25"
++++
+
+What is 25% of 100?
+```
+
+## 4. A second topic that depends on the first
+
+`topics/02-discount/topic.mdx`:
+
+```mdx
++++
+title = "A discount"
+requires = ["percent-of"]
+practice = ["percent-of"]
++++
+
+A discount is a percent taken off. Work out the percent of the price, then subtract it.
+
+Worked example: 20% off 50 is 50 − 10, which is 40.
+```
+
+The two keys are the two edges of the course graph.
+
+```
+percent-of ──── requires ───▶ discount        discount is not taught until percent-of is learned
+percent-of ◀─── practice ──── discount        a right answer on discount also reviews percent-of
+```
+
+`questions/explain.mdx` asks the learner to grade themself against a criterion:
+
+```mdx
++++
+[check]
+kind = "self"
+criterion = "Take the percent of the price, then subtract it from the price."
++++
+
+In one sentence, how do you work out a price after a discount?
+```
+
+## 5. Check it
+
+```
+cargo run -p anneal-core --bin anneal-validate -- path/to/percent
+npm run check:courses -- path/to/percent
+```
+
+Each prints `ok:` and the folder. The first reads the headers and the graph. The second builds and renders every lesson and question. A mistake is reported with the file it is in. [Checking a course](/course/checking/) lists what each can report.
+
+## 6. Open it
+
+```
+npm run tauri dev
+```
+
+Choose **Open a course folder…** and pick `percent`. The app shows the first lesson, then its questions. A topic is learned after three right answers, and then `discount` is taught.
+
+## 7. A question with a component
+
+A question can be anything a React component can draw. When a question needs files of its own, it becomes a folder with the same name, holding `question.mdx`.
+
+```
+topics/02-discount/questions/
+  explain.mdx
+  pick-the-price/
+    question.mdx
+    Pick.tsx
+```
+
+`pick-the-price/question.mdx`:
+
+```mdx
++++
+[check]
+kind = "custom"
++++
+
+import Pick from "./Pick"
+
+A coat costs 80. It is 25% off. What do you pay?
+
+<Pick options={["55", "60", "65"]} answer="60" />
+```
+
+`pick-the-price/Pick.tsx` reports the rating with `submit`:
+
+```tsx
+import { Rating, useAttempt } from "anneal";
+
+export default function Pick({ options, answer }: { options: string[]; answer: string }) {
+  const { submit, done } = useAttempt();
+  return (
+    <p>
+      {options.map((option) => (
+        <button key={option} disabled={done} onClick={() => submit(option === answer ? Rating.Good : Rating.Again)}>
+          {option}
+        </button>
+      ))}
+    </p>
+  );
+}
+```
+
+Run the two checks again. In the app, choose **Courses** and open the folder again to see the change.
+
+## 8. Keep progress when the folder moves
+
+Without a name of its own, a course is known by where its folder is, and moving the folder starts its progress over. Give it an `id` in `course.toml` and the progress follows the course.
+
+```toml
+format = 3
+id = "yourname/percent"
+title = "Percentages"
+```
+
+## Next
+
+- [Layout and names](/course/layout/): groups, drafts, renaming a topic without losing progress.
+- [Topics and questions](/course/topics-and-questions/): every header field, and how a typed answer is compared.
+- [Components and media](/course/components/): images, sound, shared components, the keyboard, and editor setup.

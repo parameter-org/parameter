@@ -1,31 +1,34 @@
 ---
 title: Anneal
-description: A course folder, a private attempt log, and an app that replays both.
+description: A desktop tutor that reads a course folder, asks the next question, and spaces the reviews.
 ---
 
-Anneal is a course folder plus a private log of attempts. A lesson and a question are MDX files, so a course can show and ask anything a component can draw, and each file starts with a small header of data that says where it sits in the graph and how it is graded. The app replays the log and asks the next question. It does not store a memory, a due date, or a completion flag.
+Anneal is a desktop app that teaches from a course folder. It shows a lesson, asks a question, and brings each topic back just before it would be forgotten.
 
-The reference implementation is the Rust library `crates/anneal-core`. The desktop app in this repository is one program that follows it. Another could be written against the same pages.
+Three things make it up:
 
-## What to read
+- **A course** is a folder of MDX files. Each topic has a lesson and some questions. A short header on each file says what the topic requires and how a question is graded. The rest of the file can show anything a React component can draw.
+- **A log** is one private file per course, with one line per rated answer. It is the only record of the learner.
+- **The app** replays the log against the course and chooses the next question. Memory is [FSRS](https://github.com/open-spaced-repetition/fsrs-rs). The app stores no due date and no completion flag: it works them out from the log each time.
 
-The [protocol](/protocol/) is the requirement. A course, a log, or an app conforms when it matches those pages.
+## Where to go
 
-The [builder](/design/builder/) explains how the app turns a course into what a learner sees.
-
-The [scheduler](/design/scheduler/) explains what is FSRS and what the course graph adds to it. It is not a second set of requirements.
-
-[Not in the protocol](/design/open/) lists decisions that are written down so they can be audited, and that the library does not implement.
-
-## Repository
-
-| Path | What it is |
+| You want to | Read |
 | --- | --- |
-| `crates/anneal-core` | The library: the scheduler, the one pass that reads and validates a course, the [builder](/design/builder/), and the `anneal-validate` command. |
-| `src` and `src-tauri` | The desktop app. `src-tauri/src/protocol.rs` serves the open course to the page. `src/bindings` is written by `cargo test` from the Rust types the two halves exchange. |
-| `types/anneal.d.ts` | The description of the `anneal` module a course imports. |
-| `scripts/render-courses.tsx` | Builds and renders every lesson and question of a course, outside the app. |
-| `examples` | Courses. `intervals` and `equations`. |
-| `docs` | This site. |
+| Write a course for the first time | [Your first course](/start/first-course/) |
+| Know where a file goes and what it is called | [Layout and names](/course/layout/) |
+| Know what a header may hold, and how an answer is graded | [Topics and questions](/course/topics-and-questions/) |
+| Draw or ask something Markdown cannot | [Components and media](/course/components/) |
+| Find out why a course will not open | [Checking a course](/course/checking/) |
+| Study with the app, move your progress, or change how often it reviews | [Using the app](/app/using/) |
+| Know why a question was chosen | [Scheduling](/reference/scheduling/) |
+| Read or write the log | [Attempt log](/reference/attempts/) |
+| Know how a course becomes what is on screen | [Builder](/reference/builder/) |
+| Work on the app itself | [App](/reference/app/) |
+| Know what is missing | [Limits and what is next](/reference/limits/) |
 
-Run the app from the repository root with `npm install` and `npm run tauri dev`. Run this site with `npm run docs`.
+## One place for each rule
+
+Each rule is on one page, and other pages link to it. The header fields are on [Topics and questions](/course/topics-and-questions/). How memory is replayed and how the next question is chosen are on [Scheduling](/reference/scheduling/). The log's format is on [Attempt log](/reference/attempts/).
+
+Those three, with [Layout and names](/course/layout/) and the grading rules on [App](/reference/app/#grading), are what a second app would have to match. Given the same folder, the same log, the same clock, and the same retention target, it would return the same memory and the same next question. The Rust library `crates/anneal-core` is the reference for all of them.
