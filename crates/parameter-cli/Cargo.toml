@@ -1,9 +1,12 @@
 [package]
 name = "parameter-cli"
-description = "The parameter command: check and build a course"
+description = "The parameter command: create, check, and build Parameter courses"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+# What `cargo package` takes: the code, the template a new course is made
+# from, and the generated assets.
+include = ["src/**", "template/**", "assets/**", "Cargo.toml"]
 
 [[bin]]
 name = "parameter"
@@ -12,6 +15,7 @@ path = "src/main.rs"
 [dependencies]
 parameter-course.workspace = true
 parameter-compiler.workspace = true
+clap = { version = "4.6", features = ["derive"] }
 serde.workspace = true
 serde_json.workspace = true
 

@@ -4,7 +4,7 @@ use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use parameter_compiler::{Addresses, CompiledMdx, build_course};
-use parameter_course::{Course, CourseBody, Diagnostic, FileKind, Severity, load_course};
+use parameter_course::{Course, CourseBody, Diagnostic, FileKind, MANIFEST, Severity, load_course};
 use parameter_study::{CourseSnapshot, Outcome, Reply, Session, Step};
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
 use serde::Serialize;
@@ -96,25 +96,11 @@ pub fn encode(path: &str) -> String {
 /// Where a course's progress is kept: in the app's own data folder. A course
 /// folder is only source.
 ///
-/// A course that names itself with `id` in `course.toml` keeps its progress
-/// under that name, wherever its folder is. A course with no `id` is known
-/// only by where its folder is, so moving the folder starts it over.
+/// Progress is kept under the course's `name`, from `parameter.toml`, so it
+/// is found wherever the course's folder is.
 fn log_path(app: &AppHandle, course: &Course) -> Result<PathBuf, String> {
     let base = settings::data_dir(app)?.join("progress");
-    let root = &course.root;
-    let folder = match &course.id {
-        Some(id) => base.join("courses").join(id),
-        None => {
-            // FNV-1a, which gives the same name on every run and every build.
-            let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
-            for byte in root.to_string_lossy().bytes() {
-                hash ^= u64::from(byte);
-                hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
-            }
-            base.join("folders").join(format!("{hash:016x}"))
-        }
-    };
-    Ok(folder.join("attempts.jsonl"))
+    Ok(base.join("courses").join(&course.manifest.name).join("attempts.jsonl"))
 }
 
 /// The courses that ship with the app. A development build reads them from
@@ -192,7 +178,7 @@ pub fn open_example(name: String, app: AppHandle, open: State<Open>) -> Result<V
         return Err("Unknown example course.".into());
     }
     let root = examples_dir(&app)?.join(&name);
-    if !root.join("course.toml").is_file() {
+    if !root.join(MANIFEST).is_file() {
         return Err(format!("The {name} example is not in this build."));
     }
     open_root(&app, &open, &root)
@@ -257,7 +243,7 @@ pub fn course_mdx(open: State<Open>) -> Result<Vec<CourseBody>, String> {
 #[tauri::command]
 pub fn course_build(compiled: Vec<CompiledMdx>, open: State<Open>) -> Result<Vec<Diagnostic>, String> {
     with_open(&open, |open| {
-        let built = build_course(&open.session.course().root, compiled, &Web);
+        let built = build_course(open.session.course(), compiled, &Web);
         print(&built.failures);
         open.modules = built.modules;
         Ok(built.failures)
@@ -297,7 +283,7 @@ mod tests {
 
     #[test]
     fn a_course_path_is_escaped_for_a_url() {
-        assert_eq!(encode("topics/a b/Pick.tsx"), "topics/a%20b/Pick.tsx");
-        assert_eq!(encode("topics/é/x_y-z~.mdx"), "topics/%C3%A9/x_y-z~.mdx");
+        assert_eq!(encode("src/a b/Pick.tsx"), "src/a%20b/Pick.tsx");
+        assert_eq!(encode("src/é/x_y-z~.mdx"), "src/%C3%A9/x_y-z~.mdx");
     }
 }

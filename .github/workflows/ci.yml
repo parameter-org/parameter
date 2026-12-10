@@ -33,7 +33,13 @@ jobs:
       - run: npm run check
       - run: npm test
       - run: npm run build
-      - run: npm run check:courses -- examples/intervals examples/equations
+      # The parameter binary carries files generated from packages/course. A
+      # difference means they were changed without being generated again.
+      - run: npm run build:cli-assets
+      - run: git diff --exit-code -- crates/parameter-cli/assets
+      # Every course that ships with the app, checked by the command authors use.
+      - run: cargo run -q -p parameter-cli -- check examples
+      - run: cargo run -q -p parameter-cli -- build examples --out "$RUNNER_TEMP/dist"
 
   docs:
     runs-on: ubuntu-latest

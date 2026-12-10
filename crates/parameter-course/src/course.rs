@@ -7,17 +7,18 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use crate::error::Error;
+use crate::manifest::CourseManifest;
 use crate::parse::{Question, Topic};
 use crate::validate::{self, CourseBody, Diagnostic, Severity};
 
 /// A course that loaded with no error.
 #[derive(Debug, Clone)]
 pub struct Course {
-    /// The folder it was loaded from.
+    /// The folder it was loaded from: where `parameter.toml` is.
     pub root: PathBuf,
-    /// The `id` in `course.toml`, when it has one.
-    pub id: Option<String>,
-    pub title: String,
+    /// What `parameter.toml` says, with what the course takes from its
+    /// workspace filled in.
+    pub manifest: CourseManifest,
     /// Topic name to the topic.
     pub topics: BTreeMap<String, Topic>,
     /// Question name to the question.
@@ -37,16 +38,31 @@ impl Course {
         {
             return (None, diagnostics);
         }
-        let (id, title) = files.course.map(|course| (course.id, course.title)).unwrap_or_default();
+        let Some(manifest) = files.course else {
+            return (None, diagnostics);
+        };
         let course = Self {
             root: root.to_path_buf(),
-            id,
-            title,
+            manifest,
             topics: files.topics,
             questions: files.questions,
             question_order: files.question_order,
         };
         (Some(course), diagnostics)
+    }
+
+    /// The course path of every lesson and every prompt, in path order: the
+    /// bodies a learner can be shown.
+    pub fn body_paths(&self) -> Vec<String> {
+        let lessons = self
+            .topics
+            .values()
+            .filter(|topic| !topic.lesson.is_empty())
+            .map(Topic::lesson_path);
+        let prompts = self.questions.values().map(|question| question.file.clone());
+        let mut paths: Vec<String> = lessons.chain(prompts).collect();
+        paths.sort();
+        paths
     }
 
     /// Every MDX file of the course that has to be compiled: each lesson,
@@ -58,6 +74,6 @@ impl Course {
             .filter(|topic| !topic.lesson.is_empty())
             .map(Topic::lesson_path);
         let prompts = self.questions.values().map(|question| question.file.clone());
-        crate::sources::sources(&self.root, lessons.chain(prompts).collect())
+        crate::sources::sources(&self.root, &self.manifest.src, lessons.chain(prompts).collect())
     }
 }

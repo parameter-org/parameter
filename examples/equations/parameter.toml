@@ -1,0 +1,7 @@
+[course]
+name = "parameter/equations"
+title = "Linear equations"
+description = "Solving for x, from adding integers to an unknown on both sides."
+format.workspace = true
+authors.workspace = true
+license.workspace = true

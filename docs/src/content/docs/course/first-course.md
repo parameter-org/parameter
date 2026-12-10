@@ -3,44 +3,64 @@ title: Your first course
 description: Write a two-topic course, check it, and open it in the app.
 ---
 
-This page builds a small course about percentages. It has two topics, four questions, and one component. It takes about ten minutes. The commands are run from the root of this repository, after `npm install` and [installing the `parameter` command](/course/checking/#getting-the-parameter-command).
+This page builds a small course about percentages. It has two topics, four questions, and one component. It takes about ten minutes. It needs the `parameter` command and Node: see [Installing it](/course/cli/#installing-it).
 
-A finished course to read alongside is `examples/intervals`.
+A finished course to read alongside is `examples/intervals` in this repository.
 
-## 1. The folder
+## 1. Create it
 
-Make a folder anywhere. Give it a `course.toml` and one folder per topic.
+```
+parameter new percent --name yourname/percent --title "Percentages"
+cd percent
+parameter check
+```
+
+`parameter new` writes a small course that already passes every check, so `parameter check` prints that it checked it. Look around it:
 
 ```
 percent/
-  course.toml
-  topics/
-    01-percent-of/
-      topic.mdx
-      ten-percent/
-        question.mdx
-      a-quarter/
-        question.mdx
-    02-discount/
-      topic.mdx
-      explain/
-        question.mdx
+  parameter.toml      the manifest: the course's name and title
+  src/                the course: topics, questions, components
+  tsconfig.json       for an editor
+  parameter.d.ts
+  package.json        TypeScript, for checking components' types
+```
+
+`parameter.toml`:
+
+```toml
+[course]
+name = "yourname/percent"
+title = "Percentages"
+description = ""
+format = 4
+```
+
+The name is how tools and the app know the course, wherever its folder is. The app keeps the learner's progress under it.
+
+Now empty `src/`, and write this course in it instead:
+
+```
+src/
+  01-percent-of/
+    topic.mdx
+    ten-percent/
+      question.mdx
+    a-quarter/
+      question.mdx
+  02-discount/
+    topic.mdx
+    explain/
+      question.mdx
 ```
 
 Two file names do the work. A folder that holds `topic.mdx` is a topic. A folder inside it that holds `question.mdx` is one of its questions. The folder names are yours.
-
-`course.toml`:
-
-```toml
-format = 3
-title = "Percentages"
-```
 
 The number in front of a folder orders it. It is not part of the topic's name: the two topics are `percent-of` and `discount`.
 
 ## 2. A topic
 
-`topics/01-percent-of/topic.mdx` is the lesson. The header between the `+++` lines is data. Everything after it is what the learner reads.
+`src/01-percent-of/topic.mdx` is the lesson. The header between the `+++` lines is data. Everything after it is what the learner reads.
 
 ```mdx
 +++
@@ -83,7 +103,7 @@ What is 25% of 100?
 
 ## 4. A second topic that depends on the first
 
-`topics/02-discount/topic.mdx`:
+`src/02-discount/topic.mdx`:
 
 ```mdx
 +++
@@ -104,7 +124,7 @@ percent-of ──── requires ───▶ discount        discount is not ta
 percent-of ◀─── practice ──── discount        a right answer on discount also reviews percent-of
 ```
 
-`topics/02-discount/explain/question.mdx` asks the learner to grade themself against a criterion:
+`src/02-discount/explain/question.mdx` asks the learner to grade themself against a criterion:
 
 ```mdx
 +++
@@ -119,11 +139,10 @@ In one sentence, how do you work out a price after a discount?
 ## 5. Check it
 
 ```
-parameter check path/to/percent
-npm run check:courses -- path/to/percent
+parameter check
 ```
 
-Each prints `ok:` and the folder. The first reads the headers and the graph. The second builds and renders every lesson and question. A mistake is reported with the file it is in. [Checking a course](/course/checking/) lists what each can report.
+It reads the headers and the graph, then builds and renders every lesson and question. A mistake is reported with the file it is in, and the line when it has one. [Checking a course](/course/checking/) lists what it can report.
 
 ## 6. Open it
 
@@ -138,7 +157,7 @@ Choose **Open a course folder…** and pick `percent`. The app shows the first l
 A question can be anything a React component can draw. A file that only one question uses goes in that question's folder.
 
 ```
-topics/02-discount/
+src/02-discount/
   topic.mdx
   explain/
     question.mdx
@@ -181,20 +200,20 @@ export default function Pick({ options, answer }: { options: string[]; answer: s
 }
 ```
 
-Run the two checks again. In the app, choose **Courses** and open the folder again to see the change.
+Run `parameter check` again. In the app, choose **Courses** and open the folder again to see the change.
 
-## 8. Keep progress when the folder moves
+## 8. Build it
 
-Without a name of its own, a course is known by where its folder is, and moving the folder starts its progress over. Give it an `id` in `course.toml` and the progress follows the course.
-
-```toml
-format = 3
-id = "yourname/percent"
-title = "Percentages"
 ```
+parameter build
+```
+
+This writes the course to `dist/`: a JavaScript module for every lesson, question, and component, and `course.json`, which describes the course. It is what a player other than this app would load. [Builder](/course/builder/#a-built-course) describes it.
 
 ## Next
 
 - [Layout and names](/course/layout/): the three rules, groups, drafts, and renaming a topic without losing progress.
 - [Topics and questions](/course/topics-and-questions/): every header field, and how a typed answer is compared.
 - [Components and media](/course/components/): images, sound, shared components, the keyboard, and editor setup.
+- [The parameter command](/course/cli/): every command and flag.
+- [Several courses in one repository](/course/workspaces/): workspaces.

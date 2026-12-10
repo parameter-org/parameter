@@ -1,12 +1,10 @@
-//! The records of a course: `course.toml`, a topic file, and a question file.
+//! The records in a course's files: a topic file and a question file. The
+//! manifest, `parameter.toml`, is [`crate::manifest`].
 //!
 //! A topic and a question are each one `.mdx` file. The file starts with a
 //! TOML header between two `+++` lines, and the rest is the body. The header
 //! is everything this library needs. The body is MDX, which the app renders
 //! and this library does not parse.
-
-use std::fs;
-use std::path::Path;
 
 use serde::Deserialize;
 
@@ -22,25 +20,18 @@ pub const QUESTION_FILE: &str = "question.mdx";
 pub const APP_MODULES: [&str; 2] = ["parameter", "react"];
 /// The module compiled JSX imports. A course never writes this import.
 pub const JSX_RUNTIME: &str = "react/jsx-runtime";
-/// The course root, for a link that does not depend on where it is written.
+/// The course's source folder, for a link that does not depend on where it is
+/// written.
 pub const COURSE_PREFIX: &str = "@course/";
 /// The extensions tried, in order, for an import that names no extension.
 pub const SOURCE_EXTENSIONS: [&str; 4] = ["tsx", "ts", "jsx", "js"];
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CourseFile {
-    /// A name for the course that stays the same wherever its folder is.
-    /// The app keeps the learner's progress under it.
-    pub id: Option<String>,
-    pub title: String,
-    pub description: String,
-}
-
 #[derive(Debug, Clone, PartialEq)]
 pub struct Topic {
-    /// The topic's name: its path under `topics/`, with order numbers removed.
+    /// The topic's name: its path under the source folder, with order numbers
+    /// removed.
     pub id: String,
-    /// The topic's directory, relative to the course, as it is on disk.
+    /// The topic's folder, relative to the course root, as it is on disk.
     pub dir: String,
     /// The order numbers on the path, outermost first. A directory with no
     /// number sorts after its numbered siblings.
@@ -87,19 +78,6 @@ pub enum Check {
     Custom,
 }
 
-const COURSE_FORMAT: u64 = 3;
-
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct CourseToml {
-    format: u64,
-    #[serde(default)]
-    id: Option<String>,
-    title: String,
-    #[serde(default)]
-    description: String,
-}
-
 #[derive(Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct TopicToml {
@@ -132,40 +110,6 @@ struct CheckToml {
     answer: Option<String>,
     #[serde(default)]
     criterion: Option<String>,
-}
-
-/// Read `course.toml`. The only supported format is 3.
-pub fn load_course(root: &Path) -> Result<CourseFile, Error> {
-    let path = root.join("course.toml");
-    if !path.is_file() {
-        return Err(err("course.toml is missing"));
-    }
-    let text = fs::read_to_string(&path).map_err(|error| err(error.to_string()))?;
-    let parsed: CourseToml =
-        toml::from_str(&text).map_err(|error| err(format!("course.toml is not a course record: {error}")))?;
-    if parsed.format != COURSE_FORMAT {
-        return Err(err(format!(
-            "course.toml format {} is not supported; this app reads format {COURSE_FORMAT}",
-            parsed.format
-        )));
-    }
-    let title = parsed.title.trim().to_string();
-    if title.is_empty() {
-        return Err(err("course.toml has an empty title"));
-    }
-    if let Some(id) = &parsed.id {
-        let plain = |c: char| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | '/');
-        if !valid_id(id) || !id.chars().all(plain) {
-            return Err(err(
-                "course.toml has an unusable id. Use letters, digits, `-`, `_`, `.`, and `/`, as in `someone/intervals`",
-            ));
-        }
-    }
-    Ok(CourseFile {
-        id: parsed.id,
-        title,
-        description: parsed.description.trim().to_string(),
-    })
 }
 
 /// Split a file into its TOML header and its body.

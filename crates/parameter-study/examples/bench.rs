@@ -51,10 +51,14 @@ export default function Widget({ left, right, options = [] }: Props) {
 fn write_course(root: &Path, topics: usize) {
     let _ = fs::remove_dir_all(root);
     fs::create_dir_all(root).unwrap();
-    fs::write(root.join("course.toml"), "format = 3\ntitle = \"Bench\"\n").unwrap();
+    fs::write(
+        root.join("parameter.toml"),
+        "[course]\nname = \"bench\"\ntitle = \"Bench\"\nformat = 4\n",
+    )
+    .unwrap();
     for index in 0..topics {
         let name = |index: usize| format!("g{:03}/t{index:04}", index / 20);
-        let dir = root.join(format!("topics/g{:03}/t{index:04}", index / 20));
+        let dir = root.join(format!("src/g{:03}/t{index:04}", index / 20));
         fs::create_dir_all(&dir).unwrap();
         let header = if index == 0 {
             String::new()
@@ -151,7 +155,7 @@ fn main() {
                 path: body.path,
             })
             .collect();
-        let (built, result) = time(3, || build_course(&root, compiled.clone(), &Flat));
+        let (built, result) = time(3, || build_course(session.course(), compiled.clone(), &Flat));
         assert!(result.failures.is_empty(), "{:?}", result.failures.first());
 
         // A year later, so that there is always something due.

@@ -15,12 +15,12 @@ The app starts by asking for a course: one of the two that ship with it, or any 
 
 ## A course
 
-A course is a folder. A topic is a folder that holds `topic.mdx`, and a question is a folder inside it that holds `question.mdx`. Each of those files starts with a short header of data: what the topic requires, and how a question is graded. The rest of the file is the lesson or the prompt, and it can use components the course brings with it.
+A course is a folder with a `parameter.toml`, which names it, and a `src/` folder, which is the course. In `src/`, a topic is a folder that holds `topic.mdx`, and a question is a folder inside it that holds `question.mdx`. Each of those files starts with a short header of data: what the topic requires, and how a question is graded. The rest of the file is the lesson or the prompt, and it can use components the course brings with it.
 
 ```
-course.toml
-components/                         shared components
-topics/
+parameter.toml                      [course] name, title, format
+src/
+  components/                       shared components
   01-foundations/                   a group
     02-equality/                    a topic: foundations/equality
       topic.mdx                     header, then the lesson
@@ -32,7 +32,7 @@ topics/
         Pick.tsx                    a file only this question uses
 ```
 
-Everything else is the author's to arrange: folders nest freely, and any other file can sit beside the content. A number in front of a folder orders it and is not part of its name. A folder that starts with `_` is a draft, and is not in the course. Links are ordinary relative paths, and `@course/` is the course root.
+Everything else is the author's to arrange: folders nest freely, and any other file can sit beside the content. A number in front of a folder orders it and is not part of its name. A folder that starts with `_` is a draft, and is not in the course. Links are ordinary relative paths, and `@course/` is `src/`. Several courses can share a repository as a workspace, the way crates do in Cargo.
 
 ```mdx
 +++
@@ -44,13 +44,20 @@ accept = ["660", "660 Hz"]
 A note is 440 Hz. What frequency is a perfect fifth higher?
 ```
 
-[Your first course](docs/src/content/docs/course/first-course.md) writes one from nothing. The layout is described once, in [Layout and names](docs/src/content/docs/course/layout.md). The app builds a course when it opens it, and [the builder](docs/src/content/docs/course/builder.md) says how. Check a course with both of these. The first reads the headers and the graph. The second builds and renders every lesson and question.
+## The `parameter` command
 
 ```
-cargo install --path crates/parameter-cli    once: installs the `parameter` command
-parameter check examples/intervals
-npm run check:courses -- examples/intervals
+cargo install --path crates/parameter-cli    once: installs `parameter`
+
+parameter new music-theory      a new course that passes every check
+parameter check                 the folder, the headers, the types, then build and render every lesson
+parameter build                 write the course to dist/, for any player to load
+parameter list                  the courses in a workspace
 ```
+
+Building and rendering lessons needs Node 20 or later. The command carries the MDX compiler itself, so nothing from npm is needed. `parameter check examples` checks both example courses, which are a workspace.
+
+[Your first course](docs/src/content/docs/course/first-course.md) writes one from nothing, and [the parameter command](docs/src/content/docs/course/cli.md) describes every command. The layout is described once, in [Layout and names](docs/src/content/docs/course/layout.md).
 
 Progress is one log per course, one line per rated attempt, kept in the app's own data folder and not in the course. It is described in [the attempt log](docs/src/content/docs/study/attempts.md).
 
@@ -61,7 +68,7 @@ cargo test --workspace          both crates and the app's process
 npm test                        the page's own logic
 npm run check                   the page's types
 npm run lint                    formatting and lint for the page, the scripts, and the example courses
-npm run check:courses -- <dir>  type-check, build, and render every lesson and question of a course
+npm run check:courses           `parameter check` from this repository, on the folder you are in
 npm run check:app               start the real app, choose a course, go through one lesson and one question, and exit
 ```
 

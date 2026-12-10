@@ -14,11 +14,11 @@ It is two systems, kept apart on purpose.
 | What it writes | Nothing. A course folder is only source. | One line in the log for each rated answer |
 | Rust crates | `parameter-course` reads and checks a course. `parameter-compiler` turns it into modules. `parameter-cli` is the command. | `parameter-study` |
 | Other code | `packages/course`: the MDX setup, the course check, and `parameter.d.ts` | The desktop app: `src-tauri` and `src` |
-| Command | `parameter check <course>` | `npm run tauri dev` |
+| Command | `parameter`: `new`, `check`, `build`, `list` | `npm run tauri dev` |
 
 ## The one thing between them
 
-The course side loads a folder into a `Course`: its topics and their edges, each question and its check, and where every lesson and prompt is. The study side takes that `Course`, a log, a clock, and a retention target. It never opens a course file.
+The course side loads a folder, its `parameter.toml` and its `src/`, into a `Course`: its topics and their edges, each question and its check, and where every lesson and prompt is. The study side takes that `Course`, a log, a clock, and a retention target. It never opens a course file.
 
 ```
 course folder ──▶ parameter-course ──▶ Course ──▶ parameter-study ◀── attempt log
@@ -41,11 +41,13 @@ Two things are defined by the course side and used by the study side:
 | You want to | Read |
 | --- | --- |
 | Write a course for the first time | [Your first course](/course/first-course/) |
+| Create, check, or build a course from the command line | [The parameter command](/course/cli/) |
+| Keep several courses in one repository | [Several courses in one repository](/course/workspaces/) |
 | Know where a file goes and what it is called | [Layout and names](/course/layout/) |
 | Know what a body and a header may hold, and how an answer is graded | [Topics and questions](/course/topics-and-questions/) |
 | Draw or ask something Markdown cannot | [Components and media](/course/components/) |
 | Find out why a course will not open | [Checking a course](/course/checking/) |
-| Know how a course becomes modules a page can load | [Builder](/course/builder/) |
+| Know how a course becomes modules a page can load, and what `dist/` holds | [Builder](/course/builder/) |
 
 **Studying**
 

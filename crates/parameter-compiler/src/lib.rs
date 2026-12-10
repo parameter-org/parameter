@@ -30,7 +30,11 @@ use oxc::parser::Parser;
 use oxc::semantic::SemanticBuilder;
 use oxc::span::{SourceType, Span};
 use oxc::transformer::{TransformOptions, Transformer};
-use parameter_course::{Diagnostic, Error, FileKind, Import, Severity, kind_of, resolve_import};
+use parameter_course::{Course, Diagnostic, Error, FileKind, Import, Severity, kind_of, resolve_import};
+
+mod dist;
+
+pub use dist::{AppImports, DESCRIPTION, Dist, write_dist};
 use serde::Deserialize;
 
 fn err(message: impl Into<String>) -> Error {
@@ -68,10 +72,26 @@ pub struct Built {
     pub failures: Vec<Diagnostic>,
 }
 
+/// Where a course's files are: its folder, and its source folder inside it.
+#[derive(Clone, Copy)]
+struct Source<'a> {
+    root: &'a Path,
+    src: &'a str,
+}
+
 /// Build a course from its compiled MDX. Each compiled file is linked, and
 /// every component any of them imports is compiled and linked too, so a
 /// course that builds has every module it will ever ask for.
-pub fn build_course(root: &Path, compiled: Vec<CompiledMdx>, addresses: &dyn Addresses) -> Built {
+pub fn build_course(course: &Course, compiled: Vec<CompiledMdx>, addresses: &dyn Addresses) -> Built {
+    let source = Source {
+        root: &course.root,
+        src: &course.manifest.src,
+    };
+    build(source, compiled, addresses)
+}
+
+fn build(source: Source<'_>, compiled: Vec<CompiledMdx>, addresses: &dyn Addresses) -> Built {
+    let root = source.root;
     let mut built = Built::default();
     let mut failed: BTreeSet<String> = BTreeSet::new();
     // A file to build, and the file that imports it.
@@ -84,7 +104,7 @@ pub fn build_course(root: &Path, compiled: Vec<CompiledMdx>, addresses: &dyn Add
         });
     };
     for file in compiled {
-        match link(root, &file.path, &file.code, addresses) {
+        match link(source, &file.path, &file.code, addresses) {
             Ok(module) => {
                 wanted.extend(module.imports.into_iter().map(|path| (path, file.path.clone())));
                 built.modules.insert(file.path, module.code);
@@ -100,7 +120,7 @@ pub fn build_course(root: &Path, compiled: Vec<CompiledMdx>, addresses: &dyn Add
             continue;
         }
         match kind_of(&path) {
-            Some(FileKind::Script) => match compile_script(root, &path, addresses) {
+            Some(FileKind::Script) => match compile_script(source, &path, addresses) {
                 Ok(module) => {
                     wanted.extend(module.imports.into_iter().map(|next| (next, path.clone())));
                     built.modules.insert(path, module.code);
@@ -191,14 +211,14 @@ struct Module {
 }
 
 /// Compile and link one component: a `.tsx`, `.ts`, `.jsx`, or `.js` file.
-fn compile_script(root: &Path, path: &str, addresses: &dyn Addresses) -> Result<Module, Error> {
+fn compile_script(source: Source<'_>, path: &str, addresses: &dyn Addresses) -> Result<Module, Error> {
     if kind_of(path) != Some(FileKind::Script) {
         return Err(err(format!("`{path}` is not a component")));
     }
-    let source =
-        fs::read_to_string(root.join(path)).map_err(|error| err(format!("`{path}` could not be read: {error}")))?;
-    let script = component_to_script(path, &source)?;
-    link(root, path, &script, addresses)
+    let text = fs::read_to_string(source.root.join(path))
+        .map_err(|error| err(format!("`{path}` could not be read: {error}")))?;
+    let script = component_to_script(path, &text)?;
+    link(source, path, &script, addresses)
 }
 
 /// Remove types and turn JSX into calls. The output is the same module in
@@ -225,7 +245,7 @@ fn component_to_script(path: &str, source: &str) -> Result<String, Error> {
 /// `script` is JavaScript. Every import in it is rewritten to an address
 /// that can be loaded: each `import`, each `export ... from`, and each `import()`. An
 /// import that does not resolve is an error that names it.
-fn link(root: &Path, path: &str, script: &str, addresses: &dyn Addresses) -> Result<Module, Error> {
+fn link(source: Source<'_>, path: &str, script: &str, addresses: &dyn Addresses) -> Result<Module, Error> {
     let allocator = Allocator::default();
     let parsed = Parser::new(&allocator, script, SourceType::mjs()).parse();
     if let Some(problem) = parsed.diagnostics.first() {
@@ -253,7 +273,7 @@ fn link(root: &Path, path: &str, script: &str, addresses: &dyn Addresses) -> Res
     let mut imports = Vec::new();
     // From the end, so the earlier positions stay where they were.
     for (span, specifier) in sources.into_iter().rev() {
-        let address = match resolve_import(root, path, &specifier).map_err(err)? {
+        let address = match resolve_import(source.root, source.src, path, &specifier).map_err(err)? {
             Import::App(module) => addresses.app(path, &module),
             Import::File(found) => {
                 let kind = kind_of(&found)
@@ -309,13 +329,17 @@ mod tests {
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/equations")
     }
 
+    fn at(root: &Path) -> Source<'_> {
+        Source { root, src: "src" }
+    }
+
     #[test]
     fn compiled_mdx_is_linked_to_the_files_it_imports() {
         // What the MDX compiler makes of a lesson: imports kept, JSX turned to calls.
         let script = "import {jsx as _jsx} from \"react/jsx-runtime\";\nimport Balance from \"./Balance\";\nimport BothSides from \"@course/snippets/both-sides.mdx\";\nexport default function MDXContent() { return _jsx(Balance, {}); }\n";
         let module = link(
-            &equations(),
-            "topics/01-foundations/02-equality/topic.mdx",
+            at(&equations()),
+            "src/01-foundations/02-equality/topic.mdx",
             script,
             &Marked,
         )
@@ -323,12 +347,12 @@ mod tests {
         assert!(
             module
                 .code
-                .contains("from \"course:topics/01-foundations/02-equality/Balance.tsx\""),
+                .contains("from \"course:src/01-foundations/02-equality/Balance.tsx\""),
             "{}",
             module.code
         );
         assert!(
-            module.code.contains("from \"course:snippets/both-sides.mdx\""),
+            module.code.contains("from \"course:src/snippets/both-sides.mdx\""),
             "{}",
             module.code
         );
@@ -340,8 +364,8 @@ mod tests {
         assert_eq!(
             module.imports,
             vec![
-                "topics/01-foundations/02-equality/Balance.tsx",
-                "snippets/both-sides.mdx"
+                "src/01-foundations/02-equality/Balance.tsx",
+                "src/snippets/both-sides.mdx"
             ]
         );
     }
@@ -349,8 +373,8 @@ mod tests {
     #[test]
     fn a_component_loses_its_types_and_its_jsx() {
         let module = compile_script(
-            &equations(),
-            "topics/01-foundations/02-equality/04-keep-it-level/Pick.tsx",
+            at(&equations()),
+            "src/01-foundations/02-equality/04-keep-it-level/Pick.tsx",
             &Marked,
         )
         .unwrap();
@@ -368,22 +392,22 @@ mod tests {
     #[test]
     fn a_course_is_built_from_its_compiled_mdx() {
         let script = "import Balance from \"./Balance\";\nimport scale from \"./scale.svg\";\nconst later = () => import('./Balance');\nexport default function MDXContent() { return null; }\n";
-        let lesson = "topics/01-foundations/02-equality/topic.mdx";
-        let built = build_course(
-            &equations(),
+        let lesson = "src/01-foundations/02-equality/topic.mdx";
+        let built = build(
+            at(&equations()),
             vec![
                 CompiledMdx {
                     path: lesson.into(),
                     code: script.into(),
                 },
                 CompiledMdx {
-                    path: "snippets/x.mdx".into(),
+                    path: "src/snippets/x.mdx".into(),
                     code: "import a from \"./gone.mdx\"".into(),
                 },
             ],
             &Marked,
         );
-        let component = "topics/01-foundations/02-equality/Balance.tsx";
+        let component = "src/01-foundations/02-equality/Balance.tsx";
         assert!(built.modules.contains_key(component), "{:?}", built.modules.keys());
         // A dynamic import is linked like any other.
         assert!(
@@ -393,12 +417,12 @@ mod tests {
         );
         assert_eq!(
             built.media.iter().collect::<Vec<_>>(),
-            vec!["topics/01-foundations/02-equality/scale.svg"]
+            vec!["src/01-foundations/02-equality/scale.svg"]
         );
         assert_eq!(built.failures.len(), 1, "{:?}", built.failures);
-        assert_eq!(built.failures[0].path.as_deref(), Some("snippets/x.mdx"));
+        assert_eq!(built.failures[0].path.as_deref(), Some("src/snippets/x.mdx"));
         let computed = link(
-            &equations(),
+            at(&equations()),
             lesson,
             "const name = \"./Balance\"; import(name);",
             &Marked,
@@ -414,14 +438,16 @@ mod tests {
         fs::create_dir_all(dir.join("components")).unwrap();
         let bad = |source: &str| {
             fs::write(dir.join("components/A.tsx"), source).unwrap();
-            compile_script(&dir, "components/A.tsx", &Marked).unwrap_err().message
+            compile_script(at(&dir), "components/A.tsx", &Marked)
+                .unwrap_err()
+                .message
         };
         assert!(bad("export default function A() { return <p> }").contains("line 1"));
         assert!(
             bad("import x from \"lodash\"\nexport default x").contains("`lodash` is not something a course can import")
         );
         assert!(bad("import x from \"./Gone\"\nexport default x").contains("import `./Gone` is missing"));
-        assert!(link(&root, "topics/x/topic.mdx", "import a from \"../../../up\"", &Marked).is_err());
+        assert!(link(at(&root), "src/x/topic.mdx", "import a from \"../../../up\"", &Marked).is_err());
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -429,40 +455,40 @@ mod tests {
     fn a_stylesheet_and_a_data_file_are_modules() {
         let root = std::env::temp_dir().join(format!("parameter-build-kinds-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
-        fs::create_dir_all(root.join("components")).unwrap();
+        fs::create_dir_all(root.join("src/components")).unwrap();
         fs::write(
-            root.join("components/Chart.tsx"),
+            root.join("src/components/Chart.tsx"),
             "import \"./Chart.css\"\nimport points from \"./points.json\"\nexport default function Chart() { return <p className=\"chart\">{points.length}</p> }\n",
         )
         .unwrap();
         fs::write(
-            root.join("components/Chart.css"),
+            root.join("src/components/Chart.css"),
             ".chart { color: var(--parameter-ink); }\n",
         )
         .unwrap();
-        fs::write(root.join("components/points.json"), "[1, 2, 3]\n").unwrap();
+        fs::write(root.join("src/components/points.json"), "[1, 2, 3]\n").unwrap();
         let lesson = CompiledMdx {
-            path: "topics/a/topic.mdx".into(),
+            path: "src/a/topic.mdx".into(),
             code: "import Chart from \"@course/components/Chart\";\nexport default Chart;\n".into(),
         };
-        let built = build_course(&root, vec![lesson.clone()], &Marked);
+        let built = build(at(&root), vec![lesson.clone()], &Marked);
         assert!(built.failures.is_empty(), "{:?}", built.failures);
-        let chart = &built.modules["components/Chart.tsx"];
-        assert!(chart.contains("\"course:components/Chart.css\""), "{chart}");
-        assert!(chart.contains("from \"course:components/points.json\""), "{chart}");
-        let style = &built.modules["components/Chart.css"];
+        let chart = &built.modules["src/components/Chart.tsx"];
+        assert!(chart.contains("\"course:src/components/Chart.css\""), "{chart}");
+        assert!(chart.contains("from \"course:src/components/points.json\""), "{chart}");
+        let style = &built.modules["src/components/Chart.css"];
         assert!(style.contains(".chart { color: var(--parameter-ink); }"), "{style}");
         assert!(style.contains("document.head.append(style)"), "{style}");
-        assert_eq!(built.modules["components/points.json"], "export default [1,2,3];\n");
+        assert_eq!(built.modules["src/components/points.json"], "export default [1,2,3];\n");
 
         // A stylesheet cannot name a file, and data has to be JSON.
         fs::write(
-            root.join("components/Chart.css"),
+            root.join("src/components/Chart.css"),
             ".chart { background: url(grid.png); }\n",
         )
         .unwrap();
-        fs::write(root.join("components/points.json"), "[1, 2,\n").unwrap();
-        let built = build_course(&root, vec![lesson], &Marked);
+        fs::write(root.join("src/components/points.json"), "[1, 2,\n").unwrap();
+        let built = build(at(&root), vec![lesson], &Marked);
         let messages: Vec<&str> = built.failures.iter().map(|f| f.message.as_str()).collect();
         assert!(
             messages

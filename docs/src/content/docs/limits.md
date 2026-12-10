@@ -13,10 +13,22 @@ Everything on this page is not built. Other pages link here instead of saying "n
 | **Opening a course from a link** | A course is a folder on disk. Someone who wants a course from a repository clones it. | Fetching the repository, and the prompt above. |
 | **Packages** | A course imports its own files, `parameter`, and `react`. A course that needs a library carries the code. | An install step, which the format avoids on purpose. |
 | **A stylesheet that names a file, and scoped class names** | A stylesheet's rules apply to the whole page, so a course prefixes its class names. A `url()` to a course file and an `@import` are errors. | Rewriting the addresses in a stylesheet, and CSS modules. |
-| **One command an author can install** | The two checks are run from this repository, one with `cargo` and one with `npm`. | A package that carries the checks and the `parameter` types. |
 | **Maths and code highlighting** | A lesson shows them as plain text, or with a component the course brings. | Plugins for the MDX compiler, which takes them. |
 | **Settings for a group** | A group is a folder and nothing more. It has no title of its own. | A file such as `group.toml`. |
-| **Composing two courses** | Topic names are local to one folder. A course's `id` is used for one thing: where the learner's progress is kept. Nothing lets one course require a topic of another. | Topic names that include the course, and a rule for which version of the other course is meant. |
+| **Composing two courses** | Topic names are local to one course. Nothing lets one course require a topic of another. | Dependencies, below, and topic names that include the course. |
+
+## The `parameter` command and the format
+
+| Not built | What there is now | What it would take |
+| --- | --- | --- |
+| **Dependencies between courses** | A link stays inside its course. Two courses in a [workspace](/course/workspaces/) cannot share a component, so each carries its own copy. | A `[dependencies]` table, as in Cargo: `shared = { path = "../shared" }`, imported as `@shared/components/Listen`. Path dependencies first, then versioned ones and a lockfile. |
+| **Versions and publishing** | A course has a name and no version, and is shared as a folder or a repository. | A `version` in `[course]`, a `parameter package` command with `include` and `exclude`, and a registry. |
+| **A minimum version of the tool** | A course says its `format`, and a tool refuses any other. | A key that says which `parameter` a course needs, like Cargo's `rust-version`. |
+| **Installing the command from a registry** | `cargo install --path crates/parameter-cli`, from this repository. | Publishing the crates, so that `cargo install parameter-cli` works anywhere, and prebuilt binaries. |
+| **Bringing `parameter.d.ts` up to date** | `parameter new` and `parameter init` write it once. An older course keeps the copy it was given. | A command that writes the current one, or `parameter check` noticing that it is old. |
+| **Adding a new course to a workspace's members** | `parameter new` inside a workspace says when the workspace's `members` do not take in the new folder. | Writing the folder into `members`, as `cargo new` does. |
+| **A formatter** | Headers and MDX are written by hand, and nothing makes them consistent. | `parameter fmt`. |
+| **Watching a course while it is written** | `parameter check` is run by hand. | `parameter check --watch`, and a server that shows a lesson as it is saved. |
 
 ## Scheduling
 
@@ -31,5 +43,6 @@ Everything on this page is not built. Other pages link here instead of saying "n
 | Not built | What there is now | What it would take |
 | --- | --- | --- |
 | **Live preview while writing** | The author opens the course again from **Courses** to see a change. | Watching the folder and rebuilding the files that changed. |
+| **Loading a built course** | The app opens a course's folder and builds it. It does not open a `dist/` that `parameter build` wrote. | Reading `course.json` and the modules beside it, which would also let the app open a course from a web address. |
 | **Keeping a build between runs** | The course is built each time it is opened. This is fast for the sizes that exist: see [How long things take](/study/app/#how-long-things-take). | A cache on disk keyed by the contents of each file. It matters only for a course with thousands of files. |
 | **A packaged release** | The app is run from this repository with `npm run tauri dev`. A release build has not been tested. | Building and signing it, and checking that the bundled example courses open. |

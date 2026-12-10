@@ -13,12 +13,12 @@ use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
-use crate::error::{Error, err};
 use crate::files::{FileKind, import_target, kind_of, link_target, resolve};
 use crate::graph::{Edges, check_edges};
+use crate::manifest::{CourseManifest, DEFAULT_SRC, MANIFEST, load_course};
 use crate::parse::{
-    Check, CourseFile, QUESTION_FILE, Question, Reference, TOPIC_FILE, Topic, load_course, load_topic, ordered_name,
-    read_question, references, valid_id,
+    Check, QUESTION_FILE, Question, Reference, TOPIC_FILE, Topic, load_topic, ordered_name, read_question, references,
+    valid_id,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
@@ -57,7 +57,7 @@ impl Report {
 /// The records that parsed.
 #[derive(Default)]
 pub(crate) struct Files {
-    pub course: Option<CourseFile>,
+    pub course: Option<CourseManifest>,
     pub topics: BTreeMap<String, Topic>,
     /// Question name, the topic's name and then the question's path under
     /// the topic, to its record.
@@ -82,32 +82,6 @@ pub fn validate(root: &Path) -> Report {
     Report { diagnostics }
 }
 
-/// Every lesson and prompt of a course that has no errors, in path order.
-pub fn bodies(root: &Path) -> Result<Vec<CourseBody>, Error> {
-    let (files, diagnostics) = read(root);
-    if let Some(first) = diagnostics
-        .iter()
-        .find(|diagnostic| diagnostic.severity == Severity::Error)
-    {
-        return Err(err(first.message.clone()));
-    }
-    let mut found: Vec<CourseBody> = files
-        .topics
-        .values()
-        .filter(|topic| !topic.lesson.is_empty())
-        .map(|topic| CourseBody {
-            path: format!("{}/{TOPIC_FILE}", topic.dir),
-            source: topic.lesson.clone(),
-        })
-        .chain(files.questions.values().map(|question| CourseBody {
-            path: question.file.clone(),
-            source: question.prompt.clone(),
-        }))
-        .collect();
-    found.sort_by(|left, right| left.path.cmp(&right.path));
-    Ok(found)
-}
-
 /// Visit the course. The records are usable when no diagnostic is an error.
 pub(crate) fn read(root: &Path) -> (Files, Vec<Diagnostic>) {
     let mut pass = Pass {
@@ -116,35 +90,46 @@ pub(crate) fn read(root: &Path) -> (Files, Vec<Diagnostic>) {
         diagnostics: Vec::new(),
         placed: BTreeMap::new(),
         aliases: BTreeMap::new(),
+        src: DEFAULT_SRC.to_string(),
     };
     if !root.is_dir() {
         pass.fault(None, format!("{} is not a directory", root.display()));
         return (pass.files, pass.diagnostics);
     }
-    match load_course(root) {
-        Ok(course) => pass.files.course = Some(course),
-        Err(error) => pass.fault(Some("course.toml".into()), error.message),
-    }
-    if root.join("topics").is_dir() {
+    // With no usable manifest, the pass still looks in the default source
+    // folder, so that one problem does not hide the rest.
+    let src = match load_course(root) {
+        Ok(course) => {
+            let src = course.src.clone();
+            pass.files.course = Some(course);
+            src
+        }
+        Err(error) => {
+            pass.fault(Some(MANIFEST.into()), error.message);
+            DEFAULT_SRC.to_string()
+        }
+    };
+    pass.src = src.clone();
+    if root.join(&src).is_dir() {
         for marker in [TOPIC_FILE, QUESTION_FILE] {
-            if root.join("topics").join(marker).is_file() {
+            if root.join(&src).join(marker).is_file() {
                 pass.fault(
-                    Some(format!("topics/{marker}")),
-                    format!("{marker} goes in a folder of its own. `topics/` is where topics are kept"),
+                    Some(format!("{src}/{marker}")),
+                    format!("{marker} goes in a folder of its own inside `{src}/`"),
                 );
             }
         }
-        pass.group("topics", &[], &[]);
+        pass.group(&src, &[], &[]);
         if pass.placed.is_empty() {
             pass.fault(
-                Some("topics".into()),
-                "topics/ has no topics. A topic is a folder that holds topic.mdx".into(),
+                Some(src.clone()),
+                format!("`{src}/` has no topics. A topic is a folder that holds {TOPIC_FILE}"),
             );
         }
     } else {
         pass.fault(
-            Some("topics".into()),
-            "topics/ is missing. A course is a folder of topics.".into(),
+            Some(src.clone()),
+            format!("`{src}/` is missing. It is the folder that holds the course's topics"),
         );
     }
     for (alias, name) in pass.aliases.clone() {
@@ -179,6 +164,8 @@ struct Pass<'a> {
     placed: BTreeMap<String, String>,
     /// Alias to the topic that lists it.
     aliases: BTreeMap<String, String>,
+    /// The source folder, relative to the course root.
+    src: String,
 }
 
 /// A question, before it is read.
@@ -209,7 +196,7 @@ impl Pass<'_> {
         });
     }
 
-    /// A directory above the topics: `topics/` itself, or a group inside
+    /// A folder above the topics: the source folder itself, or a group inside
     /// it. `names` and `numbers` are the path so far, without and with the
     /// order numbers.
     fn group(&mut self, dir: &str, names: &[String], numbers: &[Option<u32>]) {
@@ -223,7 +210,15 @@ impl Pass<'_> {
             }
             let (number, name) = ordered_name(&entry);
             if !valid_id(name) {
-                self.fault(Some(relative), format!("`{entry}` is not a usable name"));
+                // A folder's name is part of a topic's name only when a topic
+                // is in it. Any other folder, of pictures or notes, is the
+                // author's to name.
+                let holds = path.join(TOPIC_FILE).is_file()
+                    || path.join(QUESTION_FILE).is_file()
+                    || !markers_inside(&path).is_empty();
+                if holds {
+                    self.fault(Some(relative), format!("`{entry}` is not a usable name"));
+                }
                 continue;
             }
             let mut names = names.to_vec();
@@ -454,7 +449,7 @@ impl Pass<'_> {
     fn check_references(&mut self, dir: &str, body: &str, file: &str) {
         for reference in references(body) {
             match reference {
-                Reference::Import(specifier) => match import_target(dir, &specifier) {
+                Reference::Import(specifier) => match import_target(&self.src, dir, &specifier) {
                     Ok(None) => {}
                     Ok(Some(path)) => {
                         if resolve(self.root, &path).is_none() {
@@ -467,7 +462,7 @@ impl Pass<'_> {
                     Err(message) => self.fault(Some(file.into()), message),
                 },
                 Reference::Image { address, described } => {
-                    let found = link_target(dir, &address).filter(|path| self.root.join(path).is_file());
+                    let found = link_target(&self.src, dir, &address).filter(|path| self.root.join(path).is_file());
                     if found.is_none() {
                         self.fault(Some(file.into()), format!("image `{address}` is missing"));
                     } else if !matches!(kind_of(&address), Some(FileKind::Media(media)) if media.starts_with("image/")) {
@@ -518,7 +513,7 @@ impl Pass<'_> {
             })
             .collect();
         if let Err(error) = check_edges(&edges) {
-            self.fault(Some("topics".into()), error.message);
+            self.fault(Some(self.src.clone()), error.message);
             return;
         }
         // `practice` says the other topic is taught first. Only `requires`
@@ -603,16 +598,16 @@ fn rel(root: &Path, path: &Path) -> String {
 mod tests {
     use super::*;
 
-    /// Write a topic. `dir` is its folder under `topics/`, as it is on disk.
+    /// Write a topic. `dir` is its folder under `src/`, as it is on disk.
     fn topic(root: &Path, dir: &str, header: &str, lesson: &str) {
-        let dir = root.join("topics").join(dir);
+        let dir = root.join("src").join(dir);
         fs::create_dir_all(&dir).unwrap();
         fs::write(dir.join(TOPIC_FILE), format!("+++\n{header}+++\n\n{lesson}\n")).unwrap();
     }
 
-    /// Write a question. `dir` is its folder under `topics/`, as it is on disk.
+    /// Write a question. `dir` is its folder under `src/`, as it is on disk.
     fn question(root: &Path, dir: &str, check: &str, prompt: &str) {
-        let file = root.join(format!("topics/{dir}/{QUESTION_FILE}"));
+        let file = root.join(format!("src/{dir}/{QUESTION_FILE}"));
         fs::create_dir_all(file.parent().unwrap()).unwrap();
         fs::write(file, format!("+++\n[check]\n{check}+++\n\n{prompt}\n")).unwrap();
     }
@@ -623,7 +618,11 @@ mod tests {
         let root = std::env::temp_dir().join(format!("parameter check-{tag}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
         fs::create_dir_all(&root).unwrap();
-        fs::write(root.join("course.toml"), "format = 3\ntitle = \"Sums\"\n").unwrap();
+        fs::write(
+            root.join(MANIFEST),
+            "[course]\nname = \"sums\"\ntitle = \"Sums\"\nformat = 4\n",
+        )
+        .unwrap();
         topic(&root, "early", "", "Add small numbers.");
         question(&root, "early/01", EXACT, "What is 2 + 3?");
         root
@@ -667,7 +666,7 @@ mod tests {
     #[test]
     fn topics_and_questions_are_found_by_their_file_at_any_depth() {
         let root = course("nested");
-        fs::remove_dir_all(root.join("topics/early")).unwrap();
+        fs::remove_dir_all(root.join("src/early")).unwrap();
         topic(
             &root,
             "02-algebra/01-one-step",
@@ -689,14 +688,14 @@ mod tests {
         question(&root, "01-arithmetic/integers/01", EXACT, "What is 2 + 3?");
         // Anything else is the author's: a snippet, a folder of pictures, notes.
         fs::write(
-            root.join("topics/02-algebra/01-one-step/worked.mdx"),
+            root.join("src/02-algebra/01-one-step/worked.mdx"),
             "A worked example.\n",
         )
         .unwrap();
-        fs::write(root.join("topics/02-algebra/shared.mdx"), "For the group.\n").unwrap();
-        fs::create_dir_all(root.join("topics/02-algebra/01-one-step/weigh-it/pictures")).unwrap();
-        fs::create_dir_all(root.join("topics/02-algebra/01-one-step/pictures")).unwrap();
-        fs::write(root.join("topics/02-algebra/notes.txt"), "Plan.\n").unwrap();
+        fs::write(root.join("src/02-algebra/shared.mdx"), "For the group.\n").unwrap();
+        fs::create_dir_all(root.join("src/02-algebra/01-one-step/weigh-it/pictures")).unwrap();
+        fs::create_dir_all(root.join("src/02-algebra/01-one-step/pictures")).unwrap();
+        fs::write(root.join("src/02-algebra/notes.txt"), "Plan.\n").unwrap();
         // A name that starts with `_` is a draft, and is not read.
         topic(&root, "02-algebra/_fractions", "requires = [\"nowhere\"]\n", "Not yet.");
         question(&root, "02-algebra/01-one-step/_draft", "kind = \"nothing\"\n", "Later.");
@@ -708,7 +707,7 @@ mod tests {
             vec!["algebra/one-step", "arithmetic/integers"]
         );
         let one_step = &files.topics["algebra/one-step"];
-        assert_eq!(one_step.dir, "topics/02-algebra/01-one-step");
+        assert_eq!(one_step.dir, "src/02-algebra/01-one-step");
         assert_eq!(one_step.order, vec![2, 1]);
         assert_eq!(files.topics["arithmetic/integers"].order, vec![1, u32::MAX]);
         // Numbered first, in number order, then by name.
@@ -724,15 +723,15 @@ mod tests {
         );
         assert_eq!(
             files.questions["algebra/one-step/harder/negatives"].file,
-            "topics/02-algebra/01-one-step/03-harder/01-negatives/question.mdx"
+            "src/02-algebra/01-one-step/03-harder/01-negatives/question.mdx"
         );
         assert_eq!(
             files.questions["arithmetic/integers/01"].file,
-            "topics/01-arithmetic/integers/01/question.mdx"
+            "src/01-arithmetic/integers/01/question.mdx"
         );
-        let found = bodies(&root).unwrap();
+        let found = crate::Course::load(&root).0.unwrap().body_paths();
         assert_eq!(found.len(), 8);
-        assert_eq!(found[0].path, "topics/01-arithmetic/integers/01/question.mdx");
+        assert_eq!(found[0], "src/01-arithmetic/integers/01/question.mdx");
         let _ = fs::remove_dir_all(&root);
     }
 
@@ -777,8 +776,8 @@ mod tests {
             "kind = \"choice\"\nchoices = [\"5\", \"5\"]\nanswer = \"5\"\naccept = [\"5\"]\n",
             "Which?",
         );
-        fs::create_dir_all(root.join("topics/empty")).unwrap();
-        fs::write(root.join("topics/empty/topic.mdx"), "Nothing to ask.\n").unwrap();
+        fs::create_dir_all(root.join("src/empty")).unwrap();
+        fs::write(root.join("src/empty/topic.mdx"), "Nothing to ask.\n").unwrap();
         expect(
             &root,
             &["does not use `accept`", "repeats choice", "`empty` has no questions"],
@@ -790,22 +789,22 @@ mod tests {
     #[test]
     fn a_link_has_to_lead_to_a_course_file() {
         let root = course("links");
-        fs::create_dir_all(root.join("components")).unwrap();
-        fs::create_dir_all(root.join("media")).unwrap();
+        fs::create_dir_all(root.join("src/components")).unwrap();
+        fs::create_dir_all(root.join("src/media")).unwrap();
         fs::write(
-            root.join("components/Ear.tsx"),
+            root.join("src/components/Ear.tsx"),
             "export default function Ear() { return null }\n",
         )
         .unwrap();
-        fs::write(root.join("media/beads.svg"), "<svg/>\n").unwrap();
+        fs::write(root.join("src/media/beads.svg"), "<svg/>\n").unwrap();
         fs::write(
-            root.join("topics/early/Abacus.tsx"),
+            root.join("src/early/Abacus.tsx"),
             "export default function Abacus() { return null }\n",
         )
         .unwrap();
-        fs::write(root.join("topics/early/worked.mdx"), "Worked.\n").unwrap();
-        fs::write(root.join("topics/early/rods.svg"), "<svg/>\n").unwrap();
-        fs::write(root.join("topics/early/clip.mp3"), "").unwrap();
+        fs::write(root.join("src/early/worked.mdx"), "Worked.\n").unwrap();
+        fs::write(root.join("src/early/rods.svg"), "<svg/>\n").unwrap();
+        fs::write(root.join("src/early/clip.mp3"), "").unwrap();
         topic(
             &root,
             "early",
@@ -880,16 +879,38 @@ mod tests {
     }
 
     #[test]
-    fn the_course_record_needs_a_format_and_a_title() {
+    fn a_problem_in_the_manifest_is_reported_and_the_pass_goes_on() {
         let root = course("record");
-        for (text, expected) in [
-            ("version = 2\n", "not a course record"),
-            ("format = 2\ntitle = \"Sums\"\n", "format 2 is not supported"),
-            ("format = 3\ntitle = \" \"\n", "empty title"),
-        ] {
-            fs::write(root.join("course.toml"), text).unwrap();
-            expect(&root, &[expected]);
-        }
+        fs::write(root.join(MANIFEST), "[course]\ntitle = \"Sums\"\nformat = 4\n").unwrap();
+        question(&root, "early/02", "kind = \"nothing\"\n", "Which?");
+        let report = validate(&root);
+        let manifest = report
+            .diagnostics
+            .iter()
+            .find(|d| d.path.as_deref() == Some(MANIFEST))
+            .unwrap();
+        assert!(manifest.message.contains("no `name`"), "{manifest:?}");
+        // The default source folder is still read, so its problems are found too.
+        assert!(messages(&report).iter().any(|m| m.contains("check kind")), "{report:?}");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn the_source_folder_is_the_one_the_manifest_names() {
+        let root = course("source");
+        fs::rename(root.join("src"), root.join("lessons")).unwrap();
+        expect(&root, &["`src/` is missing"]);
+        fs::write(
+            root.join(MANIFEST),
+            "[course]\nname = \"sums\"\ntitle = \"Sums\"\nformat = 4\nsrc = \"lessons\"\n",
+        )
+        .unwrap();
+        let (files, diagnostics) = read(&root);
+        assert!(diagnostics.is_empty(), "{diagnostics:?}");
+        assert_eq!(files.topics["early"].dir, "lessons/early");
+        // A folder with no topic in it may have any name.
+        fs::create_dir_all(root.join("lessons/My Pictures")).unwrap();
+        assert!(validate(&root).diagnostics.is_empty());
         let _ = fs::remove_dir_all(&root);
     }
 }

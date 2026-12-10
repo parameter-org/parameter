@@ -6,20 +6,16 @@ use std::fs;
 use std::path::Path;
 
 use crate::error::{Error, err};
-use crate::validate::{CourseBody, bodies};
+use crate::validate::CourseBody;
 
-/// Every MDX file of a course that has to be compiled: each lesson and
-/// prompt, and each snippet. A snippet is any other `.mdx` file in the
-/// course. Each is the whole file, header included, so that a line number
-/// from the MDX compiler is a line of the file.
-pub fn mdx_sources(root: &Path) -> Result<Vec<CourseBody>, Error> {
-    sources(root, bodies(root)?.into_iter().map(|body| body.path).collect())
-}
-
-/// The lessons and prompts in `paths`, and every snippet in the folder.
-pub(crate) fn sources(root: &Path, mut paths: BTreeSet<String>) -> Result<Vec<CourseBody>, Error> {
+/// The lessons and prompts in `paths`, and every other `.mdx` file in the
+/// source folder `src`, which is a snippet. Each is the whole file, header
+/// included, so that a line number from the MDX compiler is a line of the
+/// file. Only the source folder is read: a course root also holds
+/// `node_modules/` and `dist/`, which are not the course.
+pub(crate) fn sources(root: &Path, src: &str, mut paths: BTreeSet<String>) -> Result<Vec<CourseBody>, Error> {
     let mut found = Vec::new();
-    walk(root, "", &mut found)?;
+    walk(root, src, &mut found)?;
     for path in found {
         // A topic or question file that is not in the course is a draft.
         if !path.ends_with(TOPIC_SUFFIX) && !path.ends_with(QUESTION_SUFFIX) {
@@ -69,7 +65,6 @@ fn walk(root: &Path, dir: &str, found: &mut Vec<String>) -> Result<(), Error> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use std::path::PathBuf;
 
     fn equations() -> PathBuf {
@@ -78,11 +73,12 @@ mod tests {
 
     #[test]
     fn every_mdx_file_in_the_course_is_listed_and_a_draft_is_not() {
-        let sources = mdx_sources(&equations()).unwrap();
+        let course = crate::Course::load(&equations()).0.unwrap();
+        let sources = course.mdx_sources().unwrap();
         let paths: Vec<&str> = sources.iter().map(|body| body.path.as_str()).collect();
-        assert!(paths.contains(&"snippets/both-sides.mdx"), "{paths:?}");
-        assert!(paths.contains(&"topics/02-solving/01-one-step/topic.mdx"));
-        assert!(paths.contains(&"topics/01-foundations/02-equality/04-keep-it-level/question.mdx"));
+        assert!(paths.contains(&"src/snippets/both-sides.mdx"), "{paths:?}");
+        assert!(paths.contains(&"src/02-solving/01-one-step/topic.mdx"));
+        assert!(paths.contains(&"src/01-foundations/02-equality/04-keep-it-level/question.mdx"));
         assert!(!paths.iter().any(|path| path.contains("_inequalities")), "{paths:?}");
         // The whole file is compiled, so a line number is a line of the file.
         let lesson = sources

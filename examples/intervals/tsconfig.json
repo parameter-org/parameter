@@ -9,7 +9,7 @@
     "noEmit": true,
     "skipLibCheck": true,
     "resolveJsonModule": true,
-    "paths": { "@course/*": ["./*"] }
+    "paths": { "@course/*": ["./src/*"] }
   },
   "include": ["**/*.ts", "**/*.tsx", "../../packages/course/parameter.d.ts"]
 }

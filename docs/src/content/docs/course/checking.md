@@ -1,35 +1,27 @@
 ---
 title: Checking a course
-description: The two commands that check a course, and every error and warning they report.
+description: What parameter check does, and every error and warning it reports.
 ---
 
-There are two checks, because there are two kinds of content. Both take one or more course folders, print `ok:` for a clean course, and exit 1 on any error.
+`parameter check` finds every problem in a course before a learner meets it. Run it in a course, or at the root of a workspace for every course in it. [The parameter command](/course/cli/) says how to install it.
 
 ```
-parameter check examples/equations
-npm run check:courses -- examples/equations
+parameter check
+parameter check --quick
 ```
 
-## Getting the `parameter` command
-
-`parameter` is built from the `parameter-cli` crate. Install it from the root of this repository, once:
-
-```
-cargo install --path crates/parameter-cli
-```
-
-That puts `parameter` in `~/.cargo/bin`, which `rustup` adds to the `PATH`. Install it again after pulling changes. Without installing, the same command runs from the root of the repository as `cargo run -p parameter-cli -- check <course>`.
-
-`npm run check:courses` runs from the root of this repository, after `npm install`. It builds the command itself, so it does not need `parameter` installed.
-
-## The two checks
-
-| Command | What it checks | How |
+| Step | What it checks | Needs |
 | --- | --- | --- |
-| `parameter check` | The folder, the headers, the links, and the graph | One pass in `parameter-course`. It runs no course code. |
-| `check:courses` | The bodies and the components | Checks the components' types, runs the build the app runs, then renders each lesson and question once. |
+| The folder and the headers | The manifest, the layout, every header, every link, and the graph. One pass in `parameter-course`, with no course code run. | nothing |
+| Types | The components' types, when the course has a `tsconfig.json`. | TypeScript, installed in the course with `npm install` |
+| The build | Every lesson and question compiled and every import linked, as the app does it. | Node |
+| A render | Every lesson and question rendered once. | Node |
 
-The app runs the pass and the build when it opens a course. It lists what either found before the first lesson. An error stays on screen and the course does not open. A warning stays on screen and the course opens.
+The first step has to pass for the build and the render to run, since a course that does not load cannot be built. `--quick` runs only the first two steps. A course with a `tsconfig.json` and no TypeScript is checked without its types, and a note says so.
+
+The command exits 1 when any course has an error. Warnings are printed and do not fail the check.
+
+The app runs the first step and the build when it opens a course, and lists what either found before the first lesson. An error stays on screen and the course does not open. A warning stays on screen and the course opens.
 
 The pass keeps going after a problem, so one bad file does not hide the next.
 
@@ -39,10 +31,10 @@ The app refuses a course with any of these.
 
 The folder:
 
-- `course.toml` missing, not the [record it should be](/course/layout/#coursetoml), another format, or with an `id` that is not usable
-- `topics/` missing, or with no topic in it
-- a `topic.mdx` or a `question.mdx` directly in `topics/`, and not in a folder of its own
-- a folder or a question whose name is not [usable](/course/layout/#names)
+- `parameter.toml` missing, not TOML, or not the [manifest it should be](/course/layout/#parametertoml): a missing or unusable `name`, a blank `title`, another `format`, an unknown key, or a value it takes from a workspace that does not set it
+- the source folder missing, or with no topic in it
+- a `topic.mdx` or a `question.mdx` directly in the source folder, and not in a folder of its own
+- a folder that holds a topic or a question, or a question, whose name is not [usable](/course/layout/#names)
 - a topic with no question
 - a topic inside a topic
 - a question or a topic inside a question
@@ -78,12 +70,12 @@ The app accepts these, and the author probably did not mean them.
 - an image with no description
 - a repeated string in `accept`
 
-## Errors from the build
+## Errors from the types, the build, and the render
 
-- a type error in a component, when the course has a `tsconfig.json`. Only `check:courses` finds this. The app removes types without checking them.
+- a type error in a component, when the course has a `tsconfig.json`. The message names the file, the line, and the column. Only `parameter check` finds this: the app and `parameter build` remove types without checking them.
 - MDX or a component that does not compile. The message names the file and the line.
 - a JSON file that is not JSON, or a stylesheet with an `@import` or a `url()` to a course file
 - a [link](/course/topics-and-questions/#what-a-body-can-hold) in a lesson or a prompt that does not lead to a web address
-- a component that throws when it is rendered. Only `check:courses` finds this ahead of time. In the app it shows on the card that uses it.
+- a lesson or a question that cannot be loaded, that is not something that can be shown, or that throws when it is rendered. Only `parameter check` finds this ahead of time. In the app it shows on the card that uses it.
 
 The build reaches every file any lesson can load, so a broken component is found when the course is opened and not when a learner reaches it. [Builder](/course/builder/) says how.

@@ -14,10 +14,12 @@ export default defineConfig({
 					label: 'Courses',
 					items: [
 						{ slug: 'course/first-course' },
+						{ slug: 'course/cli' },
 						{ slug: 'course/layout' },
 						{ slug: 'course/topics-and-questions' },
 						{ slug: 'course/components' },
 						{ slug: 'course/checking' },
+						{ slug: 'course/workspaces' },
 						{ slug: 'course/builder' },
 					],
 				},

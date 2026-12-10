@@ -222,7 +222,7 @@ impl Session {
         }
         cards.sort_by(|left, right| left.0.cmp(&right.0).then(left.1.title.cmp(&right.1.title)));
         Ok(CourseSnapshot {
-            title: self.course.title.clone(),
+            title: self.course.manifest.title.clone(),
             topics: cards.into_iter().map(|(_, card)| card).collect(),
         })
     }
@@ -408,23 +408,27 @@ mod tests {
     }
 
     fn topic(root: &Path, name: &str, header: &str, lesson: &str) {
-        let dir = root.join("topics").join(name);
+        let dir = root.join("src").join(name);
         fs::create_dir_all(&dir).unwrap();
         fs::write(dir.join("topic.mdx"), format!("+++\n{header}+++\n\n{lesson}\n")).unwrap();
     }
 
     fn question(root: &Path, path: &str, check: &str, prompt: &str) {
-        let file = root.join(format!("topics/{path}/question.mdx"));
+        let file = root.join(format!("src/{path}/question.mdx"));
         fs::create_dir_all(file.parent().unwrap()).unwrap();
         fs::write(file, format!("+++\n[check]\n{check}+++\n\n{prompt}\n")).unwrap();
     }
 
     fn write_course(root: &Path) {
         let _ = fs::remove_dir_all(root);
-        fs::create_dir_all(root.join("components")).unwrap();
-        fs::write(root.join("course.toml"), "format = 3\ntitle = \"Sums\"\n").unwrap();
+        fs::create_dir_all(root.join("src/components")).unwrap();
         fs::write(
-            root.join("components/Tap.tsx"),
+            root.join("parameter.toml"),
+            "[course]\nname = \"sums\"\ntitle = \"Sums\"\nformat = 4\n",
+        )
+        .unwrap();
+        fs::write(
+            root.join("src/components/Tap.tsx"),
             "import { useAttempt } from \"parameter\"\nexport default function Tap() {\n  const { submit } = useAttempt()\n  return <button onClick={() => submit(1)}>yes</button>\n}\n",
         )
         .unwrap();
@@ -605,7 +609,7 @@ mod tests {
                 .all(|earlier| earlier != "solving/like-terms")
         );
         // The folder is `02-solving/01-one-step`. The numbers order it and are not in its name.
-        assert_eq!(course.topics["solving/one-step"].dir, "topics/02-solving/01-one-step");
+        assert_eq!(course.topics["solving/one-step"].dir, "src/02-solving/01-one-step");
         assert!(matches!(
             course.questions["foundations/equality/keep-it-level"].check,
             Check::Custom
@@ -640,8 +644,8 @@ mod tests {
         assert_eq!(step.kind, Kind::Teach);
         assert!(step.show_lesson);
         assert!(step.has_lesson);
-        assert_eq!(step.lesson_path, "topics/01-higher/topic.mdx");
-        assert_eq!(step.prompt_path, "topics/01-higher/01-which-is-higher/question.mdx");
+        assert_eq!(step.lesson_path, "src/01-higher/topic.mdx");
+        assert_eq!(step.prompt_path, "src/01-higher/01-which-is-higher/question.mdx");
         assert!(matches!(step.check, CheckView::Exact));
         let octave = snap.topics.iter().find(|card| card.id == "octave").unwrap();
         assert_eq!(octave.status, Status::Locked);
@@ -680,7 +684,7 @@ mod tests {
             "{\"at\":1,\"question\":\"early/01-sum\",\"rating\":3}\n{\"at\":2,\"question\":\"gone/01\",\"rating\":3}\n",
         )
         .unwrap();
-        fs::rename(root.join("topics/early"), root.join("topics/sums")).unwrap();
+        fs::rename(root.join("src/early"), root.join("src/sums")).unwrap();
         topic(&root, "sums", "aliases = [\"early\"]\n", "Add small numbers.");
         topic(
             &root,
@@ -709,7 +713,7 @@ mod tests {
             "kind = \"exact\"\naccept = [\"12\"]\n",
             "What is 7 + 5?",
         );
-        fs::rename(root.join("topics/early"), root.join("topics/sums")).unwrap();
+        fs::rename(root.join("src/early"), root.join("src/sums")).unwrap();
         topic(&root, "sums", "aliases = [\"early\"]\n", "Add small numbers.");
         topic(&root, "late", "requires = [\"sums\"]\n", "Later.");
         let course = open(&root).unwrap();
@@ -738,7 +742,7 @@ mod tests {
         let path = root.join(".parameter/attempts.jsonl");
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(&path, "{\"at\":1,\"question\":\"early/02-sign\",\"rating\":3}\n").unwrap();
-        fs::remove_dir_all(root.join("topics/early/02-sign")).unwrap();
+        fs::remove_dir_all(root.join("src/early/02-sign")).unwrap();
         let early = snapshot(&root, 10)
             .unwrap()
             .topics

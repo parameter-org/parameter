@@ -80,8 +80,8 @@ export async function smoke(): Promise<void> {
     await until(() => document.querySelectorAll(".card").length > before, "the next card");
     lines.push(`cards after moving on: ${document.querySelectorAll(".card").length}`);
     // A component's stylesheet is on the page once the component is loaded.
-    await import(/* @vite-ignore */ courseUrl("components/NameIt.tsx"));
-    const sheet = document.querySelector<HTMLStyleElement>('style[data-course="components/NameIt.css"]');
+    await import(/* @vite-ignore */ courseUrl("src/components/NameIt.tsx"));
+    const sheet = document.querySelector<HTMLStyleElement>('style[data-course="src/components/NameIt.css"]');
     if (!sheet?.textContent?.includes(".name-it")) throw new Error("the stylesheet of NameIt is not on the page");
     lines.push("a course stylesheet is on the page");
 

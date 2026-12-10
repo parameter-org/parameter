@@ -24,7 +24,7 @@ A file links to another file the ordinary way.
 | --- | --- |
 | `./Balance`, `scale.svg` | a file beside the file the link is written in |
 | `../Balance`, `../../Balance` | a file further up |
-| `@course/components/Listen` | a file from the course root, wherever the link is written |
+| `@course/components/Listen` | a file from the course's source folder, `src/`, wherever the link is written |
 | `parameter` | what the app provides to a course |
 | `react` | React, which the app provides |
 
@@ -143,7 +143,7 @@ A component can use state and effects as in any React app. It gets the app's cop
 
 A component that throws while it is shown is reported on its own card, and the session goes on.
 
-`npm run check:courses` renders every lesson and question once in Node, where there is no window. A component that reaches for `window`, `document`, or `AudioContext` while it renders fails that check. Reach for them in an event handler or an effect, as `examples/intervals/components/Listen.tsx` does.
+`parameter check` renders every lesson and question once in Node, where there is no window. A component that reaches for `window`, `document`, or `AudioContext` while it renders fails that check. Reach for them in an event handler or an effect, as `examples/intervals/components/Listen.tsx` does.
 
 ## Trust
 
@@ -151,7 +151,7 @@ A component runs with the app's own privileges. A course is code, in the way a b
 
 ## Editor support
 
-A course can carry a `tsconfig.json`, which tells an editor what `@course/` means and that components are React. It also lists `parameter.d.ts`, the description of the `parameter` module. The examples point at `packages/course/parameter.d.ts` in this repository, and a course kept somewhere else copies it, [for now](/limits/). Without these an editor marks correct components as errors.
+A course made by `parameter new` has a `tsconfig.json`, which tells an editor what `@course/` means and that components are React, and a `package.json` that installs TypeScript and React's types. It also has `parameter.d.ts`, the description of the `parameter` module, which `parameter new` writes from the copy the command carries. Without these an editor marks correct components as errors. The example courses in this repository point at `packages/course/parameter.d.ts` instead of a copy.
 
 ```json
 {
@@ -165,10 +165,10 @@ A course can carry a `tsconfig.json`, which tells an editor what `@course/` mean
     "noEmit": true,
     "skipLibCheck": true,
     "resolveJsonModule": true,
-    "paths": { "@course/*": ["./*"] }
+    "paths": { "@course/*": ["./src/*"] }
   },
-  "include": ["**/*.ts", "**/*.tsx", "parameter.d.ts"]
+  "include": ["src/**/*.ts", "src/**/*.tsx", "parameter.d.ts"]
 }
 ```
 
-The build only removes types and does not check them. [`npm run check:courses`](/course/checking/) does, for a course that has a `tsconfig.json`.
+The build only removes types and does not check them. [`parameter check`](/course/checking/) does, for a course that has a `tsconfig.json` and TypeScript installed.
