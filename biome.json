@@ -6,7 +6,7 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["src/**", "scripts/**", "types/**", "examples/**", "*.json", "*.ts", "!src/bindings", "!docs"]
+    "includes": ["src/**", "packages/**", "examples/**", "*.json", "*.ts", "!src/bindings", "!docs", "!**/*.md"]
   },
   "formatter": {
     "indentStyle": "space",

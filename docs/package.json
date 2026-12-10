@@ -1,6 +1,6 @@
 {
-  "name": "anneal-docs",
-  "description": "Anneal documentation",
+  "name": "parameter-docs",
+  "description": "Parameter documentation",
   "type": "module",
   "version": "0.0.1",
   "scripts": {

@@ -5,7 +5,7 @@ description: The header of a topic file and of a question file, the four ways a 
 
 A topic is a folder that holds `topic.mdx`, and a question is a folder that holds `question.mdx`. [Layout and names](/course/layout/) says where they go. Each of the two files has two parts.
 
-The **header** is TOML between two lines of `+++`. It holds everything the scheduler needs: the edges of the graph, and how a question is graded. The library reads headers and never runs course code.
+The **header** is TOML between two lines of `+++`. It holds everything a study tool needs: the edges of the graph, and how a question is graded. `parameter-course` reads headers and never runs course code.
 
 The **body** is everything after the header. It is [MDX](https://mdxjs.com): Markdown that can also import and use [components](/course/components/). The app builds it and shows it.
 
@@ -67,7 +67,7 @@ A practice edge normally follows the prerequisites: the earlier topic is a prere
 
 Neither kind of edge may form a cycle, name a topic that does not exist, or name the topic itself.
 
-[Scheduling](/reference/scheduling/) says exactly what each edge does to memory and to the order of questions, and why.
+[Scheduling](/study/scheduling/) says exactly what each edge does to memory and to the order of questions, and why.
 
 ## Question file
 
@@ -90,7 +90,7 @@ The header is required and holds one table, `[check]`. The body is the prompt, a
 | `exact` | `accept`, a non-empty list | The app shows a text field and compares the reply with each accepted string. | Good for a match, Again otherwise. |
 | `choice` | `choices`, two or more with none repeated, and `answer`, one of them as written | The app shows one button per choice. | Good for the answer, Again otherwise. |
 | `self` | `criterion`, non-empty text | The person writes an answer, sees the criterion, and rates their answer against it. | The one the person picks, of the four. |
-| `custom` | none | A [component](/course/components/#the-anneal-module) in the body takes the answer and reports the rating. | The one the component reports. |
+| `custom` | none | A [component](/course/components/#the-parameter-module) in the body takes the answer and reports the rating. | The one the component reports. |
 
 The table is closed. A field that belongs to another kind is an error, and the message names the question, the kind, and the field.
 

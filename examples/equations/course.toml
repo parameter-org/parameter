@@ -1,4 +1,4 @@
 format = 3
-id = "anneal/equations"
+id = "parameter/equations"
 title = "Linear equations"
 description = "Solving for x, from adding integers to an unknown on both sides."

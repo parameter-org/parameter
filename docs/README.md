@@ -1,6 +1,6 @@
-# Anneal docs
+# Parameter docs
 
-How to write a course, how to use the app, and how it works. The map of the pages is in `../AGENTS.md`.
+The docs, in two sections: `course/` for writing and building a course, and `study/` for studying one with the app. The map of the pages and the code behind each rule is in `../AGENTS.md`.
 
 ```
 npm install

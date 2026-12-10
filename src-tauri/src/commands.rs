@@ -3,10 +3,10 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use anneal_core::{
-    Addresses, CompiledMdx, Course, CourseBody, CourseSnapshot, Diagnostic, FileKind, Outcome, Reply, Severity, Step,
-    build_course, load_course,
+use parameter_course::{
+    Addresses, CompiledMdx, Course, CourseBody, Diagnostic, FileKind, Severity, build_course, load_course,
 };
+use parameter_study::{CourseSnapshot, Outcome, Reply, Session, Step};
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
 use serde::Serialize;
 use tauri::path::BaseDirectory;
@@ -17,15 +17,17 @@ use crate::settings;
 
 /// The course that is open, in memory. Every command after opening works on
 /// this course and on no other.
-pub struct Session {
-    pub course: Course,
+pub struct OpenCourse {
+    /// The course, loaded by the course side, and the learner's log replayed
+    /// against it by the study side.
+    pub session: Session,
     /// Built modules by course path: each lesson, prompt, snippet, and
     /// component, compiled and linked. Filled once, when the course is built.
     pub modules: BTreeMap<String, String>,
 }
 
 #[derive(Default)]
-pub struct Open(pub Mutex<Option<Session>>);
+pub struct Open(pub Mutex<Option<OpenCourse>>);
 
 /// The names each module the app provides exports, as the page reported them.
 #[derive(Default)]
@@ -33,7 +35,7 @@ pub struct AppModules(pub Mutex<BTreeMap<String, Vec<String>>>);
 
 const UNAVAILABLE: &str = "the open course is not available";
 
-fn with_session<T>(open: &State<Open>, action: impl FnOnce(&mut Session) -> Result<T, String>) -> Result<T, String> {
+fn with_open<T>(open: &State<Open>, action: impl FnOnce(&mut OpenCourse) -> Result<T, String>) -> Result<T, String> {
     let mut guard = open.0.lock().map_err(|_| UNAVAILABLE)?;
     action(guard.as_mut().ok_or("no course is open")?)
 }
@@ -98,10 +100,10 @@ pub fn encode(path: &str) -> String {
 /// A course that names itself with `id` in `course.toml` keeps its progress
 /// under that name, wherever its folder is. A course with no `id` is known
 /// only by where its folder is, so moving the folder starts it over.
-fn log_path(app: &AppHandle, root: &Path) -> Result<PathBuf, String> {
+fn log_path(app: &AppHandle, course: &Course) -> Result<PathBuf, String> {
     let base = settings::data_dir(app)?.join("progress");
-    let id = load_course(root).ok().and_then(|course| course.id);
-    let folder = match id {
+    let root = &course.root;
+    let folder = match &course.id {
         Some(id) => base.join("courses").join(id),
         None => {
             // FNV-1a, which gives the same name on every run and every build.
@@ -163,18 +165,24 @@ pub fn list_examples(app: AppHandle) -> Result<Vec<Example>, String> {
 fn open_root(app: &AppHandle, open: &State<Open>, root: &Path) -> Result<Vec<Diagnostic>, String> {
     let root =
         std::fs::canonicalize(root).map_err(|error| format!("{} could not be opened: {error}", root.display()))?;
-    let log = log_path(app, &root)?;
-    let (course, diagnostics) =
-        Course::open_with_report(&root, &log, settings::retention(app)?).map_err(|error| error.to_string())?;
+    let retention = settings::retention(app)?;
+    // The course side loads the folder. With an error, nothing is studied.
+    let (course, diagnostics) = Course::load(&root);
     print(&diagnostics);
-    let session = course.map(|course| Session {
-        course,
-        modules: BTreeMap::new(),
-    });
-    if session.is_some() {
-        settings::remember_course(app, Some(&root))?;
-    }
-    *open.0.lock().map_err(|_| UNAVAILABLE)? = session;
+    let opened = match course {
+        Some(course) => {
+            // The study side takes the loaded course and the learner's log.
+            let log = log_path(app, &course)?;
+            let session = Session::open(course, &log, retention).map_err(|error| error.to_string())?;
+            settings::remember_course(app, Some(&root))?;
+            Some(OpenCourse {
+                session,
+                modules: BTreeMap::new(),
+            })
+        }
+        None => None,
+    };
+    *open.0.lock().map_err(|_| UNAVAILABLE)? = opened;
     Ok(diagnostics)
 }
 
@@ -216,23 +224,22 @@ pub fn close_course(app: AppHandle, open: State<Open>) -> Result<(), String> {
 
 #[tauri::command]
 pub fn course_snapshot(open: State<Open>) -> Result<CourseSnapshot, String> {
-    with_session(&open, |session| {
-        session.course.snapshot(now_secs()).map_err(|e| e.to_string())
+    with_open(&open, |open| {
+        open.session.snapshot(now_secs()).map_err(|e| e.to_string())
     })
 }
 
 #[tauri::command]
 pub fn current_step(open: State<Open>) -> Result<Option<Step>, String> {
-    with_session(&open, |session| {
-        session.course.current_step(now_secs()).map_err(|e| e.to_string())
+    with_open(&open, |open| {
+        open.session.current_step(now_secs()).map_err(|e| e.to_string())
     })
 }
 
 #[tauri::command]
 pub fn submit_attempt(reply: Reply, open: State<Open>) -> Result<Outcome, String> {
-    with_session(&open, |session| {
-        session
-            .course
+    with_open(&open, |open| {
+        open.session
             .submit_attempt(&reply, now_secs())
             .map_err(|e| e.to_string())
     })
@@ -241,17 +248,19 @@ pub fn submit_attempt(reply: Reply, open: State<Open>) -> Result<Outcome, String
 /// Every MDX file of the open course, for the page to compile.
 #[tauri::command]
 pub fn course_mdx(open: State<Open>) -> Result<Vec<CourseBody>, String> {
-    with_session(&open, |session| session.course.mdx_sources().map_err(|e| e.to_string()))
+    with_open(&open, |open| {
+        open.session.course().mdx_sources().map_err(|e| e.to_string())
+    })
 }
 
 /// Build the open course from the MDX the page compiled, and keep the
 /// modules to serve. Returns what did not build.
 #[tauri::command]
 pub fn course_build(compiled: Vec<CompiledMdx>, open: State<Open>) -> Result<Vec<Diagnostic>, String> {
-    with_session(&open, |session| {
-        let built = build_course(session.course.root(), compiled, &Web);
+    with_open(&open, |open| {
+        let built = build_course(&open.session.course().root, compiled, &Web);
         print(&built.failures);
-        session.modules = built.modules;
+        open.modules = built.modules;
         Ok(built.failures)
     })
 }

@@ -1,4 +1,4 @@
-// The app checking itself. Started with ANNEAL_SMOKE set, the app starts with no course,
+// The app checking itself. Started with PARAMETER_SMOKE set, the app starts with no course,
 // chooses the Intervals example, goes through whatever the scheduler gives it first,
 // reports what it saw to the process, and exits. It is the one check that runs the real
 // window: the chooser, the build, the course scheme, and the session together.
@@ -34,16 +34,16 @@ export async function smoke(): Promise<void> {
         button.textContent?.includes("Intervals"),
       );
       if (!intervals) throw new Error("the chooser does not list the Intervals example");
-      sessionStorage.setItem("anneal-smoke", "chose Intervals from the chooser");
+      sessionStorage.setItem("parameter-smoke", "chose Intervals from the chooser");
       intervals.click();
       return;
     }
-    lines.push(sessionStorage.getItem("anneal-smoke") ?? "opened the course without the chooser");
+    lines.push(sessionStorage.getItem("parameter-smoke") ?? "opened the course without the chooser");
     // How long after the page started each stage was done: the course opened, its MDX
     // compiled, the course built, the session ready, the first step fetched, and the first
     // lesson or prompt loaded.
-    const marks = performance.getEntriesByType("mark").filter((mark) => mark.name.startsWith("anneal:"));
-    const stages = new Map(marks.map((mark) => [mark.name.slice(7), Math.round(mark.startTime)]));
+    const marks = performance.getEntriesByType("mark").filter((mark) => mark.name.startsWith("parameter:"));
+    const stages = new Map(marks.map((mark) => [mark.name.slice("parameter:".length), Math.round(mark.startTime)]));
     lines.push(`timing in ms: ${[...stages].map(([stage, at]) => `${stage} ${at}`).join(", ")}`);
     if (current("article.paper:not(.aside-lesson)") && !current("div.prompt")) {
       lines.push(`lesson: ${current(".paper p")?.textContent?.slice(0, 60)}`);

@@ -1,4 +1,4 @@
-import { Rating, useAttempt, useKeys } from "anneal";
+import { Rating, useAttempt, useKeys } from "parameter";
 import Listen from "./Listen";
 import "./NameIt.css";
 

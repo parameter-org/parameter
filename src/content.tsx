@@ -15,7 +15,7 @@ function bodyAt(path: string): React.LazyExoticComponent<Body> {
   if (!body) {
     body = React.lazy(async () => {
       const module = (await import(/* @vite-ignore */ courseUrl(path))) as { default?: unknown };
-      performance.mark("anneal:shown");
+      performance.mark("parameter:shown");
       if (typeof module.default !== "function") throw new Error("it is not something that can be shown");
       return { default: module.default as Body };
     });

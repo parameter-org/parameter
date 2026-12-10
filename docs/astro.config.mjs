@@ -6,30 +6,31 @@ import starlight from '@astrojs/starlight';
 export default defineConfig({
 	integrations: [
 		starlight({
-			title: 'Anneal',
+			title: 'Parameter',
 			description: 'A desktop tutor that reads a course folder, asks the next question, and spaces the reviews.',
 			sidebar: [
-				{ label: 'Start', items: [{ label: 'Overview', link: '/' }, { slug: 'start/first-course' }] },
+				{ label: 'Overview', link: '/' },
 				{
-					label: 'Writing a course',
+					label: 'Courses',
 					items: [
+						{ slug: 'course/first-course' },
 						{ slug: 'course/layout' },
 						{ slug: 'course/topics-and-questions' },
 						{ slug: 'course/components' },
 						{ slug: 'course/checking' },
+						{ slug: 'course/builder' },
 					],
 				},
-				{ label: 'Using the app', items: [{ slug: 'app/using' }] },
 				{
-					label: 'How it works',
+					label: 'Studying',
 					items: [
-						{ slug: 'reference/scheduling' },
-						{ slug: 'reference/attempts' },
-						{ slug: 'reference/builder' },
-						{ slug: 'reference/app' },
-						{ slug: 'reference/limits' },
+						{ slug: 'study/using' },
+						{ slug: 'study/scheduling' },
+						{ slug: 'study/attempts' },
+						{ slug: 'study/app' },
 					],
 				},
+				{ slug: 'limits' },
 			],
 		}),
 	],

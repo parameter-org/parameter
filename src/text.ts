@@ -40,12 +40,3 @@ export function choiceForKey(key: string, choices: readonly string[]): string | 
 export function modifierLabel(): string {
   return /mac|iphone|ipad/i.test(navigator.userAgent) ? "⌘" : "Ctrl";
 }
-
-/**
- * Whether a link leads out of the app: to the web, or to a mail or phone address.
- * The app opens these in the browser. A course cannot link to anything else but a
- * place on the same card, `#name`.
- */
-export function leadsOutside(address: string): boolean {
-  return /^(https?:\/\/|mailto:|tel:)/i.test(address);
-}

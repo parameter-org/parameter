@@ -6,13 +6,13 @@ description: The two commands that check a course, and every error and warning t
 There are two checks, because there are two kinds of content. Both are run from the root of this repository. Both take one or more course folders, print `ok:` for a clean course, and exit 1 on any error.
 
 ```
-cargo run -p anneal-core --bin anneal-validate -- examples/equations
+cargo run -p parameter-course -- check examples/equations
 npm run check:courses -- examples/equations
 ```
 
 | Command | What it checks | How |
 | --- | --- | --- |
-| `anneal-validate` | The folder, the headers, the links, and the graph | One pass in the library. It runs no course code. |
+| `parameter check` | The folder, the headers, the links, and the graph | One pass in `parameter-course`. It runs no course code. |
 | `check:courses` | The bodies and the components | Checks the components' types, runs the build the app runs, then renders each lesson and question once. |
 
 The app runs the pass and the build when it opens a course. It lists what either found before the first lesson. An error stays on screen and the course does not open. A warning stays on screen and the course opens.
@@ -47,7 +47,7 @@ A link:
 
 - a link to a file that is not there, or that leaves the course
 - a sound or a video in Markdown's image syntax, or a tag with a plain path in `src`. Both are [imported](/course/components/#sound-and-video) instead.
-- an import of anything but a file of the course, `anneal`, or `react`. The build also refuses a file that is not a component, an `.mdx` file, media, a stylesheet, or JSON.
+- an import of anything but a file of the course, `parameter`, or `react`. The build also refuses a file that is not a component, an `.mdx` file, media, a stylesheet, or JSON.
 
 The graph:
 
@@ -72,4 +72,4 @@ The app accepts these, and the author probably did not mean them.
 - a [link](/course/topics-and-questions/#what-a-body-can-hold) in a lesson or a prompt that does not lead to a web address
 - a component that throws when it is rendered. Only `check:courses` finds this ahead of time. In the app it shows on the card that uses it.
 
-The build reaches every file any lesson can load, so a broken component is found when the course is opened and not when a learner reaches it. [Builder](/reference/builder/) says how.
+The build reaches every file any lesson can load, so a broken component is found when the course is opened and not when a learner reaches it. [Builder](/course/builder/) says how.

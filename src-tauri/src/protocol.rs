@@ -11,8 +11,8 @@ use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
 
-use anneal_core::{FileKind, course_path, kind_of};
 use http_range::HttpRange;
+use parameter_course::{FileKind, course_path, kind_of};
 use percent_encoding::percent_decode_str;
 use tauri::http::{Request, Response, StatusCode, header};
 use tauri::{AppHandle, Manager};
@@ -57,7 +57,7 @@ fn app_module(app: &AppHandle, module: &str) -> Result<Response<Vec<u8>>, String
         .filter(|name| *name != "default" && is_identifier(name))
         .collect();
     let code = format!(
-        "const provided = globalThis.__anneal_modules[{module:?}];\nexport default provided;\nexport const {{ {} }} = provided;\n",
+        "const provided = globalThis.__parameter_modules[{module:?}];\nexport default provided;\nexport const {{ {} }} = provided;\n",
         names.join(", ")
     );
     Ok(reply(StatusCode::OK, SCRIPT, code.into_bytes()))
@@ -74,10 +74,10 @@ fn is_identifier(name: &str) -> bool {
 fn course(app: &AppHandle, path: &str, request: &Request<Vec<u8>>) -> Result<Response<Vec<u8>>, String> {
     let open = app.state::<Open>();
     let open = open.0.lock().map_err(|_| "the open course is not available")?;
-    let session = open.as_ref().ok_or("no course is open")?;
+    let opened = open.as_ref().ok_or("no course is open")?;
     match kind_of(path) {
         Some(FileKind::Mdx | FileKind::Script | FileKind::Style | FileKind::Data) => {
-            let code = session
+            let code = opened
                 .modules
                 .get(path)
                 .ok_or_else(|| format!("`{path}` was not built with the course"))?;
@@ -89,7 +89,7 @@ fn course(app: &AppHandle, path: &str, request: &Request<Vec<u8>>) -> Result<Res
                 let code = "export default import.meta.url.split(\"?\")[0];\n";
                 return Ok(reply(StatusCode::OK, SCRIPT, code.as_bytes().to_vec()));
             }
-            media(session.course.root(), path, media_type, request)
+            media(&opened.session.course().root, path, media_type, request)
         }
         None => Err(format!("`{path}` is not a kind of file a course can show")),
     }
@@ -159,7 +159,7 @@ mod tests {
 
     #[test]
     fn a_range_request_gets_only_that_range() {
-        let root = std::env::temp_dir().join(format!("anneal-media-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("parameter-media-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).unwrap();
         let bytes: Vec<u8> = (0..=255).cycle().take(3 * CHUNK as usize).collect();

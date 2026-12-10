@@ -30,5 +30,5 @@ fn main() {
             commands::smoke_report,
         ])
         .run(tauri::generate_context!())
-        .expect("error while running anneal");
+        .expect("error while running parameter");
 }

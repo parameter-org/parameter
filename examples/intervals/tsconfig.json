@@ -11,5 +11,5 @@
     "resolveJsonModule": true,
     "paths": { "@course/*": ["./*"] }
   },
-  "include": ["**/*.ts", "**/*.tsx", "../../types/anneal.d.ts"]
+  "include": ["**/*.ts", "**/*.tsx", "../../packages/course/parameter.d.ts"]
 }

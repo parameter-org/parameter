@@ -107,14 +107,14 @@ export function App() {
       // The pass over the folder comes first. Then the course is built, and a lesson or a
       // question that does not build is listed the same way. Either stops the session.
       let found = await reopenCourse();
-      performance.mark("anneal:opened");
+      performance.mark("parameter:opened");
       if (found == null) return setStage("choosing");
       if (!broken(found)) found = [...found, ...(await prepareCourse())];
       setDiagnostics(found);
       if (broken(found)) return setStage("refused");
       const course = await loadCourse();
-      performance.mark("anneal:ready");
-      document.title = `${course.title} · Anneal`;
+      performance.mark("parameter:ready");
+      document.title = `${course.title} · Parameter`;
       setSnapshot(course);
       setStage("studying");
     })().catch((reason) => setFailed(explain(reason)));
@@ -130,7 +130,7 @@ export function App() {
     );
   }, []);
 
-  if (!inTauri()) return <p className="quiet center">This screen runs inside the Anneal window.</p>;
+  if (!inTauri()) return <p className="quiet center">This screen runs inside the Parameter window.</p>;
   if (failed) {
     return (
       <p className="banner" role="alert">

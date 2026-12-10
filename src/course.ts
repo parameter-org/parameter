@@ -8,13 +8,13 @@
 import { convertFileSrc } from "@tauri-apps/api/core";
 import * as React from "react";
 import * as jsxRuntime from "react/jsx-runtime";
-import { courseModule } from "./anneal";
+import { compileMdx } from "../packages/course/mdx";
 import { courseBuild, courseMdx, registerAppModules } from "./api";
-import { compileMdx } from "./mdx";
+import { courseModule } from "./runtime";
 import type { CompiledMdx, Diagnostic } from "./types";
 
 /** What a course gets for the three modules the app provides. */
-const MODULES: Record<string, object> = { anneal: courseModule, react: React, "react/jsx-runtime": jsxRuntime };
+const MODULES: Record<string, object> = { parameter: courseModule, react: React, "react/jsx-runtime": jsxRuntime };
 
 // The root of the `course` scheme, which is written differently on each platform.
 const BASE = convertFileSrc("", "course");
@@ -37,9 +37,9 @@ function message(reason: unknown): string {
 
 /** Build the open course. Returns every lesson, prompt, snippet, or component that did not build. */
 export async function prepareCourse(): Promise<Diagnostic[]> {
-  // A built module imports `react` and `anneal` by name. The process serves those names,
+  // A built module imports `react` and `parameter` by name. The process serves those names,
   // and each one hands on the copy this page already has, so every lesson shares one React.
-  (globalThis as { __anneal_modules?: unknown }).__anneal_modules = MODULES;
+  (globalThis as { __parameter_modules?: unknown }).__parameter_modules = MODULES;
   await registerAppModules(
     Object.fromEntries(Object.entries(MODULES).map(([name, module]) => [name, Object.keys(module)])),
   );
@@ -55,8 +55,8 @@ export async function prepareCourse(): Promise<Diagnostic[]> {
       }
     }),
   );
-  performance.mark("anneal:compiled");
+  performance.mark("parameter:compiled");
   failures.push(...(await courseBuild(compiled)));
-  performance.mark("anneal:built");
+  performance.mark("parameter:built");
   return failures.sort((left, right) => (left.path ?? "").localeCompare(right.path ?? ""));
 }

@@ -1,0 +1,22 @@
+[package]
+name = "parameter-course"
+description = "The course format: reading, checking, and building a course folder"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+# The command an author runs: `parameter check <course>`.
+[[bin]]
+name = "parameter"
+path = "src/main.rs"
+
+[dependencies]
+mime_guess.workspace = true
+oxc.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true
+ts-rs.workspace = true
+
+[lints]
+workspace = true

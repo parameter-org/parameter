@@ -64,7 +64,7 @@ A course folder is only source. The app writes nothing into it: the learner's pr
 
 ```toml
 format = 3
-id = "anneal/equations"
+id = "parameter/equations"
 title = "Linear equations"
 description = "Solving for x, from adding integers to an unknown on both sides."
 ```
@@ -82,7 +82,7 @@ An unknown key is an error.
 
 A topic's name is its folder's path under `topics/`, such as `foundations/equality`. `requires` and `practice` refer to a topic by this name.
 
-A question's name is its topic's name and then its folder's path under the topic: `foundations/equality/keep-it-level`, or `foundations/equality/harder/two-moves` for one in a group. That name is the question's identity, and it is what the [attempt log](/reference/attempts/) stores.
+A question's name is its topic's name and then its folder's path under the topic: `foundations/equality/keep-it-level`, or `foundations/equality/harder/two-moves` for one in a group. That name is the question's identity, and it is what the [attempt log](/study/attempts/) stores.
 
 Identity is the path, in the way a page on a site is its address. There is no id inside a file. A folder can be copied to start a new topic or a new question, and the copy is a different thing because it is in a different place.
 
@@ -113,4 +113,4 @@ A folder whose name starts with `_` is not read for topics or questions, and not
 
 Moving a topic to another group, or renaming its folder, changes its name. A topic that is renamed lists its old names in [`aliases`](/course/topics-and-questions/#topic-file), and attempts logged under an old name still count.
 
-A question that is renamed or moved loses its own name in the log and keeps its credit: the logged path still names the topic, and the scheduler keeps memory by topic. [Attempt log](/reference/attempts/#joining-a-line-to-the-course) gives the exact rule.
+A question that is renamed or moved loses its own name in the log and keeps its credit: the logged path still names the topic, and the scheduler keeps memory by topic. [Attempt log](/study/attempts/#joining-a-line-to-the-course) gives the exact rule.

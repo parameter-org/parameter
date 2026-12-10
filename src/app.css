@@ -13,17 +13,17 @@
 
   /* What a course may use. These names are kept. Everything else in this file,
      every class name included, is the app's own and may change. */
-  --anneal-bg: var(--bg);
-  --anneal-ink: var(--ink);
-  --anneal-muted: var(--muted);
-  --anneal-faint: var(--faint);
-  --anneal-line: var(--line);
-  --anneal-wash: var(--wash);
-  --anneal-sans: var(--sans);
-  --anneal-serif: var(--serif);
-  --anneal-mono: var(--mono);
-  --anneal-radius: 12px;
-  --anneal-gap: 0.6rem;
+  --parameter-bg: var(--bg);
+  --parameter-ink: var(--ink);
+  --parameter-muted: var(--muted);
+  --parameter-faint: var(--faint);
+  --parameter-line: var(--line);
+  --parameter-wash: var(--wash);
+  --parameter-sans: var(--sans);
+  --parameter-serif: var(--serif);
+  --parameter-mono: var(--mono);
+  --parameter-radius: 12px;
+  --parameter-gap: 0.6rem;
 
   font-family: var(--sans);
   font-size: 17px;

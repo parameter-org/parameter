@@ -2,7 +2,7 @@
 // in the browser. This covers a link in a lesson and one a component draws.
 
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { leadsOutside } from "./text";
+import { leadsOutside } from "../packages/course/mdx";
 
 export function watchLinks(): void {
   const onClick = (event: MouseEvent) => {

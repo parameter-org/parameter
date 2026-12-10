@@ -49,7 +49,7 @@ struct State {
 /// True when the app was started to check itself and then exit. Only a
 /// development build can be.
 pub fn self_check() -> bool {
-    cfg!(debug_assertions) && std::env::var_os("ANNEAL_SMOKE").is_some()
+    cfg!(debug_assertions) && std::env::var_os("PARAMETER_SMOKE").is_some()
 }
 
 /// Where the app keeps what it writes: progress, and the course that was
@@ -57,7 +57,7 @@ pub fn self_check() -> bool {
 /// is not the learner's progress.
 pub fn data_dir(app: &AppHandle) -> Result<PathBuf, String> {
     if self_check() {
-        return Ok(std::env::temp_dir().join(format!("anneal-smoke-{}", std::process::id())));
+        return Ok(std::env::temp_dir().join(format!("parameter-smoke-{}", std::process::id())));
     }
     app.path().app_data_dir().map_err(|error| error.to_string())
 }
@@ -91,7 +91,7 @@ mod tests {
 
     #[test]
     fn the_file_sets_the_target_and_a_bad_file_is_refused() {
-        let dir = std::env::temp_dir().join(format!("anneal-config-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("parameter-config-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         let path = dir.join("config.toml");

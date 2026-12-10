@@ -1,4 +1,4 @@
-import { Rating, useAttempt, useKeys } from "anneal";
+import { Rating, useAttempt, useKeys } from "parameter";
 
 // One button per option. The answer is a recall, and anything else is a miss. A digit
 // picks the option in that place, which is the keyboard handed to this component.

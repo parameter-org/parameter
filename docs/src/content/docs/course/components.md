@@ -1,6 +1,6 @@
 ---
 title: Components and media
-description: Linking to components, snippets, images, sound, video, stylesheets, and data, how a component is styled, and the anneal module it uses to report a rating and read the keyboard.
+description: Linking to components, snippets, images, sound, video, stylesheets, and data, how a component is styled, and the parameter module it uses to report a rating and read the keyboard.
 ---
 
 The body of a lesson or a question is MDX, so it can import a React component and use it beside the text. This page covers what a body can link to, and what the app gives a component.
@@ -25,7 +25,7 @@ A file links to another file the ordinary way.
 | `./Balance`, `scale.svg` | a file beside the file the link is written in |
 | `../Balance`, `../../Balance` | a file further up |
 | `@course/components/Listen` | a file from the course root, wherever the link is written |
-| `anneal` | what the app provides to a course |
+| `parameter` | what the app provides to a course |
 | `react` | React, which the app provides |
 
 A link is a path on disk, with its numbers: `../../01-foundations/02-equality/Balance`. It is not a topic name. For something more than one topic uses, `@course/` keeps the link the same when a folder is renumbered.
@@ -68,15 +68,15 @@ A component is drawn on the app's page, inside a lesson or a prompt. It starts o
 
 | Variable | What it is |
 | --- | --- |
-| `--anneal-ink` | The colour of text, and of a filled button. |
-| `--anneal-bg` | The page behind everything. |
-| `--anneal-muted` | Quieter text, such as a caption. |
-| `--anneal-faint` | The quietest text, such as a placeholder. |
-| `--anneal-line` | A border or a rule. |
-| `--anneal-wash` | A light fill, such as a picked option or a code span. |
-| `--anneal-serif`, `--anneal-sans`, `--anneal-mono` | The font of a lesson, of labels and buttons, and of code. |
-| `--anneal-radius` | The corner of a card-like box. |
-| `--anneal-gap` | The space between items in a list of options. |
+| `--parameter-ink` | The colour of text, and of a filled button. |
+| `--parameter-bg` | The page behind everything. |
+| `--parameter-muted` | Quieter text, such as a caption. |
+| `--parameter-faint` | The quietest text, such as a placeholder. |
+| `--parameter-line` | A border or a rule. |
+| `--parameter-wash` | A light fill, such as a picked option or a code span. |
+| `--parameter-serif`, `--parameter-sans`, `--parameter-mono` | The font of a lesson, of labels and buttons, and of code. |
+| `--parameter-radius` | The corner of a card-like box. |
+| `--parameter-gap` | The space between items in a list of options. |
 
 **A stylesheet is a `.css` file the component imports.** Its rules go on the page once, however many components import it.
 
@@ -90,9 +90,9 @@ export default function Chart() {
 
 ```css
 .chart {
-  border: 1px solid var(--anneal-line);
-  border-radius: var(--anneal-radius);
-  font-family: var(--anneal-mono);
+  border: 1px solid var(--parameter-line);
+  border-radius: var(--parameter-radius);
+  font-family: var(--parameter-mono);
 }
 ```
 
@@ -100,9 +100,9 @@ A stylesheet's rules apply to the whole page, so start a class name with the com
 
 The variables above and the look of plain elements are what a course can rely on. The app's own class names are not: they may change, so a course does not use them. A stylesheet cannot name another file, so a `url()` to a course file and an `@import` are errors.
 
-## The `anneal` module
+## The `parameter` module
 
-A component imports three things from `anneal`.
+A component imports three things from `parameter`.
 
 | Name | What it is |
 | --- | --- |
@@ -110,12 +110,12 @@ A component imports three things from `anneal`.
 | `useAttempt()` | `submit(rating)` reports how the question went. It counts once, and only for the question on screen. `done` is true once the question has been answered, and always true in a lesson, where nothing is rated. |
 | `useKeys(handler)` | The handler gets each key press while this component's card is the current one, before the app's own shortcuts. Returning true takes the key. Typing in a text field is never passed on. |
 
-The one description of the module is `types/anneal.d.ts` in this repository. The same file tells an editor what importing a stylesheet or a media file gives.
+The one description of the module is `packages/course/parameter.d.ts` in this repository. The same file tells an editor what importing a stylesheet or a media file gives.
 
 A component that reports a rating belongs in a question whose check is [`custom`](/course/topics-and-questions/#question-file):
 
 ```tsx
-import { Rating, useAttempt, useKeys } from "anneal"
+import { Rating, useAttempt, useKeys } from "parameter"
 
 export default function Pick({ options, answer }) {
   const { submit, done } = useAttempt()
@@ -137,7 +137,7 @@ export default function Pick({ options, answer }) {
 }
 ```
 
-The pointer and the trackpad need nothing from `anneal`. A component is part of the page, and gets those events on its own elements.
+The pointer and the trackpad need nothing from `parameter`. A component is part of the page, and gets those events on its own elements.
 
 A component can use state and effects as in any React app. It gets the app's copy of React, so a course does not carry its own.
 
@@ -151,7 +151,7 @@ A component runs with the app's own privileges. A course is code, in the way a b
 
 ## Editor support
 
-A course can carry a `tsconfig.json`, which tells an editor what `@course/` means and that components are React. It also lists `anneal.d.ts`, the description of the `anneal` module. The examples point at `types/anneal.d.ts` in this repository, and a course kept somewhere else copies it, [for now](/reference/limits/). Without these an editor marks correct components as errors.
+A course can carry a `tsconfig.json`, which tells an editor what `@course/` means and that components are React. It also lists `parameter.d.ts`, the description of the `parameter` module. The examples point at `packages/course/parameter.d.ts` in this repository, and a course kept somewhere else copies it, [for now](/limits/). Without these an editor marks correct components as errors.
 
 ```json
 {
@@ -167,7 +167,7 @@ A course can carry a `tsconfig.json`, which tells an editor what `@course/` mean
     "resolveJsonModule": true,
     "paths": { "@course/*": ["./*"] }
   },
-  "include": ["**/*.ts", "**/*.tsx", "anneal.d.ts"]
+  "include": ["**/*.ts", "**/*.tsx", "parameter.d.ts"]
 }
 ```
 

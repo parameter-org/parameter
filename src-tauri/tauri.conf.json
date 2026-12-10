@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Anneal",
+  "productName": "Parameter",
   "version": "0.1.0",
-  "identifier": "app.anneal.desktop",
+  "identifier": "app.parameter.desktop",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "Anneal",
+        "title": "Parameter",
         "width": 1180,
         "height": 800,
         "minWidth": 920,

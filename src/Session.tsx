@@ -9,10 +9,10 @@
 // own elements and can ask for the keyboard with `useKeys`.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { type Attempt, AttemptContext, type KeyHandler, type Keys, KeysContext } from "./anneal";
 import { explain, loadStep, submitAttempt } from "./api";
 import { type AskCard, type Card, cardsFor, progressOf, same, scheduleNote, verdict } from "./cards";
 import { CourseContent } from "./content";
+import { type Attempt, AttemptContext, type KeyHandler, type Keys, KeysContext } from "./runtime";
 import { choiceForKey, dueIn, modifierLabel, RATINGS, ratingForKey } from "./text";
 import type { Rating, Step, TopicCard } from "./types";
 
@@ -51,7 +51,7 @@ export function Session({ topics, onLogged }: SessionProps) {
     let current = true;
     loadStep().then(
       (next) => {
-        performance.mark("anneal:step");
+        performance.mark("parameter:step");
         if (current) setCards(cardsFor(next));
       },
       (reason) => current && setError(explain(reason)),

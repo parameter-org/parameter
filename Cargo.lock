@@ -48,35 +48,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "anneal"
-version = "0.1.0"
-dependencies = [
- "anneal-core",
- "http-range",
- "percent-encoding",
- "serde",
- "tauri",
- "tauri-build",
- "tauri-plugin-dialog",
- "tauri-plugin-opener",
- "toml",
- "ts-rs",
-]
-
-[[package]]
-name = "anneal-core"
-version = "0.1.0"
-dependencies = [
- "fsrs",
- "mime_guess",
- "oxc",
- "serde",
- "serde_json",
- "toml",
- "ts-rs",
-]
-
-[[package]]
 name = "anyhow"
 version = "1.0.105"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3105,6 +3076,46 @@ dependencies = [
  "gobject-sys",
  "libc",
  "system-deps 9.0.1",
+]
+
+[[package]]
+name = "parameter-app"
+version = "0.1.0"
+dependencies = [
+ "http-range",
+ "parameter-course",
+ "parameter-study",
+ "percent-encoding",
+ "serde",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-dialog",
+ "tauri-plugin-opener",
+ "toml",
+ "ts-rs",
+]
+
+[[package]]
+name = "parameter-course"
+version = "0.1.0"
+dependencies = [
+ "mime_guess",
+ "oxc",
+ "serde",
+ "serde_json",
+ "toml",
+ "ts-rs",
+]
+
+[[package]]
+name = "parameter-study"
+version = "0.1.0"
+dependencies = [
+ "fsrs",
+ "parameter-course",
+ "serde",
+ "serde_json",
+ "ts-rs",
 ]
 
 [[package]]

@@ -1,5 +1,5 @@
 {
-  "name": "anneal",
+  "name": "parameter",
   "version": "0.1.0",
   "description": "A desktop spaced-repetition tutor that reads a course folder",
   "type": "module",
@@ -9,11 +9,11 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "check": "tsc --noEmit",
-    "check:courses": "tsx scripts/render-courses.tsx",
+    "check:courses": "tsx packages/course/check.tsx",
     "tauri": "tauri",
     "docs": "npm --prefix docs run dev",
     "docs:build": "npm --prefix docs run build",
-    "check:app": "ANNEAL_SMOKE=1 tauri dev",
+    "check:app": "PARAMETER_SMOKE=1 tauri dev",
     "test": "vitest run",
     "lint": "biome check .",
     "format": "biome format --write . && cargo fmt --all"
