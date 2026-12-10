@@ -1,0 +1,220 @@
+/* The docs in Parameter's look: ink on paper, no accent colour, a serif for
+   titles and headings and a sans for reading. The values are the app's own,
+   from src/tokens.css. Everything here maps them onto Starlight's variables,
+   plus a few rules for links, tables, the sidebar, and asides. */
+
+@import "../../../src/tokens.css";
+
+/* Night: Starlight's default scheme. */
+:root {
+  --sl-color-white: var(--night-ink);
+  --sl-color-gray-1: var(--night-ink);
+  --sl-color-gray-2: var(--night-soft);
+  --sl-color-gray-3: var(--night-muted);
+  --sl-color-gray-4: var(--night-faint);
+  --sl-color-gray-5: var(--night-line);
+  --sl-color-gray-6: var(--night-wash);
+  --sl-color-black: var(--night-paper);
+
+  --sl-color-accent-low: var(--night-wash);
+  --sl-color-accent: var(--night-ink);
+  --sl-color-accent-high: var(--night-ink);
+  --sl-color-text-accent: var(--night-ink);
+  --sl-color-bg-nav: var(--night-paper);
+  --sl-color-bg-sidebar: var(--night-paper);
+  --sl-color-bg-inline-code: var(--night-wash);
+  --sl-color-hairline: var(--night-line);
+  --sl-color-hairline-light: var(--night-line);
+  --sl-color-hairline-shade: var(--night-line);
+
+  --pm-rule: var(--night-ink);
+  --pm-underline: var(--night-faint);
+
+  --sl-font: var(--font-sans);
+  --sl-font-mono: var(--font-mono);
+  --sl-line-height: 1.65;
+  --sl-content-width: 44rem;
+  --sl-text-body: 1.0625rem;
+}
+
+/* Day. */
+:root[data-theme="light"] {
+  --sl-color-white: var(--tone-ink);
+  --sl-color-gray-1: var(--tone-ink);
+  --sl-color-gray-2: var(--tone-soft);
+  --sl-color-gray-3: var(--tone-muted);
+  --sl-color-gray-4: var(--tone-faint);
+  --sl-color-gray-5: var(--tone-line);
+  --sl-color-gray-6: var(--tone-wash);
+  --sl-color-gray-7: var(--tone-sheet);
+  --sl-color-black: var(--tone-paper);
+
+  --sl-color-accent-low: var(--tone-wash);
+  --sl-color-accent: var(--tone-ink);
+  --sl-color-accent-high: var(--tone-ink);
+  --sl-color-text-accent: var(--tone-ink);
+  --sl-color-bg-nav: var(--tone-paper);
+  --sl-color-bg-sidebar: var(--tone-paper);
+  --sl-color-bg-inline-code: var(--tone-wash);
+  --sl-color-hairline: var(--tone-line);
+  --sl-color-hairline-light: var(--tone-line);
+  --sl-color-hairline-shade: var(--tone-line);
+
+  --pm-rule: var(--tone-ink);
+  --pm-underline: var(--tone-faint);
+}
+
+/* Titles and headings in the serif. */
+.site-title,
+h1#_top,
+.sl-markdown-content :is(h2, h3, h4) {
+  font-family: var(--font-serif);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--sl-color-white);
+}
+
+.site-title {
+  font-size: 1.35rem;
+  font-weight: 600;
+  gap: 0.55rem;
+}
+
+.site-title img {
+  height: 2.1rem;
+  width: auto;
+}
+
+h1#_top {
+  font-size: clamp(2.2rem, 4vw, 2.9rem);
+  line-height: 1.1;
+}
+
+.sl-markdown-content h2 {
+  font-size: 1.7rem;
+}
+
+/* Each section opens below a hairline across the column. */
+.sl-markdown-content .sl-heading-wrapper.level-h2 {
+  margin-top: 2.6rem;
+  padding-top: 1.4rem;
+  border-top: 1px solid var(--sl-color-hairline);
+}
+
+.sl-markdown-content h3 {
+  font-size: 1.3rem;
+}
+
+/* A page opens by saying what it covers: set it as the lead. */
+.sl-markdown-content > p:first-child {
+  font-family: var(--font-serif);
+  font-size: 1.22rem;
+  line-height: 1.55;
+  color: var(--sl-color-gray-2);
+}
+
+/* Links are ink, underlined, never coloured. */
+.sl-markdown-content a {
+  color: var(--sl-color-white);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+  text-decoration-color: var(--pm-underline);
+}
+
+.sl-markdown-content a:hover {
+  text-decoration-color: var(--pm-rule);
+}
+
+.sl-markdown-content strong {
+  color: var(--sl-color-white);
+}
+
+/* Tables as a textbook sets them: a heavy rule above the head and below the
+   last row, a light one under the head, and hairlines between rows. The rules
+   are on the cells, so they span exactly the table's columns. */
+.sl-markdown-content table {
+  border-collapse: collapse;
+  font-size: 0.95em;
+}
+
+.sl-markdown-content :is(th, td) {
+  border: 0;
+  border-bottom: 1px solid var(--sl-color-hairline);
+  padding: 0.5rem 0.9rem 0.5rem 0;
+  background: transparent;
+}
+
+.sl-markdown-content th {
+  border-top: 1.5px solid var(--pm-rule);
+  border-bottom: 1px solid var(--pm-rule);
+  font-weight: 600;
+  color: var(--sl-color-white);
+}
+
+.sl-markdown-content tr:last-child td {
+  border-bottom: 1.5px solid var(--pm-rule);
+}
+
+.sl-markdown-content tr:nth-child(2n) {
+  background: transparent;
+}
+
+/* Code on a sheet of paper a shade darker, set in ink alone, as print sets it. */
+.expressive-code .ec-line span {
+  color: var(--sl-color-gray-1) !important;
+}
+
+.sl-markdown-content :not(pre) > code {
+  border-radius: 4px;
+  padding: 0.1em 0.3em;
+}
+
+/* The sidebar: group labels set small and spaced, the current page marked by
+   weight and a rule, not a filled pill. */
+.sidebar-content .group-label .large {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--sl-color-gray-3);
+}
+
+.sidebar-content a {
+  border-radius: 0;
+}
+
+.sidebar-content a[aria-current="page"],
+.sidebar-content a[aria-current="page"]:hover,
+.sidebar-content a[aria-current="page"]:focus {
+  background: transparent;
+  color: var(--sl-color-white);
+  font-weight: 600;
+  box-shadow: inset 2px 0 0 var(--pm-rule);
+}
+
+/* Asides as margin notes: a rule on the left and a spaced label. */
+.starlight-aside {
+  background: transparent;
+  border: 0;
+  border-inline-start: 2px solid var(--pm-rule);
+  --sl-color-asides-text-accent: var(--sl-color-white);
+}
+
+.starlight-aside__title {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.starlight-aside__icon {
+  display: none;
+}
+
+/* On the page's own contents, the current heading by weight, not colour. */
+starlight-toc a[aria-current="true"],
+mobile-starlight-toc a[aria-current="true"] {
+  color: var(--sl-color-white);
+  font-weight: 600;
+}

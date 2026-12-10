@@ -1,0 +1,11 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	// The docs site: static files only, built by `npm run build` into dist/.
+	// Cloudflare Workers Builds runs with its path set to docs/.
+	"name": "parameter-docs",
+	"compatibility_date": "2026-12-10",
+	"assets": {
+		"directory": "./dist",
+		"not_found_handling": "404-page"
+	}
+}

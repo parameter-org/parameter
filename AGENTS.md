@@ -43,8 +43,10 @@ The study side depends on the course side, never the reverse. The one value betw
 | `crates/parameter-study/tests/graph_stress.rs` | Simulated learners against the scheduler. |
 | `crates/parameter-study/examples/bench.rs` | The benchmark. |
 | `src-tauri/src` | The app's process, package `parameter-app`: `commands.rs`, `protocol.rs` for the `course://` scheme, `settings.rs`. |
-| `src` | The page: `App.tsx` for the chooser, `Session.tsx` for the cards, `course.ts` and `content.tsx` for building and showing a body, `runtime.ts` for the app's side of the `parameter` module, `links.ts` for opening links, `app.css` for the look and the `--parameter-*` variables, `smoke.ts` for the self-check. |
+| `src` | The page: `App.tsx` for the chooser, `Session.tsx` for the cards, `course.ts` and `content.tsx` for building and showing a body, `runtime.ts` for the app's side of the `parameter` module, `links.ts` for opening links, `app.css` for the look and the `--parameter-*` variables, `tokens.css` for the palette and fonts the app and the docs share, `smoke.ts` for the self-check. |
 | `src/bindings` | TypeScript types written by `cargo test` from the Rust types of both crates. Do not edit by hand. |
+
+The logo and favicons are written by `node brand/butterfly.mjs` from the butterfly curve, into `brand/`, `docs/src/assets/`, and `docs/public/`. Change the script, not the files. The docs site's look is `docs/src/styles/parameter.css`, built on `src/tokens.css`, with the code block colours in `docs/astro.config.mjs`. After changing those, delete `docs/node_modules/.astro` before building, or pages keep linking the old code stylesheet.
 
 `docs/src/content/docs` holds the docs as Markdown, in a `course/` section and a `study/` section. Read them there, without building the site.
 

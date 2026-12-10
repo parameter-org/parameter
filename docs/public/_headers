@@ -1,0 +1,4 @@
+# Every file under /_astro/ has a hash of its contents in its name, so it can be
+# cached for good. Pages keep Cloudflare's default and are always revalidated.
+/_astro/*
+  Cache-Control: public, max-age=31536000, immutable

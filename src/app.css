@@ -1,15 +1,17 @@
+@import "./tokens.css";
+
 :root {
   color-scheme: light;
-  --bg: #f4f3ef;
-  --ink: #1a1a18;
-  --muted: #5e5d59;
-  --faint: #8a8984;
-  --line: #d8d6d0;
-  --wash: #e7e5e0;
+  --bg: var(--tone-paper);
+  --ink: var(--tone-ink);
+  --muted: var(--tone-muted);
+  --faint: var(--tone-faint);
+  --line: var(--tone-line);
+  --wash: var(--tone-wash);
   --bar: 3rem;
-  --sans: "Avenir Next", "Segoe UI", sans-serif;
-  --serif: "Iowan Old Style", Palatino, "Palatino Linotype", Georgia, serif;
-  --mono: ui-monospace, "SF Mono", monospace;
+  --sans: var(--font-sans);
+  --serif: var(--font-serif);
+  --mono: var(--font-mono);
 
   /* What a course may use. These names are kept. Everything else in this file,
      every class name included, is the app's own and may change. */
