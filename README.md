@@ -1,0 +1,69 @@
+# Anneal
+
+Desktop app for a course folder. It shows a lesson, asks a question, and spaces the reviews.
+
+The Rust library `anneal-core` chooses the next question. The desktop app shows that question, grades the built-in checks, and appends one line to a private log. It does not choose an interval on its own.
+
+## Run
+
+```
+npm install
+npm run tauri dev
+```
+
+The app opens `examples/intervals`. It is four topics: higher pitch, octave, perfect fifth, then the C–G–C frame. Two questions play the notes with a component from the course.
+
+## A course
+
+A course is a folder with one directory per topic. A topic is an MDX file with a short header, and so is each of its questions. The header is data: what the topic requires, and how a question is graded. The rest of the file is the lesson or the prompt, and it can use components the course brings with it.
+
+```
+course.toml
+components/                         shared components
+topics/
+  01-foundations/                   a group
+    02-equality/                    a topic: foundations/equality
+      topic.mdx                     header, then the lesson
+      Balance.tsx
+      questions/
+        what-stays.mdx              a question
+        keep-it-level/question.mdx  a question that owns files
+```
+
+A number in front of a folder orders it and is not part of its name. A name that starts with `_` is a draft or a snippet, and is not in the course. Links are ordinary relative paths, and `@course/` is the course root.
+
+```mdx
++++
+[check]
+kind = "exact"
+accept = ["660", "660 Hz"]
++++
+
+A note is 440 Hz. What frequency is a perfect fifth higher?
+```
+
+The layout is described once, in [the course layout](docs/src/content/docs/protocol/graph.md). The app builds a course when it opens it, and [the builder](docs/src/content/docs/design/builder.md) says how. Check a course with both of these. The first reads the headers and the graph. The second builds and renders every lesson and question.
+
+```
+cargo run -p anneal-core --bin anneal-validate -- examples/intervals
+npm run check:courses -- examples/intervals
+```
+
+Progress is `.anneal/attempts.jsonl` in the course folder, one line per scored attempt. It is described in [attempts](docs/src/content/docs/protocol/attempts.md). The directory is gitignored.
+
+## Docs
+
+`npm run docs` serves the docs site in `docs/`.
+
+- [The protocol](docs/src/content/docs/protocol/index.md): the course folder, the attempt log, and what an app does with them.
+- [The scheduler](docs/src/content/docs/design/scheduler.md): why the next question is chosen the way it is.
+
+## Retention
+
+The default target is 0.9. Set your own in `~/.config/anneal/config.toml`:
+
+```toml
+retention = 0.9
+```
+
+The target must be from 0.5 through 0.99. It belongs to you, not to a course, and is not stored in the log.

@@ -1,0 +1,13 @@
+[package]
+name = "anneal"
+version = "0.1.0"
+description = "Desktop shell for the anneal review core"
+edition = "2024"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+anneal-core = { path = "../crates/anneal-core" }
+serde = { version = "1", features = ["derive"] }

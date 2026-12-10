@@ -1,0 +1,13 @@
++++
+[check]
+kind = "custom"
++++
+
+import Balance from "../../Balance"
+import Pick from "./Pick"
+
+x = 2. You add 5 to the left side only. What must the right side become?
+
+<Balance left="x + 5" right="?" />
+
+<Pick options={["5", "7"]} answer="7" />
