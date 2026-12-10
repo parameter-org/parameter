@@ -84,6 +84,18 @@ const files = {
 ${filled(INK)}
 </svg>
 `,
+  // Profile pictures, which are usually cropped to a circle: the silhouette
+  // with room enough that the circle never touches a wing.
+  "brand/avatar-light.svg": `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-78 -78 156 156" role="img" aria-label="Parameter">
+<rect x="-78" y="-78" width="156" height="156" fill="${PAPER}"/>
+${filled(INK)}
+</svg>
+`,
+  "brand/avatar-dark.svg": `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-78 -78 156 156" role="img" aria-label="Parameter">
+<rect x="-78" y="-78" width="156" height="156" fill="${INK}"/>
+${filled(NIGHT_INK)}
+</svg>
+`,
 };
 
 for (const [path, text] of Object.entries(files)) {
@@ -106,6 +118,10 @@ png("brand/icon-square.svg", 180, join(root, "docs/public/apple-touch-icon.png")
 console.log("wrote docs/public/apple-touch-icon.png");
 png("brand/icon-square.svg", 1024, join(root, "brand/icon-1024.png"));
 console.log("wrote brand/icon-1024.png");
+for (const scheme of ["light", "dark"]) {
+  png(`brand/avatar-${scheme}.svg`, 1024, join(root, `brand/avatar-${scheme}.png`));
+  console.log(`wrote brand/avatar-${scheme}.png`);
+}
 
 // favicon.ico: 16, 32, and 48 pixel PNGs of the silhouette, in one ICO file,
 // which may hold PNG images as they are.
