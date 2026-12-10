@@ -3,9 +3,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use parameter_course::{
-    Addresses, CompiledMdx, Course, CourseBody, Diagnostic, FileKind, Severity, build_course, load_course,
-};
+use parameter_compiler::{Addresses, CompiledMdx, build_course};
+use parameter_course::{Course, CourseBody, Diagnostic, FileKind, Severity, load_course};
 use parameter_study::{CourseSnapshot, Outcome, Reply, Session, Step};
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
 use serde::Serialize;

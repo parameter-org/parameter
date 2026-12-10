@@ -119,7 +119,7 @@ In one sentence, how do you work out a price after a discount?
 ## 5. Check it
 
 ```
-cargo run -p parameter-course -- check path/to/percent
+cargo run -p parameter-cli -- check path/to/percent
 npm run check:courses -- path/to/percent
 ```
 

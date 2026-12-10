@@ -12,20 +12,18 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
-use ts_rs::TS;
 
-use crate::build::{FileKind, kind_of};
 use crate::error::{Error, err};
-use crate::files::{import_target, link_target, resolve};
+use crate::files::{FileKind, import_target, kind_of, link_target, resolve};
 use crate::graph::{Edges, check_edges};
 use crate::parse::{
     Check, CourseFile, QUESTION_FILE, Question, Reference, TOPIC_FILE, Topic, load_course, load_topic, ordered_name,
     read_question, references, valid_id,
 };
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(rename_all = "lowercase")]
-#[ts(export)]
 pub enum Severity {
     /// The app does not open the course.
     Error,
@@ -34,8 +32,8 @@ pub enum Severity {
 }
 
 /// One thing wrong with a course, and the file it is in.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
-#[ts(export)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub struct Diagnostic {
     pub severity: Severity,
     pub message: String,
@@ -69,8 +67,8 @@ pub(crate) struct Files {
 }
 
 /// One MDX file of a course: a lesson, a prompt, or a snippet.
-#[derive(Debug, Clone, Serialize, TS)]
-#[ts(export)]
+#[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub struct CourseBody {
     /// The file, relative to the course.
     pub path: String,

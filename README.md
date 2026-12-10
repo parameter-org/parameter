@@ -2,7 +2,7 @@
 
 Desktop app for a course folder. It shows a lesson, asks a question, and spaces the reviews.
 
-It is two systems. **Courses** describe and build the content: `crates/parameter-course` reads, checks, and builds a course folder, and `packages/course` holds the MDX setup and the course check. **Studying** is a learner working through a course: `crates/parameter-study` replays the private attempt log with [FSRS](https://github.com/open-spaced-repetition/fsrs-rs) and chooses the next question, and the desktop app in `src-tauri` and `src` shows it. The study side takes a loaded course from the course side and never reads the folder itself. The course side knows nothing about learners.
+It is two systems. **Courses** describe and build the content: `crates/parameter-course` reads and checks a course folder, `crates/parameter-compiler` turns it into modules, `crates/parameter-cli` is the `parameter` command, and `packages/course` holds the MDX setup and the course check. **Studying** is a learner working through a course: `crates/parameter-study` replays the private attempt log with [FSRS](https://github.com/open-spaced-repetition/fsrs-rs) and chooses the next question, and the desktop app in `src-tauri` and `src` shows it. The study side takes a loaded course from the course side and never reads the folder itself. The course side knows nothing about learners.
 
 ## Run
 
@@ -47,7 +47,7 @@ A note is 440 Hz. What frequency is a perfect fifth higher?
 [Your first course](docs/src/content/docs/course/first-course.md) writes one from nothing. The layout is described once, in [Layout and names](docs/src/content/docs/course/layout.md). The app builds a course when it opens it, and [the builder](docs/src/content/docs/course/builder.md) says how. Check a course with both of these. The first reads the headers and the graph. The second builds and renders every lesson and question.
 
 ```
-cargo run -p parameter-course -- check examples/intervals
+cargo run -p parameter-cli -- check examples/intervals
 npm run check:courses -- examples/intervals
 ```
 

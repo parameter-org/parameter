@@ -12,7 +12,7 @@ It is two systems, kept apart on purpose.
 | What it is about | The content: topics, lessons, questions, and what counts as a right answer | A learner working through that content over weeks |
 | What it reads | A course folder | A loaded course, and the learner's attempt log |
 | What it writes | Nothing. A course folder is only source. | One line in the log for each rated answer |
-| Rust crate | `parameter-course` | `parameter-study` |
+| Rust crates | `parameter-course` reads and checks a course. `parameter-compiler` turns it into modules. `parameter-cli` is the command. | `parameter-study` |
 | Other code | `packages/course`: the MDX setup, the course check, and `parameter.d.ts` | The desktop app: `src-tauri` and `src` |
 | Command | `parameter check <course>` | `npm run tauri dev` |
 
@@ -22,10 +22,12 @@ The course side loads a folder into a `Course`: its topics and their edges, each
 
 ```
 course folder ──▶ parameter-course ──▶ Course ──▶ parameter-study ◀── attempt log
-                  read, check, build              replay, choose, grade, append
+                  read, check                     replay, choose, grade, append
+                        │
+                        └──▶ parameter-compiler ──▶ modules a page loads
 ```
 
-Nothing goes the other way. `parameter-course` does not depend on `parameter-study` or on FSRS, so the compiler refuses any study code that leaks into it. A course can be written, checked, and built without anything knowing that a learner exists.
+Nothing goes the other way. `parameter-course` does not depend on `parameter-study` or on FSRS, so Rust refuses any study code that leaks into it. It does not depend on `parameter-compiler` either, so a tool that only reads courses, such as a linter or an importer, does not compile a JavaScript compiler: `parameter-course` has 19 dependencies, and `parameter-compiler` brings about 140 more. A course can be written, checked, and built without anything knowing that a learner exists.
 
 Two things are defined by the course side and used by the study side:
 

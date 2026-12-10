@@ -1,0 +1,19 @@
+[package]
+name = "parameter-compiler"
+description = "Compile a Parameter course into JavaScript modules a page can load"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+ts = ["dep:ts-rs", "parameter-course/ts"]
+
+[dependencies]
+parameter-course.workspace = true
+oxc.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+ts-rs = { workspace = true, optional = true }
+
+[lints]
+workspace = true

@@ -10,7 +10,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::error::{Error, err};
-use crate::parse::{APP_MODULES, COURSE_PREFIX, SOURCE_EXTENSIONS};
+use crate::parse::{APP_MODULES, COURSE_PREFIX, JSX_RUNTIME, SOURCE_EXTENSIONS};
 
 /// A path with `.` and `..` resolved. `None` when it is absolute, climbs out
 /// of the course, uses a backslash, or enters a hidden directory such as
@@ -81,9 +81,78 @@ pub fn course_path(root: &Path, path: &str) -> Result<PathBuf, Error> {
     Ok(root.join(found))
 }
 
+/// What a course file is, by its extension.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FileKind {
+    /// A lesson, a prompt, or a snippet.
+    Mdx,
+    /// A component or a helper: `.tsx`, `.ts`, `.jsx`, `.js`.
+    Script,
+    /// An image, a sound, or a video, with its media type.
+    Media(&'static str),
+    /// A stylesheet, `.css`.
+    Style,
+    /// Data, `.json`.
+    Data,
+}
+
+pub fn kind_of(path: &str) -> Option<FileKind> {
+    let extension = path.rsplit_once('.')?.1.to_ascii_lowercase();
+    match extension.as_str() {
+        "mdx" => Some(FileKind::Mdx),
+        "tsx" | "ts" | "jsx" | "js" => Some(FileKind::Script),
+        "css" => Some(FileKind::Style),
+        "json" => Some(FileKind::Data),
+        _ => {
+            let media = mime_guess::from_ext(&extension).first_raw()?;
+            ["image/", "audio/", "video/"]
+                .iter()
+                .any(|family| media.starts_with(family))
+                .then_some(FileKind::Media(media))
+        }
+    }
+}
+
+/// What an import in a course file leads to.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Import {
+    /// A module the app provides: `parameter`, `react`, or `react/jsx-runtime`.
+    App(String),
+    /// A course file, by its path from the course root, with its extension.
+    File(String),
+}
+
+/// Follow an import the way the course rules say. `importer` is the course
+/// path of the file the import is written in. A file that is not there, a
+/// link that leaves the course, and anything that is not a course file or an
+/// app module is an error that names the import.
+pub fn resolve_import(root: &Path, importer: &str, specifier: &str) -> Result<Import, String> {
+    if APP_MODULES.contains(&specifier) || specifier == JSX_RUNTIME {
+        return Ok(Import::App(specifier.to_string()));
+    }
+    let dir = importer.rsplit_once('/').map(|(dir, _)| dir).unwrap_or("");
+    let target = import_target(dir, specifier)?.ok_or_else(|| format!("import `{specifier}` cannot be followed"))?;
+    resolve(root, &target)
+        .map(Import::File)
+        .ok_or_else(|| format!("import `{specifier}` is missing: no file at `{target}`"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_file_is_known_by_its_extension() {
+        assert_eq!(kind_of("a/b.MDX"), Some(FileKind::Mdx));
+        assert_eq!(kind_of("a/b.ts"), Some(FileKind::Script));
+        assert_eq!(kind_of("a/scale.svg"), Some(FileKind::Media("image/svg+xml")));
+        assert!(matches!(kind_of("a/note.mp3"), Some(FileKind::Media(media)) if media.starts_with("audio/")));
+        assert!(matches!(kind_of("a/clip.mp4"), Some(FileKind::Media("video/mp4"))));
+        assert_eq!(kind_of("a/data.json"), Some(FileKind::Data));
+        assert_eq!(kind_of("a/Chart.css"), Some(FileKind::Style));
+        assert_eq!(kind_of("a/notes.txt"), None);
+        assert_eq!(kind_of("a/plain"), None);
+    }
 
     #[test]
     fn a_path_stays_inside_the_course() {

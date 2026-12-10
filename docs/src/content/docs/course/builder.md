@@ -37,7 +37,7 @@ Neither compiler runs course code, and neither resolves an import.
 
 ## Linking
 
-After a file is compiled, its imports still say what the author wrote: `./Balance`, `../../Balance`, `@course/components/Listen`, `react`. Linking turns each into an address the page can load: every `import`, every `export … from`, and every `import()` that names its file as a plain string. It happens in one place, `crates/parameter-course/src/build.rs`, for both kinds of file, with the rules in `files.rs`. Those are the rules the validator uses, so a link cannot resolve one way when a course is checked and another way when it is shown.
+After a file is compiled, its imports still say what the author wrote: `./Balance`, `../../Balance`, `@course/components/Listen`, `react`. Linking turns each into an address the page can load: every `import`, every `export … from`, and every `import()` that names its file as a plain string. It happens in one place, `parameter-compiler`, for both kinds of file. It follows each import with `resolve_import` from `parameter-course`, which is the rule the course check uses, so a link cannot resolve one way when a course is checked and another way when it is shown.
 
 | The author wrote | The module says |
 | --- | --- |
@@ -52,7 +52,7 @@ After a file is compiled, its imports still say what the author wrote: `./Balanc
 
 1. The page asks for every MDX file of the course: each lesson, prompt, and snippet.
 2. The page compiles each one and sends the results back together.
-3. `build_course` in `parameter-course` links each compiled file. For every component one of them imports, it compiles that component, links it, and follows its imports in turn.
+3. `build_course` in `parameter-compiler` links each compiled file. For every component one of them imports, it compiles that component, links it, and follows its imports in turn.
 4. The process keeps every module in memory, by the path of the file it came from, and returns what failed.
 
 Step 3 is one function. The app and `npm run check:courses` both call it, and differ only in how a module is addressed.
@@ -89,8 +89,8 @@ A Markdown image, `![…](scale.svg)`, is not an import. The page turns its addr
 | --- | --- | --- |
 | Finding topics and questions, reading headers, checking links and the graph | `parameter-course`, in Rust | It needs no JavaScript, and a study tool needs the result. |
 | Compiling MDX | the page | The MDX compiler is JavaScript. |
-| Compiling components | `parameter-course` | It is fast there, and it is next to linking. |
-| Linking every import | `parameter-course` | One set of rules for the validator and the builder. |
+| Compiling components | `parameter-compiler` | It is fast there, and it is next to linking. |
+| Linking every import | `parameter-compiler`, with the rule from `parameter-course` | One rule for the check and the build. |
 | Serving modules and media | the app's process | It holds the open course, and nothing else can be asked for. |
 
 There is an MDX compiler written in Rust, `mdxjs`. It would put the whole build in `parameter-course`. It is not used: its last release depends on a version of `swc` that does not compile against the `serde` the rest of the app needs, and it takes no plugins, which is how the JavaScript compiler does maths and code highlighting.

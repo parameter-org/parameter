@@ -3,13 +3,12 @@
 //! with FSRS's numbers, so a study tool can treat an answer as a review.
 
 use serde::{Deserialize, Serialize};
-use ts_rs::TS;
 
 /// The four ratings. `Again` is a miss. The other three are a recall,
 /// and say how hard it was.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, type = "1 | 2 | 3 | 4"))]
 #[serde(try_from = "u8", into = "u8")]
-#[ts(export, type = "1 | 2 | 3 | 4")]
 pub enum Rating {
     Again = 1,
     Hard = 2,

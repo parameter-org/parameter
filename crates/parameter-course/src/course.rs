@@ -6,7 +6,6 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use crate::build;
 use crate::error::Error;
 use crate::parse::{Question, Topic};
 use crate::validate::{self, CourseBody, Diagnostic, Severity};
@@ -59,6 +58,6 @@ impl Course {
             .filter(|topic| !topic.lesson.is_empty())
             .map(Topic::lesson_path);
         let prompts = self.questions.values().map(|question| question.file.clone());
-        build::sources(&self.root, lessons.chain(prompts).collect())
+        crate::sources::sources(&self.root, lessons.chain(prompts).collect())
     }
 }

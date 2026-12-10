@@ -9,7 +9,8 @@ license.workspace = true
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-parameter-course.workspace = true
+parameter-course = { workspace = true, features = ["ts"] }
+parameter-compiler = { workspace = true, features = ["ts"] }
 parameter-study.workspace = true
 serde.workspace = true
 toml.workspace = true

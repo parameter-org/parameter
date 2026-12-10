@@ -5,11 +5,12 @@ description: What the desktop app does - loading a course, studying it, the comm
 
 This page is for someone working on the app. [Using the app](/study/using/) is the page for someone studying with it.
 
-The app is where the two systems meet. It loads a course with `parameter-course` and studies it with `parameter-study`. It is two halves of its own. The **process** is Rust, in `src-tauri`. It holds the open course. The **page** is React, in `src`. It shows cards and compiles MDX. They talk through the commands below.
+The app is where the two systems meet. It loads a course with `parameter-course`, builds it with `parameter-compiler`, and studies it with `parameter-study`. It is two halves of its own. The **process** is Rust, in `src-tauri`. It holds the open course. The **page** is React, in `src`. It shows cards and compiles MDX. They talk through the commands below.
 
 ```
 course folder ──▶ parameter-course ──┐
-                  load, check, build  ├─▶ process (src-tauri) ◀── commands, course:// ──▶ page (src)
+                  load and check,     │
+                  parameter-compiler  ├─▶ process (src-tauri) ◀── commands, course:// ──▶ page (src)
 attempt log ───▶ parameter-study ────┘   holds the open course                           shows cards,
                   replay, choose, grade                                                   compiles MDX
 ```
@@ -20,7 +21,7 @@ attempt log ───▶ parameter-study ────┘   holds the open course
 
 1. `Course::load`, from the course side, reads the folder in [one pass](/course/checking/) and returns everything it found. With an error, the course does not open. The same lines are printed to the process's stderr.
 2. `Session::open`, from the study side, takes that course, the [retention target](/study/using/#retention), and the course's [log](/study/attempts/), and replays the log once.
-3. The page asks for the MDX with `course_mdx`, compiles it, and sends it back with `course_build`. The course side links and builds the rest, as [Builder](/course/builder/) describes. A file that does not build is an error like any other.
+3. The page asks for the MDX with `course_mdx`, compiles it, and sends it back with `course_build`. `parameter-compiler` links and builds the rest, as [Builder](/course/builder/) describes. A file that does not build is an error like any other.
 
 After that the course is held in memory: its files read, its graph built, its log replayed, and every module built. The course folder is not read again for a step or an answer, and the log is not replayed again.
 

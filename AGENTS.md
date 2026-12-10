@@ -9,7 +9,7 @@ The repository is two systems, and a change belongs to one of them.
 - **Courses** describe and build the content: the folder format, headers, checks, links, components, and the build into modules. They know nothing about a learner.
 - **Studying** is a learner working through a course: the attempt log, FSRS replay, choosing the next question, and the app.
 
-The study side depends on the course side, never the reverse. The one value between them is `parameter_course::Course`, a loaded course. `parameter-course` has no dependency on `parameter-study` or `fsrs`. Keep it that way: if a course-side change seems to need the log or the scheduler, the change belongs on the study side.
+The study side depends on the course side, never the reverse. The one value between them is `parameter_course::Course`, a loaded course. `parameter-course` has no dependency on `parameter-study` or `fsrs`, and none on `parameter-compiler` either, so reading a course never compiles oxc. Keep it that way: if a course-side change seems to need the log or the scheduler, the change belongs on the study side.
 
 ## Where things are
 
@@ -17,12 +17,13 @@ The study side depends on the course side, never the reverse. The one value betw
 
 | Path | What it is |
 | --- | --- |
-| `crates/parameter-course/src/parse.rs`, `files.rs` | Headers, `course.toml`, names, and the link rules. |
+| `crates/parameter-course/src/parse.rs`, `files.rs` | Headers, `course.toml`, names, the kinds of file a course may hold, and the link rules, including `resolve_import`. |
+| `crates/parameter-course/src/sources.rs` | Every MDX file a course has to compile. |
 | `crates/parameter-course/src/validate.rs`, `graph.rs` | The one pass over a folder, and the check of the edges between topics. |
 | `crates/parameter-course/src/course.rs` | `Course::load`: the loaded course handed to the study side. |
 | `crates/parameter-course/src/check.rs`, `rating.rs` | What each check means, and the four ratings an answer ends in. |
-| `crates/parameter-course/src/build.rs` | Compiling components with oxc and linking every import. |
-| `crates/parameter-course/src/main.rs` | The `parameter` command: `parameter check <course>`. |
+| `crates/parameter-compiler` | Compiling components with oxc and linking every import. The only crate that depends on oxc. |
+| `crates/parameter-cli` | The `parameter` command: `parameter check <course>`. Run it with `cargo run -p parameter-cli -- check <course>`. |
 | `packages/course/mdx.ts` | The MDX setup: front matter, GitHub Markdown, and the link rule. The app imports it. |
 | `packages/course/check.tsx` | `npm run check:courses`: type-check, build, and render every lesson and question. |
 | `packages/course/parameter.d.ts` | The one description of the `parameter` module a course imports. |
@@ -51,9 +52,9 @@ Each rule is stated on one page. Read that page before changing the code behind 
 | --- | --- | --- |
 | Folder layout, names, numbering, `course.toml` | `course/layout.md` | `parse.rs`, `files.rs`, `validate.rs` |
 | What a body can hold, header fields, the four checks, how a typed answer is compared | `course/topics-and-questions.md` | `parse.rs`, `check.rs`, `packages/course/mdx.ts`, `src/links.ts` |
-| Links, styling, the `parameter` module, media | `course/components.md` | `files.rs`, `build.rs`, `packages/course/parameter.d.ts`, `src/runtime.ts`, `src/app.css` |
+| Links, styling, the `parameter` module, media | `course/components.md` | `files.rs`, `parameter-compiler`, `packages/course/parameter.d.ts`, `src/runtime.ts`, `src/app.css` |
 | Every error and warning | `course/checking.md` | `validate.rs`, `graph.rs` |
-| How a course is built and served | `course/builder.md` | `build.rs`, `src-tauri/src/protocol.rs`, `src/course.ts` |
+| How a course is built and served | `course/builder.md` | `parameter-compiler`, `src-tauri/src/protocol.rs`, `src/course.ts` |
 | Keys, labels, retention, where progress is kept | `study/using.md` | `src/Session.tsx`, `src-tauri/src/settings.rs`, `commands.rs` |
 | Replay, learned, due, the next question, and the reason for each | `study/scheduling.md` | `scheduler.rs` |
 | The log's format and how a line is joined to the course | `study/attempts.md` | `log.rs`, `session.rs` |
@@ -85,6 +86,7 @@ npm --prefix docs run build                    the docs site
 ## Decisions already made
 
 - **Two systems, one direction.** The study side depends on the course side through `Course`, and never the reverse. `parameter-course` does not depend on `fsrs`.
+- **The course side is three crates.** `parameter-course` is the model and stays light. `parameter-compiler` holds everything that needs oxc. `parameter-cli` is the binary, so command-line dependencies never reach a library. TypeScript generation is the `ts` feature, which only the app turns on.
 - **The workspace sets the version, edition, licence, shared dependencies, and lints** in the root `Cargo.toml`. A crate takes them with `.workspace = true`. A crate's folder has the crate's name.
 - **No backward compatibility for old courses.** The format is `3`. Change it without a migration.
 - **Course code is fully trusted.** There is no sandbox, on purpose.

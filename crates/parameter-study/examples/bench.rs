@@ -10,7 +10,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use parameter_course::{Addresses, CompiledMdx, Course, FileKind, build_course, validate};
+use parameter_compiler::{Addresses, CompiledMdx, build_course};
+use parameter_course::{Course, FileKind, validate};
 use parameter_study::{Reply, Session};
 
 struct Flat;

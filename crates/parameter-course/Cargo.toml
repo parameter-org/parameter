@@ -1,22 +1,20 @@
 [package]
 name = "parameter-course"
-description = "The course format: reading, checking, and building a course folder"
+description = "The Parameter course model: read, check, and describe a course folder"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
-# The command an author runs: `parameter check <course>`.
-[[bin]]
-name = "parameter"
-path = "src/main.rs"
+[features]
+# TypeScript types for the values an app sends a page. Only an app that has a
+# page wants them.
+ts = ["dep:ts-rs"]
 
 [dependencies]
 mime_guess.workspace = true
-oxc.workspace = true
 serde.workspace = true
-serde_json.workspace = true
 toml.workspace = true
-ts-rs.workspace = true
+ts-rs = { workspace = true, optional = true }
 
 [lints]
 workspace = true

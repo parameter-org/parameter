@@ -20,7 +20,7 @@ import { renderToString } from "react-dom/server";
 import { compileMdx } from "./mdx";
 
 const library = (...args: string[]) =>
-  execFileSync("cargo", ["run", "-q", "-p", "parameter-course", "--", ...args], {
+  execFileSync("cargo", ["run", "-q", "-p", "parameter-cli", "--", ...args], {
     encoding: "utf8",
     stdio: ["ignore", "pipe", "pipe"],
     maxBuffer: 256 * 1024 * 1024,

@@ -1,0 +1,19 @@
+[package]
+name = "parameter-cli"
+description = "The parameter command: check and build a course"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "parameter"
+path = "src/main.rs"
+
+[dependencies]
+parameter-course.workspace = true
+parameter-compiler.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

@@ -9,8 +9,10 @@ edition = "2024"
 license = "MIT"
 
 [workspace.dependencies]
-# The two halves. The study crate depends on the course crate, and never the other way.
+# The course side: parameter-course, parameter-compiler, parameter-cli. The study
+# side, parameter-study, depends on parameter-course and never the other way.
 parameter-course = { path = "crates/parameter-course" }
+parameter-compiler = { path = "crates/parameter-compiler" }
 parameter-study = { path = "crates/parameter-study" }
 
 fsrs = "7"

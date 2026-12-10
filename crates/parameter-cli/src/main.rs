@@ -15,9 +15,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use parameter_course::{
-    Addresses, CompiledMdx, Diagnostic, FileKind, Severity, bodies, build_course, mdx_sources, validate,
-};
+use parameter_compiler::{Addresses, CompiledMdx, build_course};
+use parameter_course::{Diagnostic, FileKind, Severity, bodies, mdx_sources, validate};
 use serde::Serialize;
 
 fn main() -> ExitCode {

@@ -6,11 +6,15 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
-parameter-course.workspace = true
+parameter-course = { workspace = true, features = ["ts"] }
 fsrs.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 ts-rs.workspace = true
+
+[dev-dependencies]
+# The benchmark builds a course too.
+parameter-compiler.workspace = true
 
 [lints]
 workspace = true

@@ -6,7 +6,7 @@ description: The two commands that check a course, and every error and warning t
 There are two checks, because there are two kinds of content. Both are run from the root of this repository. Both take one or more course folders, print `ok:` for a clean course, and exit 1 on any error.
 
 ```
-cargo run -p parameter-course -- check examples/equations
+cargo run -p parameter-cli -- check examples/equations
 npm run check:courses -- examples/equations
 ```
 

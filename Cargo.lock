@@ -3083,6 +3083,7 @@ name = "parameter-app"
 version = "0.1.0"
 dependencies = [
  "http-range",
+ "parameter-compiler",
  "parameter-course",
  "parameter-study",
  "percent-encoding",
@@ -3096,13 +3097,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "parameter-cli"
+version = "0.1.0"
+dependencies = [
+ "parameter-compiler",
+ "parameter-course",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "parameter-compiler"
+version = "0.1.0"
+dependencies = [
+ "oxc",
+ "parameter-course",
+ "serde",
+ "serde_json",
+ "ts-rs",
+]
+
+[[package]]
 name = "parameter-course"
 version = "0.1.0"
 dependencies = [
  "mime_guess",
- "oxc",
  "serde",
- "serde_json",
  "toml",
  "ts-rs",
 ]
@@ -3112,6 +3132,7 @@ name = "parameter-study"
 version = "0.1.0"
 dependencies = [
  "fsrs",
+ "parameter-compiler",
  "parameter-course",
  "serde",
  "serde_json",
