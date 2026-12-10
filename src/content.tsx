@@ -24,9 +24,6 @@ function bodyAt(path: string): React.LazyExoticComponent<Body> {
   return body;
 }
 
-const AUDIO = /\.(mp3|wav|ogg|m4a|flac)$/i;
-const VIDEO = /\.(mp4|webm|mov)$/i;
-
 /** Shows what went wrong in place of a body that did not load or threw while rendering. */
 class Boundary extends React.Component<{ path: string; children: React.ReactNode }, { failed: string | null }> {
   state = { failed: null as string | null };
@@ -47,15 +44,10 @@ class Boundary extends React.Component<{ path: string; children: React.ReactNode
 export const CourseContent = React.memo(function CourseContent({ path }: { path: string }) {
   const Body = bodyAt(path);
   // A Markdown image names a file in the course, from the file the image is written in.
-  // A sound or a video becomes a player.
   const components = React.useMemo(
     () => ({
       img({ src, alt, ...rest }: React.ImgHTMLAttributes<HTMLImageElement>) {
-        const address = typeof src === "string" ? src : "";
-        const shown = linkUrl(path, address);
-        if (AUDIO.test(address)) return <audio controls src={shown} aria-label={alt} />;
-        if (VIDEO.test(address)) return <video controls src={shown} aria-label={alt} />;
-        return <img {...rest} src={shown} alt={alt ?? ""} />;
+        return <img {...rest} src={linkUrl(path, typeof src === "string" ? src : "")} alt={alt ?? ""} />;
       },
     }),
     [path],

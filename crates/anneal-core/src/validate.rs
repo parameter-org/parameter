@@ -14,6 +14,7 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 use ts_rs::TS;
 
+use crate::build::{FileKind, kind_of};
 use crate::error::{Error, err};
 use crate::files::{import_target, link_target, resolve};
 use crate::parse::{
@@ -471,6 +472,13 @@ impl Pass<'_> {
                     let found = link_target(dir, &address).filter(|path| self.root.join(path).is_file());
                     if found.is_none() {
                         self.fault(Some(file.into()), format!("image `{address}` is missing"));
+                    } else if !matches!(kind_of(&address), Some(FileKind::Media(media)) if media.starts_with("image/")) {
+                        self.fault(
+                            Some(file.into()),
+                            format!(
+                                "`{address}` is not an image. Import it and give it to a tag: `<audio controls src={{clip}} />`"
+                            ),
+                        );
                     } else if !described {
                         self.warn(
                             Some(file.into()),
@@ -478,6 +486,10 @@ impl Pass<'_> {
                         );
                     }
                 }
+                Reference::Source(address) => self.fault(
+                    Some(file.into()),
+                    format!("`src=\"{address}\"` is a plain path, which the app cannot follow. Import the file and write `src={{name}}`"),
+                ),
             }
         }
     }
@@ -804,11 +816,12 @@ mod tests {
         .unwrap();
         fs::write(root.join("topics/early/worked.mdx"), "Worked.\n").unwrap();
         fs::write(root.join("topics/early/rods.svg"), "<svg/>\n").unwrap();
+        fs::write(root.join("topics/early/clip.mp3"), "").unwrap();
         topic(
             &root,
             "early",
             "",
-            "import Abacus from \"./Abacus\"\nimport Ear from \"@course/components/Ear\"\nimport Worked from \"./worked.mdx\"\nimport { useAttempt } from \"anneal\"\nimport { useState } from \"react\"\n\n<Abacus />\n\n![Rods](rods.svg) ![Beads](@course/media/beads.svg)",
+            "import Abacus from \"./Abacus\"\nimport Ear from \"@course/components/Ear\"\nimport Worked from \"./worked.mdx\"\nimport { useAttempt } from \"anneal\"\nimport { useState } from \"react\"\n\nimport clip from \"./clip.mp3\"\n\n<Abacus />\n\n<audio controls src={clip} />\n\nA tag takes `src=\"a path\"` only in a code span.\n\n![Rods](rods.svg) ![Beads](@course/media/beads.svg)",
         );
         // A question reaches its topic's component with `..`.
         question(
@@ -827,7 +840,7 @@ mod tests {
             &root,
             "early",
             "",
-            "import Gone from \"./Gone\"\nimport _ from \"lodash\"\nimport Up from \"../../../Up\"\n\n![Lost](./lost.svg) ![](rods.svg)",
+            "import Gone from \"./Gone\"\nimport _ from \"lodash\"\nimport Up from \"../../../Up\"\n\n![Lost](./lost.svg) ![](rods.svg)\n\n![A fifth](clip.mp3)\n\n<video controls src=\"./film.mp4\" />",
         );
         question(&root, "early/02", "kind = \"custom\"\n", "Tap the right one.");
         expect(
@@ -838,6 +851,8 @@ mod tests {
                 "does not stay inside the course",
                 "image `./lost.svg` is missing",
                 "image `rods.svg` has no description",
+                "`clip.mp3` is not an image",
+                "`src=\"./film.mp4\"` is a plain path",
                 "custom check and no component",
             ],
         );

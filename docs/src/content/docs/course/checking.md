@@ -44,6 +44,7 @@ A header:
 A link:
 
 - a link to a file that is not there, or that leaves the course
+- a sound or a video in Markdown's image syntax, or a tag with a plain path in `src`. Both are [imported](/course/components/#sound-and-video) instead.
 - an import of anything but a file of the course, `anneal`, or `react`
 
 The graph:

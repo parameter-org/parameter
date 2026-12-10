@@ -346,11 +346,14 @@ pub enum Reference {
     Import(String),
     /// A Markdown image whose address is not a web address.
     Image { address: String, described: bool },
+    /// A tag written with a plain path, `src="clip.mp3"`.
+    Source(String),
 }
 
 /// The imports and local images of an MDX body, in order. Lines inside a
 /// fenced code block are skipped. This reads lines, not MDX: it finds an
-/// `import` that starts a line and an image written as `![alt](address)`.
+/// `import` that starts a line, an image written as `![alt](address)`, and
+/// a tag whose `src` is a quoted path.
 pub fn references(body: &str) -> Vec<Reference> {
     let mut found = Vec::new();
     let mut fenced = false;
@@ -388,6 +391,23 @@ pub fn references(body: &str) -> Vec<Reference> {
                 });
             }
             rest = &after[end + 1..];
+        }
+        for (at, _) in line.match_indices("src=") {
+            // Not in a code span, where it is only being shown.
+            if line[..at].matches('`').count() % 2 == 1 {
+                continue;
+            }
+            let after = &line[at + 4..];
+            let Some(quote) = after.chars().next().filter(|c| *c == '"' || *c == '\'') else {
+                continue;
+            };
+            let Some(end) = after[1..].find(quote) else {
+                continue;
+            };
+            let address = &after[1..=end];
+            if !address.is_empty() && !address.contains("://") && !address.starts_with("data:") {
+                found.push(Reference::Source(address.to_string()));
+            }
         }
     }
     found

@@ -36,7 +36,25 @@ Two limits. A link stays inside the course folder and does not enter a hidden fo
 
 - **A component**: a `.tsx`, `.ts`, `.jsx`, or `.js` file, written for React. The extension may be left off. A component may import other components by the same rules, with `import` or with `import()`. An `import()` names its file as a plain string, so the build can follow it.
 - **A snippet**: another `.mdx` file, used like a component. The extension is written. It can be called anything but `topic.mdx` and `question.mdx`, and it can sit anywhere.
-- **An image, a sound, or a video**: shown with Markdown's image syntax, `![description](file)`. A sound or a video becomes a player. Write a description between the square brackets. An image without one is a warning. A component can also import a media file, and gets its address as the default export.
+- **An image**: shown with Markdown's image syntax, `![description](file)`. Write a description between the square brackets. An image without one is a warning.
+- **A sound, a video, or any other media file**: imported, which gives its address. See [Sound and video](#sound-and-video).
+
+## Sound and video
+
+Import the file and give it to the ordinary tag. This is how an MDX site does it, and the tag takes every attribute it takes on a web page.
+
+```mdx
+import fifth from "./fifth.mp3"
+import demo from "@course/media/demo.mp4"
+
+<audio controls src={fifth} />
+
+<video controls src={demo} width="480" />
+```
+
+The import gives the file's address, so the same works for an image a component needs: `import scale from "./scale.svg"`, then `<img src={scale} alt="A balance" />`.
+
+A path written straight into a tag, `<audio src="./fifth.mp3" />`, is an error. The app cannot follow a path it was not given through an import or a Markdown image. Markdown's image syntax is for images only, and a sound or a video there is an error too.
 
 ## The `anneal` module
 

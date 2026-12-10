@@ -79,7 +79,7 @@ When a lesson or a prompt comes up, the page imports its module, which gives a R
 - the attempt, so that a component calling `useAttempt()` gets a `submit` that reports to the question on screen, or one that does nothing when the body is a lesson
 - an error boundary, so that a component that throws shows a message on its own card and the session goes on
 
-A Markdown image, `![…](scale.svg)`, is not an import. The page turns its address into the file's address on the course scheme, from the file the image is written in. A sound or a video becomes a player.
+A Markdown image, `![…](scale.svg)`, is not an import. The page turns its address into the file's address on the course scheme, from the file the image is written in. A sound or a video is imported, and the author writes the `<audio>` or `<video>` tag.
 
 ## Where each part runs
 

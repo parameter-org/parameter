@@ -14,6 +14,7 @@ Everything on this page is not built. Other pages link here instead of saying "n
 | **Packages** | A course imports its own files, `anneal`, and `react`. A course that needs a library carries the code. | An install step, which the format avoids on purpose. |
 | **Maths and code highlighting** | A lesson shows them as plain text, or with a component the course brings. | Plugins for the MDX compiler, which takes them. |
 | **Settings for a group** | A group is a folder and nothing more. It has no title of its own. | A file such as `group.toml`. |
+| **The `anneal` types as something a course can fetch** | A course kept outside this repository copies `types/anneal.d.ts` by hand. | Publishing the file where a course can depend on it. |
 | **Composing two courses** | Topic names are local to one folder. A course's `id` is used for one thing: where the learner's progress is kept. Nothing lets one course require a topic of another. | Topic names that include the course, and a rule for which version of the other course is meant. |
 
 ## Scheduling
