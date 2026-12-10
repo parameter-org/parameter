@@ -5,7 +5,6 @@
 //! is everything this library needs. The body is MDX, which the app renders
 //! and this library does not parse.
 
-use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 
@@ -55,7 +54,8 @@ pub struct TopicFile {
     pub aliases: Vec<String>,
     pub title: String,
     pub requires: Vec<String>,
-    pub practice: Vec<(String, f32)>,
+    /// Earlier topics a recall here also reviews.
+    pub practice: Vec<String>,
     /// The lesson: the MDX body of the topic file.
     pub lesson: String,
 }
@@ -107,14 +107,10 @@ struct TopicToml {
     aliases: Vec<String>,
     #[serde(default)]
     requires: Vec<String>,
-    /// Earlier topic name to `all`, `most`, or `some`.
+    /// Names of earlier topics that every question here exercises.
     #[serde(default)]
-    practice: BTreeMap<String, toml::Value>,
+    practice: Vec<String>,
 }
-
-/// The share of a topic's questions that exercise an earlier topic,
-/// and the fraction of a review each level is worth.
-const PRACTICE_LEVELS: [(&str, f32); 3] = [("all", 1.0), ("most", 0.75), ("some", 0.25)];
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -214,20 +210,15 @@ pub fn load_topic(id: &str, text: &str) -> Result<TopicFile, Error> {
         requires.push(req.to_string());
     }
     let mut practice = Vec::new();
-    for (earlier, level) in parsed.practice {
-        if !valid_id(&earlier) {
+    for earlier in parsed.practice {
+        let earlier = earlier.trim();
+        if !valid_id(earlier) {
             return Err(err(format!("topic `{id}` has an unusable practice line")));
         }
-        let fraction = level
-            .as_str()
-            .and_then(|name| PRACTICE_LEVELS.iter().find(|(known, _)| *known == name))
-            .map(|(_, fraction)| *fraction)
-            .ok_or_else(|| {
-                err(format!(
-                    "topic `{id}` practice for `{earlier}` must be \"all\", \"most\", or \"some\""
-                ))
-            })?;
-        practice.push((earlier, fraction));
+        if practice.iter().any(|existing: &String| existing == earlier) {
+            return Err(err(format!("topic `{id}` practices `{earlier}` twice")));
+        }
+        practice.push(earlier.to_string());
     }
     let title = parsed
         .title
@@ -502,32 +493,22 @@ mod tests {
     fn a_topic_keeps_its_edges_and_its_lesson() {
         let parsed = load_topic(
             "one-step",
-            "+++\ntitle = \" One step \"\naliases = [\"single-step\"]\nrequires = [\"equality\", \"integers\"]\npractice = { equality = \"most\" }\n+++\n\nUndo it.\n",
+            "+++\ntitle = \" One step \"\naliases = [\"single-step\"]\nrequires = [\"equality\", \"integers\"]\npractice = [\"equality\"]\n+++\n\nUndo it.\n",
         )
         .unwrap();
         assert_eq!(parsed.title, "One step");
         assert_eq!(parsed.aliases, vec!["single-step"]);
         assert_eq!(parsed.requires, vec!["equality", "integers"]);
-        assert_eq!(parsed.practice, vec![("equality".to_string(), 0.75)]);
+        assert_eq!(parsed.practice, vec!["equality"]);
         assert_eq!(parsed.lesson, "Undo it.");
 
         let bare = load_topic("integers", "Add them.\n").unwrap();
         assert_eq!(bare.title, "integers");
         assert!(bare.requires.is_empty());
 
-        let table = load_topic(
-            "one-step",
-            "+++\n[practice]\nequality = \"all\"\nintegers = \"some\"\n+++\nUndo it.\n",
-        )
-        .unwrap();
-        assert_eq!(
-            table.practice,
-            vec![("equality".to_string(), 1.0), ("integers".to_string(), 0.25)]
-        );
-
         for refused in [
-            "practice = { equality = 0.8 }",
-            "practice = { equality = \"lots\" }",
+            "practice = { equality = \"most\" }",
+            "practice = [\"equality\", \"equality\"]",
             "aliases = [\"one-step\"]",
             "aliases = [\"a b\"]",
             "requires = [\"equality\", \"equality\"]",

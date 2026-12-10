@@ -3,8 +3,6 @@
 // its module and rendering the component it exports.
 
 import * as React from "react";
-import { createRoot } from "react-dom/client";
-import { AttemptContext, type Attempt } from "./anneal";
 import { courseUrl, linkUrl } from "./course";
 
 type Body = React.ComponentType<{ components?: Record<string, unknown> }>;
@@ -52,7 +50,8 @@ function Failure({ path, message }: { path: string; message: string }) {
   );
 }
 
-function Content({ path, attempt }: { path: string; attempt: Attempt }) {
+/** One lesson or prompt of the open course. `path` is the course path of its file. */
+export const CourseContent = React.memo(function CourseContent({ path }: { path: string }) {
   const [state, setState] = React.useState<{ Body: Body | null; failed: string | null }>({ Body: null, failed: null });
 
   React.useEffect(() => {
@@ -85,46 +84,8 @@ function Content({ path, attempt }: { path: string; attempt: Attempt }) {
   if (!state.Body) return null;
   const { Body } = state;
   return (
-    <AttemptContext.Provider value={attempt}>
-      <Boundary path={path}>
-        <Body components={components} />
-      </Boundary>
-    </AttemptContext.Provider>
+    <Boundary path={path}>
+      <Body components={components} />
+    </Boundary>
   );
-}
-
-export interface Mounted {
-  /** Mark the question as answered, so its component stops taking input. */
-  setDone(done: boolean): void;
-  unmount(): void;
-}
-
-export interface MountOptions {
-  /** The course path of the file the body is in. */
-  path: string;
-  /** Called when a component in the body reports a score. Absent in a lesson. */
-  onSubmit?: (score: number) => void;
-}
-
-export function mountContent(el: HTMLElement, options: MountOptions): Mounted {
-  const root = createRoot(el);
-  let done = !options.onSubmit;
-  const render = () => {
-    const attempt: Attempt = {
-      done,
-      submit: (score) => {
-        if (!done) options.onSubmit?.(score);
-      },
-    };
-    root.render(<Content path={options.path} attempt={attempt} />);
-  };
-  render();
-  return {
-    setDone(next) {
-      if (next === done) return;
-      done = next;
-      render();
-    },
-    unmount: () => root.unmount(),
-  };
-}
+});

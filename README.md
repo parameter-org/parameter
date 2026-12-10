@@ -2,7 +2,7 @@
 
 Desktop app for a course folder. It shows a lesson, asks a question, and spaces the reviews.
 
-The Rust library `anneal-core` chooses the next question. The desktop app shows that question, grades the built-in checks, and appends one line to a private log. It does not choose an interval on its own.
+The Rust library `anneal-core` chooses the next question. Memory is [FSRS](https://github.com/open-spaced-repetition/fsrs-rs): a topic is a card, an answer is a review, and it ends in one of FSRS's four ratings. The desktop app shows that question, grades the built-in checks, and appends one line to a private log. It does not choose an interval on its own.
 
 ## Run
 

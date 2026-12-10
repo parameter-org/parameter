@@ -1,6 +1,8 @@
+import { useKeys } from "anneal";
 import { useRef, useState } from "react";
 
-// Plays the notes one after another as sine tones. Frequencies are in hertz.
+// Plays the notes one after another as sine tones. Frequencies are in hertz. The space
+// bar plays them too, while the card this is on is the current one.
 export default function Listen({ notes, label = "Play" }: { notes: number[]; label?: string }) {
   const audio = useRef<AudioContext | null>(null);
   const [failed, setFailed] = useState(false);
@@ -31,10 +33,16 @@ export default function Listen({ notes, label = "Play" }: { notes: number[]; lab
     }
   }
 
+  useKeys((event) => {
+    if (event.key !== " ") return false;
+    void play();
+    return true;
+  });
+
   return (
     <p>
       <button type="button" className="primary" onClick={play}>
-        {label}
+        {label} <kbd aria-hidden="true">space</kbd>
       </button>
       {failed ? " Audio did not start." : null}
     </p>

@@ -1,6 +1,6 @@
 ---
 title: Attempts
-description: The private log. One JSON object per scored try.
+description: The private log. One JSON object per rated try.
 ---
 
 The attempt log is a file named `attempts.jsonl`. It is the learner's, and it is not part of the course. A course folder is only source.
@@ -17,21 +17,34 @@ A writer writes one JSON object per line, and ends every line with a newline. Th
 | --- | --- |
 | `at` | Unix time in seconds, a non-negative integer. |
 | `question` | The question path, `topic/stem`. |
-| `score` | A finite number in `[-1, 1]`, and not 0. |
+| `rating` | `1`, `2`, `3`, or `4`. |
 
 ```
-{"at":1710000000,"question":"intervals/perfect-fifth/hz-to-fifth","score":1.0}
+{"at":1710000000,"question":"intervals/perfect-fifth/hz-to-fifth","rating":3}
 ```
 
-The sign of `score` is pass or fail by that question's own check. The absolute value is how much evidence the try carries. The retention target is not on the line. The topic name, the lesson, the edges, and the check are not on the line.
+The rating is the FSRS rating, with FSRS's numbers:
 
-The reference reader uses these field names. It ignores extra JSON fields. A missing field, or a value of the wrong JSON type, is an error on that line. A conforming writer does not rely on extra fields. A writer does not emit a score of 0, a non-finite score, or a score outside `[-1, 1]`.
+| Rating | Name | Meaning |
+| --- | --- | --- |
+| `1` | Again | A miss. The answer was wrong, or was not recalled. |
+| `2` | Hard | Recalled, with difficulty. |
+| `3` | Good | Recalled. |
+| `4` | Easy | Recalled with no effort. |
+
+A line is one review of one card, in the sense the FSRS tools use: the card is the topic the question belongs to, `at` is the time of the review, and `rating` is the grade. A log can be handed to an FSRS optimizer to fit the model to the person, by grouping its lines by topic.
+
+The retention target is not on the line. The topic name, the lesson, the edges, and the check are not on the line.
+
+The reader uses these field names and ignores extra JSON fields. A missing field, or a value of the wrong JSON type, is an error on that line. A rating outside 1 through 4 is an error.
+
+A line written before ratings has a `score` from `-1` to `1` in place of `rating`. It is still read: `1` is Good, a smaller positive score is Hard, and a negative score is Again.
 
 ## Reading
 
 The reader drops a trailing partial line. If the file is non-empty and does not end in a newline, the last line is not an attempt. Empty lines are skipped. Every remaining line must parse.
 
-Decoding a line does not check the score. Replay sorts the parsed attempts by `(at, position in the file)`. Equal timestamps keep the order they were read. After that sort, an `at` later than the app's clock is an error, and a score that is non-finite, outside `[-1, 1]`, or smaller in absolute value than `1e-6` is an error.
+Replay sorts the parsed attempts by `(at, position in the file)`. Equal timestamps keep the order they were read. After that sort, an `at` later than the app's clock is an error.
 
 Shuffling lines that have distinct timestamps does not change the memory or the next question.
 
@@ -50,4 +63,4 @@ Nothing next to the log records how an old line was joined. The path and the cou
 
 The log is the only learner record. Memory is rebuilt by replaying it. Nothing in the course folder stores strength, last practice, mastery, or due.
 
-A reveal is not a line. The app writes a line only for a scored try, and it writes the line the [app](/protocol/app/) page describes.
+A reveal is not a line. The app writes a line only for a rated try, and it writes the line the [app](/protocol/app/) page describes.

@@ -1,11 +1,16 @@
 export type Status = "locked" | "new" | "learning" | "due" | "retained";
+
+/** An FSRS rating: 1 Again, 2 Hard, 3 Good, 4 Easy. Again is a miss, and the rest are a recall. */
+export type Rating = 1 | 2 | 3 | 4;
+
 export interface TopicCard {
   /** The topic's name. */
   id: string;
   title: string;
   status: Status;
   recall: number | null;
-  strength: number | null;
+  /** Days until this topic is due. Zero when it is due now. Null until it is learned. */
+  dueInDays: number | null;
   successes: number;
   attempts: number;
 }
@@ -23,13 +28,9 @@ export interface CourseSnapshot {
   topics: TopicCard[];
 }
 
-export type CheckView =
-  | { kind: "exact" }
-  | { kind: "choice"; choices: string[] }
-  | { kind: "self" }
-  | { kind: "custom" };
+export type CheckView = { kind: "exact" } | { kind: "choice"; choices: string[] } | { kind: "self" } | { kind: "custom" };
 
-/** One lesson or prompt to build: the file it is in, and its MDX without the header. */
+/** One lesson, prompt, or snippet to compile: the file it is in, and its MDX without the header. */
 export interface CourseBody {
   path: string;
   source: string;
@@ -59,12 +60,13 @@ export interface Reply {
   revealed: boolean;
   text: string | null;
   choice: string | null;
-  score: number | null;
+  /** Set when the person or a component rated the answer. */
+  rating: Rating | null;
 }
 
 export interface Outcome {
   logged: boolean;
-  score: number | null;
+  rating: Rating | null;
   correct: boolean | null;
   criterion: string | null;
 }

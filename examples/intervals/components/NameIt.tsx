@@ -1,17 +1,27 @@
-import { useAttempt } from "anneal";
+import { Rating, useAttempt, useKeys } from "anneal";
 import Listen from "./Listen";
 
-// A listening question: play the notes, then pick what was heard. Picking the
-// answer reports a pass, and picking anything else reports a miss.
+// A listening question: play the notes, then pick what was heard. Picking the answer is
+// a recall, and picking anything else is a miss. A digit picks the option in that place.
 export default function NameIt({ notes, options, answer }: { notes: number[]; options: string[]; answer: string }) {
   const { submit, done } = useAttempt();
+  const pick = (option: string) => submit(option === answer ? Rating.Good : Rating.Again);
+
+  useKeys((event) => {
+    const option = options[Number(event.key) - 1];
+    if (done || !option) return false;
+    pick(option);
+    return true;
+  });
+
   return (
     <div>
       <Listen notes={notes} />
       <div className="choices" role="group" aria-label="Choices">
-        {options.map((option) => (
-          <button key={option} type="button" disabled={done} onClick={() => submit(option === answer ? 1 : -1)}>
-            {option}
+        {options.map((option, n) => (
+          <button key={option} type="button" disabled={done} onClick={() => pick(option)}>
+            <kbd aria-hidden="true">{n + 1}</kbd>
+            <span>{option}</span>
           </button>
         ))}
       </div>

@@ -13,7 +13,7 @@ The [protocol](/protocol/) is the requirement. A course, a log, or an app confor
 
 The [builder](/design/builder/) explains how the app turns a course into what a learner sees.
 
-The [scheduler](/design/scheduler/) explains why the scheduler is shaped this way. It is not a second set of requirements.
+The [scheduler](/design/scheduler/) explains what is FSRS and what the course graph adds to it. It is not a second set of requirements.
 
 [Not in the protocol](/design/open/) lists decisions that are written down so they can be audited, and that the library does not implement.
 

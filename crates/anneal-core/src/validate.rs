@@ -480,12 +480,11 @@ impl Pass<'_> {
                 questions,
                 order: topic.order.clone(),
             });
-            for (earlier, fraction) in &topic.practice {
+            for earlier in &topic.practice {
                 if checkable(earlier) {
                     practice.push(PracticeSpec {
                         topic: name.clone(),
                         earlier: earlier.clone(),
-                        fraction: *fraction,
                     });
                 }
             }
@@ -508,7 +507,7 @@ impl Pass<'_> {
                     }
                 }
             }
-            for (earlier, _) in &topic.practice {
+            for earlier in &topic.practice {
                 if self.files.topics.contains_key(earlier) && !earlier_names.contains(earlier) {
                     warnings.push((
                         format!("{}/{TOPIC_FILE}", topic.dir),
@@ -760,7 +759,7 @@ mod tests {
     #[test]
     fn practice_off_the_prerequisite_chain_is_a_warning() {
         let root = course("practice");
-        topic(&root, "late", "practice = { early = \"most\" }\n", "Later.");
+        topic(&root, "late", "practice = [\"early\"]\n", "Later.");
         question(&root, "late/questions/01", EXACT, "Later?");
         let report = validate(&root);
         assert!(report.ok());
@@ -768,7 +767,7 @@ mod tests {
             diagnostic.severity == Severity::Warning
                 && diagnostic.message.contains("not one of its prerequisites")
         }));
-        topic(&root, "late", "requires = [\"early\"]\npractice = { early = \"most\" }\n", "Later.");
+        topic(&root, "late", "requires = [\"early\"]\npractice = [\"early\"]\n", "Later.");
         assert!(validate(&root).diagnostics.is_empty());
         let _ = fs::remove_dir_all(&root);
     }

@@ -28,8 +28,12 @@ const library = (...args: string[]) =>
 
 const message = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason));
 
-// What a course gets for `anneal` here: a question that has not been answered.
-const ANNEAL = `export function useAttempt() { return { submit() {}, done: false }; }\n`;
+// What a course gets for `anneal` here: a question that has not been answered, and a
+// keyboard nobody is pressing.
+const ANNEAL = `export const Rating = { Again: 1, Hard: 2, Good: 3, Easy: 4 };
+export function useAttempt() { return { submit() {}, done: false }; }
+export function useKeys() {}
+`;
 
 interface Problem {
   path: string;

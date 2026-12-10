@@ -1,7 +1,7 @@
 // The app checking itself. Started with ANNEAL_SMOKE set, the app opens the example
-// course, waits for the first lesson and the first question to be on screen, reports
-// what it sees to the process, and exits. It is the one check that runs the real
-// window: the build, the course scheme, and the session together.
+// course, goes through whatever the scheduler gives it first, reports what it saw to the
+// process, and exits. It is the one check that runs the real window: the build, the
+// course scheme, and the session together.
 
 import { explain, smokeEnabled, smokeReport } from "./api";
 
@@ -16,24 +16,48 @@ async function until<T>(read: () => T | null | undefined | false, label: string)
   throw new Error(`timed out waiting for ${label}`);
 }
 
-export async function smoke(root: HTMLElement): Promise<void> {
+const current = (selector: string) => document.querySelector<HTMLElement>(`.card:not([inert]) ${selector}`);
+const press = (key: string) => window.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+
+export async function smoke(): Promise<void> {
   if (!(await smokeEnabled())) return;
   const lines: string[] = [];
   try {
-    const lesson = await until(() => root.querySelector<HTMLElement>(".slide:not([inert]) article.paper p"), "the first lesson");
-    lines.push(`lesson: ${lesson.textContent?.slice(0, 60)}`);
-    const shown = root.querySelectorAll(".error:not([hidden])");
-    if (shown.length) throw new Error(`an error is on screen: ${shown[0].textContent}`);
-    // Enter moves from the lesson to its first question.
-    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
-    const prompt = await until(() => root.querySelector<HTMLElement>(".slide:not([inert]) div.prompt p"), "the first question");
+    await until(() => current(".paper p, .prompt p"), "the first card");
+    if (current("article.paper:not(.aside-lesson)") && !current("div.prompt")) {
+      lines.push(`lesson: ${current(".paper p")?.textContent?.slice(0, 60)}`);
+      // Enter moves from the lesson to its first question.
+      press("Enter");
+    }
+    const prompt = await until(() => current("div.prompt p"), "the first question");
     lines.push(`question: ${prompt.textContent?.slice(0, 60)}`);
-    const field = await until(() => root.querySelector<HTMLInputElement>(".slide:not([inert]) input.field"), "the answer field");
-    field.value = "not the answer";
-    field.dispatchEvent(new Event("input", { bubbles: true }));
-    field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
-    const verdict = await until(() => root.querySelector<HTMLElement>(".slide:not([inert]) .verdict"), "the verdict");
+    const shown = document.querySelector(".card:not([inert]) .error");
+    if (shown) throw new Error(`an error is on screen: ${shown.textContent}`);
+
+    const field = current("input.field");
+    const choice = current(".choices button");
+    if (field instanceof HTMLInputElement) {
+      // React reads the value through its own setter, so set it the way typing would.
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(field, "not the answer");
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+      await wait(50);
+      field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+      lines.push("answered: typed a wrong answer");
+    } else if (choice) {
+      choice.click();
+      lines.push(`answered: picked ${choice.textContent}`);
+    } else {
+      throw new Error("the first question has no answer field and no choices");
+    }
+    const verdict = await until(() => current(".verdict"), "the verdict");
     lines.push(`verdict: ${verdict.textContent}`);
+    const note = await until(() => current(".schedule"), "the schedule note");
+    lines.push(`note: ${note.textContent}`);
+    // Enter moves on to the next card.
+    const before = document.querySelectorAll(".card").length;
+    press("Enter");
+    await until(() => document.querySelectorAll(".card").length > before, "the next card");
+    lines.push(`cards after moving on: ${document.querySelectorAll(".card").length}`);
     await smokeReport(true, lines.join("\n"));
   } catch (reason) {
     lines.push(`failed: ${explain(reason)}`);

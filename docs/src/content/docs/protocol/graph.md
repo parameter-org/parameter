@@ -121,7 +121,7 @@ An unknown key is an error.
 title = "One-step equations"
 aliases = ["one-step"]
 requires = ["foundations/equality", "foundations/integers"]
-practice = { "foundations/equality" = "most", "foundations/integers" = "some" }
+practice = ["foundations/equality"]
 +++
 
 One operation stands between you and x. Undo it on both sides.
@@ -134,17 +134,11 @@ Every key is optional, and an unknown key is an error. A topic with no prerequis
 | `title` | What the learner sees. When it is omitted or blank, the title is the topic's name. |
 | `aliases` | Names this topic used to have. An alias is not the topic's own name and is not listed twice. An alias that is the name of a topic, or that two topics both list, is an error. An alias is only for the log. Other files use the current name. |
 | `requires` | Names of the topics that must all have been learned before this one is taught. No name twice. The edge carries no credit. |
-| `practice` | A table from an earlier topic's name to a level. A name with `/` in it is written in quotes. |
+| `practice` | Names of earlier topics that answering a question here exercises. No name twice. |
 
-A practice level says how many of this topic's questions exercise the earlier topic:
+A `practice` edge says that a recall on this topic is also a review of the earlier one. The earlier topic gets an ordinary review at that moment, as if it had been asked and answered. So name a topic here only when every question of this topic really does exercise it. A topic that some questions touch and others do not is left out.
 
-| Level | Meaning | Fraction of a review |
-| --- | --- | --- |
-| `"all"` | every question here exercises the earlier topic | 1 |
-| `"most"` | most questions do | 0.75 |
-| `"some"` | some questions do | 0.25 |
-
-A success here counts as that fraction of a review of the earlier topic. Any other value, including a number, is an error. Leave the earlier topic out when none of the questions exercise it. There are three levels because an author can tell them apart. A finer number would claim a precision the author does not have.
+An edge is exactly what it says. It does not carry on through another edge: if this topic practices `equality`, and `equality` practices `integers`, a recall here reviews `equality` and not `integers`. Name both when both are exercised.
 
 A practice edge normally follows the prerequisites: the earlier topic is a prerequisite, or a prerequisite of one. That is not required. The validator warns when it is not so, because the scheduler may then give this topic before the earlier one has been taught, and the edge does nothing until it has.
 
@@ -169,7 +163,7 @@ The header is required and holds one table, `[check]`. The body is the prompt, a
 | `exact` | `accept`, a non-empty list | The app shows a text field and compares the reply with each accepted string. |
 | `choice` | `choices`, two or more with none repeated, and `answer`, one of them as written | The app shows one button per choice. |
 | `self` | `criterion`, non-empty text | The person writes an answer, sees the criterion, and rates their answer against it. |
-| `custom` | none | A component in the body takes the answer and reports the score. |
+| `custom` | none | A component in the body takes the answer and reports the rating. |
 
 The table is closed. A field that belongs to another kind is an error, and the message names the question, the kind, and the field.
 
@@ -177,28 +171,46 @@ The answer key for `exact` and `choice` is in the header, so the library grades 
 
 ## The scoring layer
 
-Everything a learner sees is MDX. The app adds one thing: a question ends in one score.
+Everything a learner sees is MDX. The app adds one thing: a question ends in one rating.
 
-For `exact`, `choice`, and `self`, the app draws the answer area and produces the score. For `custom`, a component in the prompt does, by calling the app:
+The rating is one of the four [FSRS ratings](/protocol/attempts/#a-line). For `exact` and `choice`, the app draws the answer area, and a right answer is Good and a wrong one is Again. For `self`, the person picks one of the four. For `custom`, a component in the prompt reports it:
 
 ```tsx
-import { useAttempt } from "anneal"
+import { Rating, useAttempt, useKeys } from "anneal"
 
 export default function Pick({ options, answer }) {
   const { submit, done } = useAttempt()
+  const pick = (option) => submit(option === answer ? Rating.Good : Rating.Again)
+
+  // A digit picks the option in that place.
+  useKeys((event) => {
+    const option = options[Number(event.key) - 1]
+    if (done || !option) return false
+    pick(option)
+    return true
+  })
+
   return options.map((option) => (
-    <button key={option} disabled={done} onClick={() => submit(option === answer ? 1 : -1)}>
+    <button key={option} disabled={done} onClick={() => pick(option)}>
       {option}
     </button>
   ))
 }
 ```
 
-`submit(score)` reports the result of the question. The score is a number from `-1` to `1` and not `0`. Above `0` is a pass, and the size is how much evidence the try carries. `done` is true once the question has been answered, and always true in a lesson, where nothing is scored. A report counts once, and only for the question on screen.
+`anneal` provides three things.
 
-That is all of `anneal`. The scheduler sees the score and nothing else about the question.
+| Name | What it is |
+| --- | --- |
+| `Rating` | `Rating.Again`, `Rating.Hard`, `Rating.Good`, `Rating.Easy`: the numbers 1 through 4. |
+| `useAttempt()` | `submit(rating)` reports how the question went. It counts once, and only for the question on screen. `done` is true once the question has been answered, and always true in a lesson, where nothing is rated. |
+| `useKeys(handler)` | The handler gets each key press while this component's card is the current one, before the app's own shortcuts. Returning true takes the key. Typing in a text field is never passed on. |
 
-A `custom` question whose body neither imports nor defines a component is an error, because nothing in it could report a score.
+The pointer and the trackpad need nothing from `anneal`. A component is part of the page, and gets those events on its own elements.
+
+The scheduler sees the rating and nothing else about the question.
+
+A `custom` question whose body neither imports nor defines a component is an error, because nothing in it could report a rating.
 
 ## Links
 
@@ -250,12 +262,10 @@ The library builds a graph of topics. Lessons, prompts, and checks are not verti
 - a topic name or a question id is repeated
 - a topic has no questions
 - a prerequisite is missing or is the topic itself
-- a practice endpoint is missing, a topic practices itself, the fraction is outside `(0, 1]` or is non-finite, or the same `(topic, earlier)` pair is repeated
+- a practice endpoint is missing, a topic practices itself, or the same `(topic, earlier)` pair is repeated
 - the prerequisite edges or the practice edges contain a cycle
 
 Depth is `0` for a topic with no prerequisites. Otherwise it is one more than the deepest prerequisite. Depth uses `requires` only.
-
-Practice is stored as two adjacency lists. Down runs from the topic being practiced to the earlier topic. Up runs the other way and is used for a miss. The weight of a multi-hop path is the product of its fractions. When several paths reach the same topic, the greatest product is kept.
 
 ## Validating a course
 

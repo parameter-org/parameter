@@ -8,7 +8,7 @@
 use std::time::Instant;
 
 use anneal_core::{
-    Graph, TopicSpec, Next, Kind, Attempt, PASSES, PracticeSpec, next_question, progress,
+    Attempt, Graph, Kind, Next, PASSES, PracticeSpec, Rating, TopicSpec, next_question, progress,
 };
 
 fn comp(id: &str, requires: &[&str], questions: &[&str]) -> TopicSpec {
@@ -24,7 +24,7 @@ fn pass(question: &str, t: u64) -> Attempt {
     Attempt {
         at: t,
         question: question.into(),
-        score: 1.0,
+        rating: Rating::Good,
     }
 }
 
@@ -86,16 +86,16 @@ fn true_update(latent: &mut Latent, now: u64, success: bool) {
 
 fn jump_to_next_due(graph: &Graph, log: &[Attempt], now: u64) -> u64 {
     let view = progress(graph, log, now, 0.9).unwrap();
-    view.topics
+    let wait = view
+        .topics
         .values()
-        .filter_map(|topic| {
-            let memory = topic.memory?;
-            let gap_days = memory.strength * (-0.9_f32.ln());
-            Some(memory.last + (gap_days * 86_400.0) as u64 + 1)
-        })
-        .filter(|due| *due > now)
-        .min()
-        .unwrap_or(now + 86_400)
+        .filter_map(|topic| topic.due_in_days)
+        .fold(f32::INFINITY, f32::min);
+    if wait.is_finite() {
+        now + (wait * 86_400.0) as u64 + 60
+    } else {
+        now + 3_600
+    }
 }
 
 #[test]
@@ -108,7 +108,6 @@ fn graph_and_log_order_do_not_change_the_next_question() {
     let practice = vec![PracticeSpec {
         topic: "c".into(),
         earlier: "a".into(),
-        fraction: 0.4,
     }];
     let forward = Graph::new(specs.clone(), practice.clone()).unwrap();
     specs.reverse();
@@ -127,7 +126,7 @@ fn graph_and_log_order_do_not_change_the_next_question() {
         let other = &right_view.topics[id];
         assert_eq!(topic.memory, other.memory);
         assert_eq!(topic.due, other.due);
-        assert_eq!(topic.mastered, other.mastered);
+        assert_eq!(topic.learned, other.learned);
     }
 }
 
@@ -158,7 +157,6 @@ fn every_teach_has_mastered_prerequisites() {
                 practice.push(PracticeSpec {
                     topic: format!("n{i}"),
                     earlier: format!("n{}", (rng.next() as usize) % i),
-                    fraction: 0.5,
                 });
             }
         }
@@ -173,10 +171,10 @@ fn every_teach_has_mastered_prerequisites() {
             };
             let view = progress(&graph, &log, now, 0.9).unwrap();
             if chosen.task.kind == Kind::Teach {
-                assert!(!view.topics[&chosen.task.topic].mastered);
+                assert!(!view.topics[&chosen.task.topic].learned);
                 for required in &requires_of[&chosen.task.topic] {
                     assert!(
-                        view.topics[required].mastered,
+                        view.topics[required].learned,
                         "{required} was not mastered when {} was taught",
                         chosen.task.topic
                     );
@@ -201,19 +199,21 @@ fn a_refresh_prediction_matches_the_update() {
         vec![PracticeSpec {
             topic: "later".into(),
             earlier: "base".into(),
-            fraction: 1.0,
         }],
     )
     .unwrap();
     let mut log = master("base-q", 0);
     log.extend(master("later-q", 10));
-    let now = 12 + 86_400 + 90;
+    let now = jump_to_next_due(&graph, &log, 12) + 86_400;
     // `later` is the newest attempt, so interleave drops the review that would
     // retire both due topics and keeps the review that refreshes only one.
     let skipped = next_question(&graph, &log, now, 0.9).unwrap().unwrap();
     assert_eq!(skipped.task.topic, "base");
     assert_eq!(skipped.refreshes, vec!["base".to_string()]);
-    log.extend(master("other-q", now - 80));
+    log.push(pass("other-q", now - 80));
+    let chosen = next_question(&graph, &log, now, 0.9).unwrap().unwrap();
+    assert!(chosen.continuing);
+    log.extend([pass("other-q", now - 70), pass("other-q", now - 60)]);
     let chosen = next_question(&graph, &log, now, 0.9).unwrap().unwrap();
     assert_eq!(chosen.task.topic, "later");
     assert!(chosen.refreshes.iter().any(|id| id == "base"));
@@ -252,7 +252,6 @@ fn replaying_a_long_chain_stays_interactive() {
             practice.push(PracticeSpec {
                 topic: id,
                 earlier: format!("c{:04}", i - 1),
-                fraction: 0.5,
             });
         }
     }
@@ -265,7 +264,7 @@ fn replaying_a_long_chain_stays_interactive() {
             t += 1;
         }
     }
-    let now = t + 2 * 86_400;
+    let now = t + 400 * 86_400;
     let started = Instant::now();
     let view = progress(&graph, &log, now, 0.9).unwrap();
     let chosen = next_question(&graph, &log, now, 0.9).unwrap();
@@ -312,7 +311,7 @@ fn a_mixed_question_pool_can_master_a_skill_it_never_tested() {
         true_update(latent, now, true);
         log.push(pass(&chosen.task.question, now));
         now += 1;
-        if progress(&graph, &log, now, 0.9).unwrap().topics["skill"].mastered {
+        if progress(&graph, &log, now, 0.9).unwrap().topics["skill"].learned {
             break;
         }
     }
@@ -391,7 +390,7 @@ fn our_schedule_reviews_a_foreign_learner_late() {
             log.push(Attempt {
                 at: now,
                 question: chosen.task.question.clone(),
-                score: if success { 1.0 } else { -1.0 },
+                rating: if success { Rating::Good } else { Rating::Again },
             });
             now += 45;
         }
@@ -500,10 +499,10 @@ fn failures_before_both_latents(graph: &Graph, seed: u64) -> GateRun {
         log.push(Attempt {
             at: now,
             question: chosen.task.question,
-            score: if success { 1.0 } else { -1.0 },
+            rating: if success { Rating::Good } else { Rating::Again },
         });
         now += 20;
-        if progress(graph, &log, now, 0.9).unwrap().topics["z_early"].mastered {
+        if progress(graph, &log, now, 0.9).unwrap().topics["z_early"].learned {
             early_has_memory = true;
         }
     }

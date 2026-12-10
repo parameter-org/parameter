@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use crate::config::retention_target;
 use crate::error::{Error, err};
 use crate::parse::{Check, QuestionFile, Status, TOPIC_FILE, TopicFile, equivalent};
-use crate::scheduler::{self, Attempt, Graph, Kind, PracticeSpec, TopicSpec};
+use crate::scheduler::{self, Attempt, Graph, Kind, PracticeSpec, Rating, TopicSpec};
 use crate::validate::{self, Severity};
 
 /// What the app shows beside the session: each topic and where it stands.
@@ -30,7 +30,8 @@ pub struct TopicCard {
     pub title: String,
     pub status: Status,
     pub recall: Option<f32>,
-    pub strength: Option<f32>,
+    /// Days until this topic is due. Zero when it is due now.
+    pub due_in_days: Option<f32>,
     pub successes: u32,
     pub attempts: u32,
 }
@@ -77,14 +78,16 @@ pub struct Reply {
     pub revealed: bool,
     pub text: Option<String>,
     pub choice: Option<String>,
-    pub score: Option<f32>,
+    /// The rating, when the person or a component gave one. The app works
+    /// out the rating of an `exact` or `choice` answer itself.
+    pub rating: Option<Rating>,
 }
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Outcome {
     pub logged: bool,
-    pub score: Option<f32>,
+    pub rating: Option<Rating>,
     pub correct: Option<bool>,
     /// The accepted answer or the criterion, as plain text.
     pub criterion: Option<String>,
@@ -192,11 +195,10 @@ fn build_graph(
                 questions,
                 order: topic.order.clone(),
             });
-            for (earlier, fraction) in &topic.practice {
+            for earlier in &topic.practice {
                 practice.push(PracticeSpec {
                     topic: id.clone(),
                     earlier: earlier.clone(),
-                    fraction: *fraction,
                 });
             }
         }
@@ -221,7 +223,7 @@ impl Course {
                 attempts.push(Attempt {
                     at: attempt.at,
                     question,
-                    score: attempt.score,
+                    rating: attempt.rating,
                 });
             }
         }
@@ -250,15 +252,15 @@ impl Course {
             let locked = topic
                 .requires
                 .iter()
-                .any(|required| !progress.topics[required].mastered);
+                .any(|required| !progress.topics[required].learned);
             cards.push((
                 view.depth,
                 TopicCard {
                     id: id.clone(),
                     title: topic.title.clone(),
-                    status: status_of(view.mastered, view.due, view.attempts, locked),
+                    status: status_of(view.learned, view.due, view.attempts, locked),
                     recall: view.recall,
-                    strength: view.memory.map(|memory| memory.strength),
+                    due_in_days: view.due_in_days,
                     successes: view.successes,
                     attempts: view.attempts,
                 },
@@ -318,29 +320,31 @@ impl Course {
         if reply.revealed {
             return Ok(outcome_of(false, None, None, criterion_of(question)));
         }
-        let (score, correct, criterion, pending) = grade(question, reply)?;
+        let (rating, correct, criterion, pending) = grade(question, reply)?;
         if pending {
             return Ok(outcome_of(false, None, None, criterion));
         }
-        let score = score.ok_or_else(|| err("the attempt did not produce a score"))?;
-        if !score.is_finite() || !(-1.0..=1.0).contains(&score) || score.abs() < 1.0e-6 {
-            return Err(err("score must be from -1 through 1 and not 0"));
-        }
+        let rating = rating.ok_or_else(|| err("the attempt did not produce a rating"))?;
         let attempt = Attempt {
             at: now,
             question: reply.question_id.clone(),
-            score,
+            rating,
         };
         append_log(&self.log_path, &attempt)?;
         self.log.push(attempt);
-        Ok(outcome_of(true, Some(score), correct, criterion))
+        Ok(outcome_of(true, Some(rating), correct, criterion))
     }
 }
 
+/// The rating for a reply, whether it was right when the app can tell, what
+/// to show beside it, and whether the person still has to rate it.
 fn grade(
     question: &QuestionFile,
     reply: &Reply,
-) -> Result<(Option<f32>, Option<bool>, Option<String>, bool), Error> {
+) -> Result<(Option<Rating>, Option<bool>, Option<String>, bool), Error> {
+    // The app can tell right from wrong and nothing finer, so a right answer
+    // is Good and a wrong one is Again.
+    let marked = |correct: bool| if correct { Rating::Good } else { Rating::Again };
     match &question.check {
         Check::Exact { accept } => {
             let text = reply
@@ -350,13 +354,7 @@ fn grade(
                 .filter(|text| !text.is_empty())
                 .ok_or_else(|| err("write an answer first"))?;
             let correct = accept.iter().any(|expected| equivalent(text, expected));
-            let score = if correct { 1.0 } else { -1.0 };
-            Ok((
-                Some(score),
-                Some(correct),
-                Some(accept.join("\n")),
-                false,
-            ))
+            Ok((Some(marked(correct)), Some(correct), Some(accept.join("\n")), false))
         }
         Check::Choice { choices: _, answer } => {
             let choice = reply
@@ -366,16 +364,10 @@ fn grade(
                 .filter(|choice| !choice.is_empty())
                 .ok_or_else(|| err("choose an answer first"))?;
             let correct = equivalent(choice, answer);
-            let score = if correct { 1.0 } else { -1.0 };
-            Ok((
-                Some(score),
-                Some(correct),
-                Some(answer.clone()),
-                false,
-            ))
+            Ok((Some(marked(correct)), Some(correct), Some(answer.clone()), false))
         }
         Check::SelfRate { criterion } => {
-            if reply.score.is_none() {
+            if reply.rating.is_none() {
                 let produced = reply
                     .text
                     .as_deref()
@@ -386,13 +378,13 @@ fn grade(
                 }
                 return Ok((None, None, Some(criterion.clone()), true));
             }
-            Ok((reply.score, None, Some(criterion.clone()), false))
+            Ok((reply.rating, None, Some(criterion.clone()), false))
         }
         Check::Custom => {
-            let score = reply
-                .score
-                .ok_or_else(|| err("the question did not report a score"))?;
-            Ok((Some(score), None, None, false))
+            let rating = reply
+                .rating
+                .ok_or_else(|| err("the question did not report a rating"))?;
+            Ok((Some(rating), None, None, false))
         }
     }
 }
@@ -408,13 +400,13 @@ fn criterion_of(question: &QuestionFile) -> Option<String> {
 
 fn outcome_of(
     logged: bool,
-    score: Option<f32>,
+    rating: Option<Rating>,
     correct: Option<bool>,
     criterion: Option<String>,
 ) -> Outcome {
     Outcome {
         logged,
-        score,
+        rating,
         correct,
         criterion,
     }
@@ -431,10 +423,10 @@ fn check_view(question: &QuestionFile) -> CheckView {
     }
 }
 
-fn status_of(mastered: bool, due: bool, attempts: u32, locked: bool) -> Status {
-    if mastered && due {
+fn status_of(learned: bool, due: bool, attempts: u32, locked: bool) -> Status {
+    if learned && due {
         Status::Due
-    } else if mastered {
+    } else if learned {
         Status::Retained
     } else if locked && attempts == 0 {
         Status::Locked
@@ -449,6 +441,26 @@ fn kind_name(kind: Kind) -> &'static str {
     match kind {
         Kind::Teach => "teach",
         Kind::Review => "review",
+    }
+}
+
+/// A line of the log. A line written before ratings has a `score` from -1 to
+/// 1 in place of the rating, and is still read.
+#[derive(Deserialize)]
+struct LogLine {
+    at: u64,
+    question: String,
+    rating: Option<Rating>,
+    score: Option<f32>,
+}
+
+fn from_score(score: f32) -> Rating {
+    if score >= 1.0 {
+        Rating::Good
+    } else if score > 0.0 {
+        Rating::Hard
+    } else {
+        Rating::Again
     }
 }
 
@@ -468,8 +480,18 @@ fn read_log(path: &Path) -> Result<Vec<Attempt>, Error> {
         if line.is_empty() {
             continue;
         }
-        match serde_json::from_str::<Attempt>(line) {
-            Ok(attempt) => attempts.push(attempt),
+        match serde_json::from_str::<LogLine>(line) {
+            Ok(line) => attempts.push(Attempt {
+                at: line.at,
+                question: line.question,
+                rating: match (line.rating, line.score) {
+                    (Some(rating), _) => rating,
+                    (None, Some(score)) => from_score(score),
+                    (None, None) => {
+                        return Err(err(format!("attempt log line {} has no rating", index + 1)));
+                    }
+                },
+            }),
             Err(error) => {
                 return Err(err(format!(
                     "attempt log line {} is not an attempt: {error}",
@@ -534,7 +556,7 @@ mod tests {
         topic(
             root,
             "late",
-            "requires = [\"early\"]\npractice = { early = \"all\" }\n",
+            "requires = [\"early\"]\npractice = [\"early\"]\n",
             "Use the sum inside a larger problem.",
         );
         question(root, "early/01-sum", "kind = \"exact\"\naccept = [\"5\"]\n", "What is 2 + 3?");
@@ -568,7 +590,7 @@ mod tests {
                 revealed: true,
                 text: None,
                 choice: None,
-                score: None,
+                rating: None,
             },
             1_001,
         )
@@ -597,7 +619,7 @@ mod tests {
                 revealed: false,
                 text: Some("no".into()),
                 choice: None,
-                score: Some(1.0),
+                rating: Some(Rating::Easy),
             },
             1_003,
         );
@@ -612,13 +634,13 @@ mod tests {
                 revealed: false,
                 text: Some("5".into()),
                 choice: None,
-                score: Some(-1.0),
+                rating: Some(Rating::Again),
             },
             1_005,
         )
         .unwrap();
         assert!(graded.logged);
-        assert_eq!(graded.score, Some(1.0));
+        assert_eq!(graded.rating, Some(Rating::Good));
         let early = snapshot(&root, 1_006)
             .unwrap()
             .topics
@@ -650,12 +672,12 @@ mod tests {
                     revealed: false,
                     text,
                     choice,
-                    score: Some(-1.0),
+                    rating: Some(Rating::Again),
                 },
                 now,
             )
             .unwrap();
-            assert_eq!(graded.score, Some(1.0));
+            assert_eq!(graded.rating, Some(Rating::Good));
             now += 1;
         }
         let step = current_step(&root, now).unwrap().unwrap();
@@ -668,7 +690,7 @@ mod tests {
                 revealed: false,
                 text: Some("both sides".into()),
                 choice: None,
-                score: None,
+                rating: None,
             },
             now + 1,
         )
@@ -687,18 +709,9 @@ mod tests {
         let snap = snapshot(&root, now).unwrap();
         assert_eq!(snap.topics.len(), 6);
         let course = Course::load(&root).unwrap();
-        assert_eq!(
-            course.topics["solving/one-step"].practice,
-            vec![
-                ("foundations/equality".to_string(), 0.75),
-                ("foundations/integers".to_string(), 0.25)
-            ]
-        );
-        assert_eq!(
-            course.topics["solving/both-sides"].practice,
-            vec![("solving/two-step".to_string(), 0.75)]
-        );
-        assert!(course.topics["solving/two-step"].practice.is_empty() || course.topics["solving/two-step"].practice.iter().all(|(earlier, _)| earlier != "solving/like-terms"));
+        assert_eq!(course.topics["solving/one-step"].practice, vec!["foundations/equality"]);
+        assert_eq!(course.topics["solving/both-sides"].practice, vec!["solving/two-step"]);
+        assert!(course.topics["solving/two-step"].practice.iter().all(|earlier| earlier != "solving/like-terms"));
         // The folder is `02-solving/01-one-step`. The numbers order it and are not in its name.
         assert_eq!(course.topics["solving/one-step"].dir, "topics/02-solving/01-one-step");
         assert!(matches!(course.questions["foundations/equality/keep-it-level"].check, Check::Custom));
@@ -722,10 +735,7 @@ mod tests {
         assert_eq!(snap.topics.len(), 4);
         let course = Course::load(&root).unwrap();
         assert!(course.question_order.values().all(|questions| questions.len() == 3));
-        assert_eq!(
-            course.topics["frame"].practice,
-            vec![("fifth".to_string(), 0.75), ("octave".to_string(), 0.75)]
-        );
+        assert_eq!(course.topics["frame"].practice, vec!["fifth", "octave"]);
         assert!(course.topics["fifth"].practice.is_empty());
         assert!(matches!(course.questions["higher/03"].check, Check::Custom));
         assert!(matches!(course.questions["fifth/03"].check, Check::Custom));
@@ -782,7 +792,7 @@ mod tests {
         .unwrap();
         fs::rename(root.join("topics/early"), root.join("topics/sums")).unwrap();
         topic(&root, "sums", "aliases = [\"early\"]\n", "Add small numbers.");
-        topic(&root, "late", "requires = [\"sums\"]\npractice = { sums = \"all\" }\n", "Later.");
+        topic(&root, "late", "requires = [\"sums\"]\npractice = [\"sums\"]\n", "Later.");
         let snap = snapshot(&root, 10).unwrap();
         let sums = snap.topics.iter().find(|card| card.id == "sums").unwrap();
         // The line under the old name counts. The line for a topic that is
@@ -802,7 +812,7 @@ mod tests {
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(
             &path,
-            "{\"at\":1,\"question\":\"early/02-sign\",\"score\":1.0}\n",
+            "{\"at\":1,\"question\":\"early/02-sign\",\"rating\":3}\n",
         )
         .unwrap();
         fs::remove_file(root.join("topics/early/questions/02-sign.mdx")).unwrap();
