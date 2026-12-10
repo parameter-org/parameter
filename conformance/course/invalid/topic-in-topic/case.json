@@ -1,0 +1,7 @@
+{
+  "about": "A topic inside a topic.",
+  "course": "course",
+  "error_in": [
+    "src/a/b/topic.mdx"
+  ]
+}

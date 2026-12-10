@@ -1,0 +1,7 @@
+{
+  "about": "An import that climbs out of the course.",
+  "course": "course",
+  "error_in": [
+    "src/a/topic.mdx"
+  ]
+}

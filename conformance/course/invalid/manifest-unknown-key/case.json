@@ -1,0 +1,7 @@
+{
+  "about": "A key [course] does not have.",
+  "course": "course",
+  "error_in": [
+    "parameter.toml"
+  ]
+}

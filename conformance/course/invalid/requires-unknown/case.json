@@ -1,0 +1,7 @@
+{
+  "about": "A prerequisite that is not a topic.",
+  "course": "course",
+  "error_in": [
+    "src/b/topic.mdx"
+  ]
+}

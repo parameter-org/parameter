@@ -1,21 +1,23 @@
 ---
 title: Scheduling
-description: How the log is replayed into memory, when a topic is learned and due, how the next question is chosen, and the reason for each rule.
+description: How Parameter's own scheduler replays the log into memory, decides when a topic is learned and due, and chooses the next question, and the reason for each rule.
 ---
 
-This page is the one statement of how Parameter schedules. Each rule is followed by its reason.
+This page is the one statement of how Parameter's own scheduler works. Each rule is followed by its reason.
+
+The scheduler is not part of the standard. The [specifications](/spec/) say what a course and a log are. This is one way to choose questions from them, using FSRS, and another study tool may choose by other rules. What any scheduler has to do is read the same courses and logs, and never teach a topic before the topics it [requires](/spec/course-format/#5-edges).
 
 The scheduler is `crates/parameter-study/src/scheduler.rs`. It is a pure function of four inputs: the course graph, the attempt log, a clock, and a retention target. The same four give the same memory and the same next question. There is no random source.
 
 ## Two parts
 
-**Memory is FSRS.** How a memory grows with a review, how it fades with time, and what a rating means are all [FSRS](https://github.com/open-spaced-repetition/fsrs-rs), through the `fsrs` crate with its default parameters. `parameter-study` has no formula of its own. A topic is one FSRS card, an attempt is one FSRS review, and the four ratings are FSRS's four.
+**Memory is FSRS.** How a memory grows with a review, how it fades with time, and what a rating means are all [FSRS](https://github.com/open-spaced-repetition/fsrs-rs), through the `fsrs` crate with its default parameters. `parameter-study` has no formula of its own. A topic is one FSRS card, and an attempt is one FSRS review. The course format's four [outcomes](/spec/course-format/#6-outcomes-and-grading), Again, Hard, Good, and Easy, are taken as FSRS's four grades, one for one.
 
 **The graph is ours.** FSRS schedules cards that have nothing to do with each other. A course is a graph, and three things come from that:
 
 - when a topic counts as learned
 - which topic may be taught next
-- what a practice edge does
+- what an answer on a topic counts for the topics it [practises](/spec/course-format/#5-edges)
 
 ## What FSRS is given, and what it gives back
 
@@ -33,7 +35,7 @@ The parameters are FSRS's defaults. FSRS can fit them to a person from their rev
 
 ## Replay
 
-Sort the attempts as [Attempt log](/study/attempts/#reading) describes, and walk them in that order. Three rules apply to each one.
+Sort the attempts as [Attempt log](/spec/attempt-log/#reading) describes, and walk them in that order. Three rules apply to each one.
 
 ### Every attempt is a review of its topic
 
@@ -53,7 +55,7 @@ While a topic is not learned, the scheduler keeps a list of counted successes fo
 
 ### A recall is also a review of each topic it practices
 
-When an attempt is a recall, each topic named in its topic's `practice` list, if that topic is learned, gets an FSRS review rated Good at the same moment.
+The course format says only that answering a question of this topic exercises each topic in its `practice` list, and leaves what that is worth to the study tool. This scheduler counts it as a review: when an attempt is a recall, each topic named in its topic's `practice` list, if that topic is learned, gets an FSRS review rated Good at the same moment.
 
 *Why each part of that is so.*
 
@@ -84,7 +86,7 @@ A prerequisite that has faded is still learned. It is due, and it does not lock 
    1. how many due topics a recall would review, descending
    2. teach before review
    3. higher recall
-   4. the order the author [numbered](/course/layout/#numbers-order-things-and-are-not-part-of-the-name) the topics in
+   4. the order the author [numbered](/spec/course-format/#order) the topics in
    5. shallower depth
    6. topic name, ascending
 5. **Choose the question.** A teach starts at `questions[attempts % count]` and takes the first question from there, wrapping around, that has no counted success. If every question has one, it asks `questions[attempts % count]`. A review asks `questions[reviews % count]`.

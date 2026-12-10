@@ -39,8 +39,11 @@ pub struct Topic {
     /// Names this topic used to have. An attempt logged under one still counts.
     pub aliases: Vec<String>,
     pub title: String,
+    /// The topics this one builds on. A study tool does not teach this topic
+    /// before them.
     pub requires: Vec<String>,
-    /// Earlier topics a recall here also reviews.
+    /// The topics that answering a question here exercises. What an answer
+    /// here counts for them is each study tool's to decide.
     pub practice: Vec<String>,
     /// The lesson: the MDX body of the topic file.
     pub lesson: String,

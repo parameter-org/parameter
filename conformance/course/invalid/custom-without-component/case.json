@@ -1,0 +1,7 @@
+{
+  "about": "A custom question whose prompt has no component.",
+  "course": "course",
+  "error_in": [
+    "src/a/q/question.mdx"
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "about": "A question.mdx in a topic's own folder.",
+  "course": "course",
+  "error_in": [
+    "src/a/question.mdx"
+  ]
+}

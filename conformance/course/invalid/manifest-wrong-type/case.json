@@ -1,0 +1,7 @@
+{
+  "about": "A format that is a string.",
+  "course": "course",
+  "error_in": [
+    "parameter.toml"
+  ]
+}

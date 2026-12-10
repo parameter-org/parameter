@@ -1,0 +1,7 @@
+{
+  "about": "A plain path in a src attribute.",
+  "course": "course",
+  "error_in": [
+    "src/a/topic.mdx"
+  ]
+}

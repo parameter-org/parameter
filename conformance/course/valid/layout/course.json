@@ -1,0 +1,89 @@
+{
+  "format": 4,
+  "name": "conformance/layout",
+  "title": "Layout",
+  "description": "",
+  "authors": [],
+  "license": null,
+  "repository": null,
+  "topics": [
+    {
+      "name": "numbers/negatives",
+      "title": "Negative numbers",
+      "requires": [],
+      "practice": [],
+      "aliases": [],
+      "order": [
+        1,
+        2
+      ],
+      "lesson": "src/01-numbers/02-negatives/topic.mdx.js",
+      "questions": [
+        {
+          "name": "numbers/negatives/first",
+          "prompt": "src/01-numbers/02-negatives/01-first/question.mdx.js",
+          "check": {
+            "kind": "exact",
+            "accept": [
+              "5"
+            ]
+          }
+        },
+        {
+          "name": "numbers/negatives/second",
+          "prompt": "src/01-numbers/02-negatives/02-second/question.mdx.js",
+          "check": {
+            "kind": "exact",
+            "accept": [
+              "5"
+            ]
+          }
+        },
+        {
+          "name": "numbers/negatives/harder/carry",
+          "prompt": "src/01-numbers/02-negatives/03-harder/01-carry/question.mdx.js",
+          "check": {
+            "kind": "exact",
+            "accept": [
+              "5"
+            ]
+          }
+        },
+        {
+          "name": "numbers/negatives/unnumbered",
+          "prompt": "src/01-numbers/02-negatives/unnumbered/question.mdx.js",
+          "check": {
+            "kind": "exact",
+            "accept": [
+              "5"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "numbers/positives",
+      "title": "numbers/positives",
+      "requires": [],
+      "practice": [],
+      "aliases": [],
+      "order": [
+        1,
+        4294967295
+      ],
+      "lesson": "src/01-numbers/positives/topic.mdx.js",
+      "questions": [
+        {
+          "name": "numbers/positives/q",
+          "prompt": "src/01-numbers/positives/q/question.mdx.js",
+          "check": {
+            "kind": "exact",
+            "accept": [
+              "5"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

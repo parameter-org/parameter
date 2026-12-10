@@ -1,0 +1,32 @@
+{
+  "about": "A line is joined through a topic's aliases, a question that is gone counts for its topic's first question, and a line for a topic that is gone is left out.",
+  "course": "course",
+  "log": "attempts.jsonl",
+  "attempts": [
+    {
+      "at": 1,
+      "question": "sums/one",
+      "rating": 3
+    },
+    {
+      "at": 2,
+      "question": "sums/one",
+      "rating": 3
+    },
+    {
+      "at": 3,
+      "question": "sums/harder/carry",
+      "rating": 2
+    },
+    {
+      "at": 4,
+      "question": "sums/one",
+      "rating": 1
+    },
+    {
+      "at": 6,
+      "question": "late/q",
+      "rating": 3
+    }
+  ]
+}

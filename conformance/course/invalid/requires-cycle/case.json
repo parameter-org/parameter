@@ -1,0 +1,8 @@
+{
+  "about": "Two topics that require each other.",
+  "course": "course",
+  "error_in": [
+    "src/a/topic.mdx",
+    "src/b/topic.mdx"
+  ]
+}

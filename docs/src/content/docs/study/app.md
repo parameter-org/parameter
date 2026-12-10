@@ -20,7 +20,7 @@ attempt log ───▶ parameter-study ────┘   holds the open course
 `open_example` opens a course that ships with the app, `open_course` opens a folder the person chose, and `reopen_course` opens the one that was open last.
 
 1. `Course::load`, from the course side, reads the folder in [one pass](/course/checking/) and returns everything it found. With an error, the course does not open. The same lines are printed to the process's stderr.
-2. `Session::open`, from the study side, takes that course, the [retention target](/study/using/#retention), and the course's [log](/study/attempts/), and replays the log once.
+2. `Session::open`, from the study side, takes that course, the [retention target](/study/using/#retention), and the course's [log](/spec/attempt-log/), and replays the log once.
 3. The page asks for the MDX with `course_mdx`, compiles it, and sends it back with `course_build`. `parameter-compiler` links and builds the rest, as [Builder](/course/builder/) describes. A file that does not build is an error like any other.
 
 After that the course is held in memory: its files read, its graph built, its log replayed, and every module built. The course folder is not read again for a step or an answer, and the log is not replayed again.
@@ -46,12 +46,11 @@ Neither crate chooses where the log is or what the target is. Both are arguments
 
 A reveal appends nothing. The outcome says nothing was logged and returns the answer or the criterion. The page does not offer a reveal on a `custom` question, where the component holds its own answer.
 
-Otherwise the question's own check grades the reply. The check is the course side's, `Check::grade` in `parameter-course`, so what an answer earns is written down once, for authors, on [Topics and questions](/course/topics-and-questions/#question-file). In short:
+Otherwise the question's own check grades the reply, with `Check::grade` from `parameter-course`. What each kind of check gives is the course format's: [Outcomes and grading](/spec/course-format/#6-outcomes-and-grading). What is the app's own is how a reply arrives:
 
-- `exact` requires non-empty text. The check [compares](/course/topics-and-questions/#how-a-typed-answer-is-compared) it with each accepted string and ignores any rating on the reply. A match is Good. Anything else is Again.
-- `choice` requires a choice. The check compares it with the answer the same way and ignores any rating on the reply. A match is Good. Anything else is Again.
-- `self` is two steps. A reply with text and no rating appends nothing and returns the criterion, so the person can see it. A later reply that carries a rating appends it.
-- `custom` requires a rating. It comes from a component in the prompt, which calls `submit(rating)`. The page takes a report only from the question that is on screen, and only once.
+- `exact` and `choice` replies carry the text or the choice. A rating sent with them is ignored.
+- `self` is two replies. The first carries the learner's text and no rating, appends nothing, and returns the criterion so the learner can see it. The second carries the rating they pick.
+- `custom` replies carry the rating the component submitted. The page sends only the first report from the question on screen.
 
 A graded reply appends one line to the log, flushes it to disk, and adds the attempt to the replay the session holds. The outcome says whether a line was written, the rating if one was, whether an `exact` or `choice` answer was correct, and the criterion text when there is one.
 

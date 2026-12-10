@@ -1,0 +1,8 @@
+{
+  "about": "Two folders that come to the same topic name.",
+  "course": "course",
+  "error_in": [
+    "src/01-a/topic.mdx",
+    "src/02-a/topic.mdx"
+  ]
+}

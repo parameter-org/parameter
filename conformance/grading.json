@@ -1,0 +1,305 @@
+[
+  {
+    "about": "an accepted answer as written",
+    "check": {
+      "kind": "exact",
+      "accept": [
+        "x = 4"
+      ]
+    },
+    "answer": {
+      "text": "x = 4"
+    },
+    "outcome": 3
+  },
+  {
+    "about": "spaces and case do not matter",
+    "check": {
+      "kind": "exact",
+      "accept": [
+        "x = 4"
+      ]
+    },
+    "answer": {
+      "text": "X=4"
+    },
+    "outcome": 3
+  },
+  {
+    "about": "a trailing full stop does not matter",
+    "check": {
+      "kind": "exact",
+      "accept": [
+        "x = 4"
+      ]
+    },
+    "answer": {
+      "text": "x = 4."
+    },
+    "outcome": 3
+  },
+  {
+    "about": "the part after = alone",
+    "check": {
+      "kind": "exact",
+      "accept": [
+        "x = 4"
+      ]
+    },
+    "answer": {
+      "text": "4"
+    },
+    "outcome": 3
+  },
+  {
+    "about": "a different number is a miss",
+    "check": {
+      "kind": "exact",
+      "accept": [
+        "x = 4"
+      ]
+    },
+    "answer": {
+      "text": "5"
+    },
+    "outcome": 1
+  },
+  {
+    "about": "4.0 is not 4",
+    "check": {
+      "kind": "exact",
+      "accept": [
+        "x = 4"
+      ]
+    },
+    "answer": {
+      "text": "4.0"
+    },
+    "outcome": 1
+  },
+  {
+    "about": "a rating sent with a typed answer is ignored",
+    "check": {
+      "kind": "exact",
+      "accept": [
+        "x = 4"
+      ]
+    },
+    "answer": {
+      "text": "4",
+      "rating": 4
+    },
+    "outcome": 3
+  },
+  {
+    "about": "an empty answer is not an answer",
+    "check": {
+      "kind": "exact",
+      "accept": [
+        "x = 4"
+      ]
+    },
+    "answer": {
+      "text": "   "
+    },
+    "outcome": "error"
+  },
+  {
+    "about": "no answer is not an answer",
+    "check": {
+      "kind": "exact",
+      "accept": [
+        "x = 4"
+      ]
+    },
+    "answer": {},
+    "outcome": "error"
+  },
+  {
+    "about": "a minus sign is a hyphen",
+    "check": {
+      "kind": "exact",
+      "accept": [
+        "-3"
+      ]
+    },
+    "answer": {
+      "text": "−3"
+    },
+    "outcome": 3
+  },
+  {
+    "about": "an en dash is a hyphen",
+    "check": {
+      "kind": "exact",
+      "accept": [
+        "-3"
+      ]
+    },
+    "answer": {
+      "text": "–3"
+    },
+    "outcome": 3
+  },
+  {
+    "about": "a times sign is a star",
+    "check": {
+      "kind": "exact",
+      "accept": [
+        "2*3"
+      ]
+    },
+    "answer": {
+      "text": "2 × 3"
+    },
+    "outcome": 3
+  },
+  {
+    "about": "a division sign is a slash",
+    "check": {
+      "kind": "exact",
+      "accept": [
+        "6/3"
+      ]
+    },
+    "answer": {
+      "text": "6 ÷ 3"
+    },
+    "outcome": 3
+  },
+  {
+    "about": "any of several accepted answers",
+    "check": {
+      "kind": "exact",
+      "accept": [
+        "660",
+        "660 Hz"
+      ]
+    },
+    "answer": {
+      "text": "660hz"
+    },
+    "outcome": 3
+  },
+  {
+    "about": "nothing after = is no shortcut",
+    "check": {
+      "kind": "exact",
+      "accept": [
+        "x ="
+      ]
+    },
+    "answer": {
+      "text": "x"
+    },
+    "outcome": 1
+  },
+  {
+    "about": "the right choice",
+    "check": {
+      "kind": "choice",
+      "choices": [
+        "5",
+        "-5"
+      ],
+      "answer": "-5"
+    },
+    "answer": {
+      "choice": "-5"
+    },
+    "outcome": 3
+  },
+  {
+    "about": "a choice is matched the same way",
+    "check": {
+      "kind": "choice",
+      "choices": [
+        "5",
+        "-5"
+      ],
+      "answer": "-5"
+    },
+    "answer": {
+      "choice": "−5"
+    },
+    "outcome": 3
+  },
+  {
+    "about": "a wrong choice",
+    "check": {
+      "kind": "choice",
+      "choices": [
+        "5",
+        "-5"
+      ],
+      "answer": "-5"
+    },
+    "answer": {
+      "choice": "5"
+    },
+    "outcome": 1
+  },
+  {
+    "about": "no choice is not an answer",
+    "check": {
+      "kind": "choice",
+      "choices": [
+        "5",
+        "-5"
+      ],
+      "answer": "-5"
+    },
+    "answer": {},
+    "outcome": "error"
+  },
+  {
+    "about": "self: the text alone has no outcome yet",
+    "check": {
+      "kind": "self",
+      "criterion": "Undo it on both sides."
+    },
+    "answer": {
+      "text": "Do the same to both sides."
+    },
+    "outcome": null
+  },
+  {
+    "about": "self: the outcome the learner picks",
+    "check": {
+      "kind": "self",
+      "criterion": "Undo it on both sides."
+    },
+    "answer": {
+      "text": "Do the same to both sides.",
+      "rating": 2
+    },
+    "outcome": 2
+  },
+  {
+    "about": "self: nothing at all is not an answer",
+    "check": {
+      "kind": "self",
+      "criterion": "Undo it on both sides."
+    },
+    "answer": {},
+    "outcome": "error"
+  },
+  {
+    "about": "custom: the outcome the component reports",
+    "check": {
+      "kind": "custom"
+    },
+    "answer": {
+      "rating": 4
+    },
+    "outcome": 4
+  },
+  {
+    "about": "custom: no report is not an answer",
+    "check": {
+      "kind": "custom"
+    },
+    "answer": {},
+    "outcome": "error"
+  }
+]

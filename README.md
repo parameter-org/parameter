@@ -57,9 +57,9 @@ parameter list                  the courses in a workspace
 
 Building and rendering lessons needs Node 20 or later. The command carries the MDX compiler itself, so nothing from npm is needed. `parameter check examples` checks both example courses, which are a workspace.
 
-[Your first course](docs/src/content/docs/course/first-course.md) writes one from nothing, and [the parameter command](docs/src/content/docs/course/cli.md) describes every command. The layout is described once, in [Layout and names](docs/src/content/docs/course/layout.md).
+[Your first course](docs/src/content/docs/course/first-course.md) writes one from nothing, and [the parameter command](docs/src/content/docs/course/cli.md) describes every command. The rules are in one place, [Course format 4](docs/src/content/docs/spec/course-format.md).
 
-Progress is one log per course, one line per rated attempt, kept in the app's own data folder and not in the course. It is described in [the attempt log](docs/src/content/docs/study/attempts.md).
+Progress is one log per course, one line per rated attempt, kept in the app's own data folder and not in the course. It is specified in [Attempt log 1](docs/src/content/docs/spec/attempt-log.md).
 
 ## Checks
 
@@ -78,7 +78,8 @@ npm run check:app               start the real app, choose a course, go through 
 
 `npm run docs` serves the docs site in `docs/`.
 
-- [Writing a course](docs/src/content/docs/course/first-course.md): a walkthrough, then the layout, the headers, components, and the checks.
+- [Writing a course](docs/src/content/docs/course/first-course.md): a walkthrough, then the command, components, workspaces, and the checks.
+- [Specifications](docs/src/content/docs/spec/index.md): Course format 4, Player API 1, and Attempt log 1, which any tool can implement, and the conformance suite that checks it.
 - [Using the app](docs/src/content/docs/study/using.md): keys, labels, retention, and where progress is kept.
 - [Scheduling](docs/src/content/docs/study/scheduling.md): how the next question is chosen, and why.
 - [Limits and what is next](docs/src/content/docs/limits.md): what is not built.

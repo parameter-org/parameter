@@ -1,0 +1,8 @@
+[workspace]
+members = ["courses/*"]
+
+[workspace.course]
+format = 4
+license = "CC-BY-4.0"
+authors = ["A workspace author"]
+repository = "https://example.org/courses"

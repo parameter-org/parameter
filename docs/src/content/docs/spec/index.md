@@ -1,0 +1,39 @@
+---
+title: Specifications
+description: The three specifications that make Parameter a standard - what they cover, how they are versioned, and the conformance suite that checks an implementation.
+---
+
+Parameter is a set of formats first and a set of programs second. Courses and learners' logs outlast any scheduler or app, so the formats are specified precisely and change slowly, and the programs are free to change.
+
+| Specification | Version | Covers | Between |
+| --- | --- | --- | --- |
+| [Course format](/spec/course-format/) | 4 | The folder, `parameter.toml`, topics and questions, their edges, outcomes and how each check grades, links, and what is an error. | An author and every tool that reads a course |
+| [Player API](/spec/player-api/) | 1 | What a player gives a course: the `parameter` module, React, how a body is shown and styled. A built course and `course.json`. | A course's components and every player |
+| [Attempt log](/spec/attempt-log/) | 1 | The record of a learner's answers, how it is read, and how a line is joined to a course that has changed. | Every study tool |
+
+## What is not specified
+
+How a study tool chooses the next question is not part of the standard. Parameter's own scheduler, which uses FSRS, is one way, described on [Scheduling](/study/scheduling/). Another tool may schedule by other rules, for mastery, for an exam, or by another memory model. It still reads the same courses, honours `requires`, and reads and writes the same log.
+
+Nor is how a player looks, beyond the [styling it promises a course](/spec/player-api/#styling).
+
+## Conformance
+
+`conformance/` in this repository is a suite of cases that any implementation can run. Each is data, not code:
+
+| Folder | A case is | An implementation passes when |
+| --- | --- | --- |
+| `conformance/course/valid/` | a course, and the `course.json` that describes it | it loads the course with no error, and describes it the same way |
+| `conformance/course/invalid/` | a course with one mistake, and the file the error is in | it refuses the course, with an error in that file |
+| `conformance/grading.json` | a check, an answer, and the outcome | it grades the answer the same way |
+| `conformance/log/` | a course, an `attempts.jsonl`, and the attempts once read and joined | it reads and joins the log the same way |
+
+Each case says what it shows in its `case.json`. `conformance/README.md` gives the exact layout of a case.
+
+`parameter-course`, `parameter-compiler`, and `parameter-study` run the whole suite in their tests. A change to a specification comes with the cases that show it.
+
+The suite does not yet cover the errors only building or rendering finds, such as a body that does not compile, or the Player API, which needs a player to test.
+
+## How a specification changes
+
+Each specification has a version. A change that keeps every valid course, player, or log valid, such as a new optional field, stays in the same version. Any other change is a new version, and the course format says which Player API version its courses use. A tool says which versions it reads.

@@ -1,0 +1,7 @@
+{
+  "about": "An import of a package.",
+  "course": "course",
+  "error_in": [
+    "src/a/topic.mdx"
+  ]
+}

@@ -1,8 +1,12 @@
-// What the app provides to a course: the module a lesson or a question imports as "parameter".
-// This is the one description of it. The app's own module is checked against it, and a
-// course lists this file in its tsconfig.json so an editor knows the types.
+// What a player provides to a course: the module a lesson or a question imports as
+// "parameter". This is the one description of it, Player API 1. A player's module is
+// checked against it, and a course lists this file in its tsconfig.json so an editor
+// knows the types.
 declare module "parameter" {
-  /** The four FSRS ratings. Again is a miss. The other three are a recall, and say how hard it was. */
+  /**
+   * The four outcomes an answer ends in. Again is a miss: wrong, or would not come. Hard,
+   * Good, and Easy are a recall, and say how hard it was.
+   */
   export const Rating: { readonly Again: 1; readonly Hard: 2; readonly Good: 3; readonly Easy: 4 };
   export type Rating = 1 | 2 | 3 | 4;
 

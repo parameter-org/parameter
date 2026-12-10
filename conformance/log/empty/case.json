@@ -1,0 +1,6 @@
+{
+  "about": "A log with no lines is empty.",
+  "course": "course",
+  "log": "attempts.jsonl",
+  "attempts": []
+}

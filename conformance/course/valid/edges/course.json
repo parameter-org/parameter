@@ -1,0 +1,96 @@
+{
+  "format": 4,
+  "name": "conformance/edges",
+  "title": "Edges",
+  "description": "",
+  "authors": [],
+  "license": null,
+  "repository": null,
+  "topics": [
+    {
+      "name": "equality",
+      "title": "Equality",
+      "requires": [
+        "integers"
+      ],
+      "practice": [],
+      "aliases": [],
+      "order": [
+        2
+      ],
+      "lesson": "src/02-equality/topic.mdx.js",
+      "questions": [
+        {
+          "name": "equality/q",
+          "prompt": "src/02-equality/q/question.mdx.js",
+          "check": {
+            "kind": "choice",
+            "choices": [
+              "5",
+              "-5"
+            ],
+            "answer": "-5"
+          }
+        }
+      ]
+    },
+    {
+      "name": "integers",
+      "title": "integers",
+      "requires": [],
+      "practice": [],
+      "aliases": [],
+      "order": [
+        1
+      ],
+      "lesson": "src/01-integers/topic.mdx.js",
+      "questions": [
+        {
+          "name": "integers/q",
+          "prompt": "src/01-integers/q/question.mdx.js",
+          "check": {
+            "kind": "exact",
+            "accept": [
+              "5"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "one-step",
+      "title": "One step",
+      "requires": [
+        "equality",
+        "integers"
+      ],
+      "practice": [
+        "equality"
+      ],
+      "aliases": [
+        "single-step"
+      ],
+      "order": [
+        3
+      ],
+      "lesson": "src/03-one-step/topic.mdx.js",
+      "questions": [
+        {
+          "name": "one-step/explain",
+          "prompt": "src/03-one-step/explain/question.mdx.js",
+          "check": {
+            "kind": "self",
+            "criterion": "Undo it on both sides."
+          }
+        },
+        {
+          "name": "one-step/tap",
+          "prompt": "src/03-one-step/tap/question.mdx.js",
+          "check": {
+            "kind": "custom"
+          }
+        }
+      ]
+    }
+  ]
+}

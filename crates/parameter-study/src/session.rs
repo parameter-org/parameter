@@ -161,6 +161,12 @@ impl Session {
         &self.course
     }
 
+    /// The log as it was read and joined to the course (Attempt log 1), with
+    /// each attempt added since. Lines that join no question are left out.
+    pub fn attempts(&self) -> &[Attempt] {
+        &self.log
+    }
+
     /// The log, with each line joined to a question in the current course.
     ///
     /// The logged string is the question's name: its topic's name, then its

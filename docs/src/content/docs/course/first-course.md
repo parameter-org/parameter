@@ -212,8 +212,8 @@ This writes the course to `dist/`: a JavaScript module for every lesson, questio
 
 ## Next
 
-- [Layout and names](/course/layout/): the three rules, groups, drafts, and renaming a topic without losing progress.
-- [Topics and questions](/course/topics-and-questions/): every header field, and how a typed answer is compared.
+- [Writing a good course](/course/writing/): how to cut topics, how many questions to write, and when to use each edge.
+- [Course format 4](/spec/course-format/): every rule, header field, and error, and how a typed answer is compared.
 - [Components and media](/course/components/): images, sound, shared components, the keyboard, and editor setup.
 - [The parameter command](/course/cli/): every command and flag.
 - [Several courses in one repository](/course/workspaces/): workspaces.

@@ -96,4 +96,4 @@ Inside it:
 | `progress/courses/<name>/attempts.jsonl` | Progress for a course, under the `name` in its `parameter.toml`. It follows the course wherever its folder is. |
 | `state.toml` | The course that was open last. |
 
-To start a course over, close the app and delete that course's `attempts.jsonl`. To move progress to another machine, copy it. To back it up, copy it. The file is plain text, described on [Attempt log](/study/attempts/).
+To start a course over, close the app and delete that course's `attempts.jsonl`. To move progress to another machine, copy it. To back it up, copy it. The file is plain text, described on [Attempt log](/spec/attempt-log/).

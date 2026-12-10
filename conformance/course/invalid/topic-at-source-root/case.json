@@ -1,0 +1,7 @@
+{
+  "about": "A topic.mdx directly in src/.",
+  "course": "course",
+  "error_in": [
+    "src/topic.mdx"
+  ]
+}

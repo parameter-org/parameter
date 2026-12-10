@@ -1,11 +1,14 @@
-//! The four ratings a question ends in. A component reports one with
-//! `submit(rating)`, and the built-in checks give one. They are FSRS's four,
-//! with FSRS's numbers, so a study tool can treat an answer as a review.
+//! The four outcomes an answer ends in: Course format 4, section 6. A
+//! component reports one with `submit(rating)`, and the built-in checks give
+//! one. They are the whole of what a question says about an answer. What a
+//! study tool does with one is the tool's: a memory model can take the four as
+//! its review grades, as FSRS and SM-2 style schedulers can directly, and a
+//! tool that only knows right from wrong reads `Again` as wrong.
 
 use serde::{Deserialize, Serialize};
 
-/// The four ratings. `Again` is a miss. The other three are a recall,
-/// and say how hard it was.
+/// The outcome of an answer. `Again` is a miss: wrong, or would not come.
+/// The other three are a recall, and say how hard it was.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, type = "1 | 2 | 3 | 4"))]
 #[serde(try_from = "u8", into = "u8")]

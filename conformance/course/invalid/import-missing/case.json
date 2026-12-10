@@ -1,0 +1,7 @@
+{
+  "about": "An import of a file that is not there.",
+  "course": "course",
+  "error_in": [
+    "src/a/topic.mdx"
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "about": "A line without a rating is an error.",
+  "course": "course",
+  "log": "attempts.jsonl",
+  "error": true
+}

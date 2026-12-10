@@ -34,7 +34,7 @@ use parameter_course::{Course, Diagnostic, Error, FileKind, Import, Severity, ki
 
 mod dist;
 
-pub use dist::{AppImports, DESCRIPTION, Dist, write_dist};
+pub use dist::{AppImports, DESCRIPTION, Dist, description, write_dist};
 use serde::Deserialize;
 
 fn err(message: impl Into<String>) -> Error {

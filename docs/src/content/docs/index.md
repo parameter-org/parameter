@@ -12,6 +12,7 @@ It is two systems, kept apart on purpose.
 | What it is about | The content: topics, lessons, questions, and what counts as a right answer | A learner working through that content over weeks |
 | What it reads | A course folder | A loaded course, and the learner's attempt log |
 | What it writes | Nothing. A course folder is only source. | One line in the log for each rated answer |
+| Specification | [Course format 4](/spec/course-format/), [Player API 1](/spec/player-api/) | [Attempt log 1](/spec/attempt-log/) |
 | Rust crates | `parameter-course` reads and checks a course. `parameter-compiler` turns it into modules. `parameter-cli` is the command. | `parameter-study` |
 | Other code | `packages/course`: the MDX setup, the course check, and `parameter.d.ts` | The desktop app: `src-tauri` and `src` |
 | Command | `parameter`: `new`, `check`, `build`, `list` | `npm run tauri dev` |
@@ -31,7 +32,7 @@ Nothing goes the other way. `parameter-course` does not depend on `parameter-stu
 
 Two things are defined by the course side and used by the study side:
 
-- **What a check means.** How a typed answer is compared, and which rating an answer earns, are part of writing a question, so they are on [Topics and questions](/course/topics-and-questions/).
+- **What a check means.** How a typed answer is compared, and which of the four outcomes an answer earns, are part of writing a question, so they are in [the course format](/spec/course-format/#6-outcomes-and-grading).
 - **The `parameter` module** a component imports: `Rating`, `useAttempt`, and `useKeys`. A course is written against it, and the app provides it, the way a site builder's theme provides its API.
 
 ## Where to go
@@ -43,8 +44,8 @@ Two things are defined by the course side and used by the study side:
 | Write a course for the first time | [Your first course](/course/first-course/) |
 | Create, check, or build a course from the command line | [The parameter command](/course/cli/) |
 | Keep several courses in one repository | [Several courses in one repository](/course/workspaces/) |
-| Know where a file goes and what it is called | [Layout and names](/course/layout/) |
-| Know what a body and a header may hold, and how an answer is graded | [Topics and questions](/course/topics-and-questions/) |
+| Know exactly what a course may contain, and what is an error | [Course format 4](/spec/course-format/) |
+| Write a course that teaches well | [Writing a good course](/course/writing/) |
 | Draw or ask something Markdown cannot | [Components and media](/course/components/) |
 | Find out why a course will not open | [Checking a course](/course/checking/) |
 | Know how a course becomes modules a page can load, and what `dist/` holds | [Builder](/course/builder/) |
@@ -55,11 +56,12 @@ Two things are defined by the course side and used by the study side:
 | --- | --- |
 | Study with the app, move your progress, or change how often it reviews | [Using the app](/study/using/) |
 | Know why a question was chosen | [Scheduling](/study/scheduling/) |
-| Read or write the log | [Attempt log](/study/attempts/) |
+| Read or write the log | [Attempt log 1](/spec/attempt-log/) |
+| Write a player of your own | [Player API 1](/spec/player-api/) |
 | Work on the app itself | [App](/study/app/) |
 
 **Both**: what is not built is on [Limits and what is next](/limits/).
 
-## One place for each rule
+## Specifications
 
-Each rule is on one page, and other pages link to it. A second study tool, given the same course, the same log, the same clock, and the same retention target, would have to return the same memory and the same next question. What it has to match is [Scheduling](/study/scheduling/), [Attempt log](/study/attempts/), and the course pages it reads from. `parameter-study` is the reference.
+The formats are the standard, and the programs here are one implementation of them. [Course format 4](/spec/course-format/), [Player API 1](/spec/player-api/), and [Attempt log 1](/spec/attempt-log/) are specified and versioned, and a [conformance suite](/spec/#conformance) checks an implementation against them. How the next question is chosen is not: Parameter's [scheduler](/study/scheduling/) is one way, and a second study tool may choose its own, as long as it reads the same courses and logs and honours `requires`.

@@ -4,7 +4,7 @@
 
 import { createContext, useContext, useEffect, useRef } from "react";
 
-/** The four FSRS ratings. Again is a miss. The other three are a recall, and say how hard it was. */
+/** The four outcomes, Player API 1. Again is a miss. The other three are a recall, and say how hard it was. */
 export const Rating = { Again: 1, Hard: 2, Good: 3, Easy: 4 } as const;
 export type Rating = (typeof Rating)[keyof typeof Rating];
 

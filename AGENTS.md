@@ -52,19 +52,18 @@ The study side depends on the course side, never the reverse. The one value betw
 
 Each rule is stated on one page. Read that page before changing the code behind it, and change the page in the same commit. Do not restate a rule on a second page: link to it.
 
+The rules that other programs depend on are in three specifications, under `docs/src/content/docs/spec/`. They are the standard: change them slowly, version them, and add conformance cases (below) with every change. The guides in `course/` teach by example and link to the specifications for the rules.
+
 | Rule | Page, under `docs/src/content/docs/` | Code |
 | --- | --- | --- |
-| Folder layout, names, numbering, `parameter.toml` | `course/layout.md` | `manifest.rs`, `parse.rs`, `files.rs`, `validate.rs` |
-| Workspaces | `course/workspaces.md` | `manifest.rs`, `parameter-cli/src/select.rs` |
+| The folder, `parameter.toml`, workspaces, names, order, headers, edges, outcomes and grading, links, every error and warning | `spec/course-format.md` | `manifest.rs`, `parse.rs`, `files.rs`, `validate.rs`, `graph.rs`, `check.rs`, `rating.rs`, `packages/course/mdx.ts` |
+| The `parameter` module, what a player provides, showing and styling a body, a built course and `course.json` | `spec/player-api.md` | `packages/course/parameter.d.ts`, `src/runtime.ts`, `src/links.ts`, `src/app.css`, `parameter-compiler/src/dist.rs` |
+| The attempt log: a line, reading, joining a line to the course | `spec/attempt-log.md` | `parameter-study/src/log.rs`, `session.rs` |
 | Every command and flag of `parameter`, its output, and its exit status | `course/cli.md` | `parameter-cli` |
-| What a body can hold, header fields, the four checks, how a typed answer is compared | `course/topics-and-questions.md` | `parse.rs`, `check.rs`, `packages/course/mdx.ts`, `src/links.ts` |
-| Links, styling, the `parameter` module, media | `course/components.md` | `files.rs`, `parameter-compiler`, `packages/course/parameter.d.ts`, `src/runtime.ts`, `src/app.css` |
-| Every error and warning | `course/checking.md` | `validate.rs`, `graph.rs` |
-| How a course is built and served, and what a built course holds | `course/builder.md` | `parameter-compiler`, `src-tauri/src/protocol.rs`, `src/course.ts` |
+| How a course is built and served | `course/builder.md` | `parameter-compiler`, `src-tauri/src/protocol.rs`, `src/course.ts` |
+| Parameter's own scheduler: replay, learned, due, the next question. Not part of the standard. | `study/scheduling.md` | `scheduler.rs` |
 | Keys, labels, retention, where progress is kept | `study/using.md` | `src/Session.tsx`, `src-tauri/src/settings.rs`, `commands.rs` |
-| Replay, learned, due, the next question, and the reason for each | `study/scheduling.md` | `scheduler.rs` |
-| The log's format and how a line is joined to the course | `study/attempts.md` | `log.rs`, `session.rs` |
-| Opening, grading, the commands, timings | `study/app.md` | `session.rs`, `src-tauri/src/commands.rs` |
+| Opening, the commands, timings | `study/app.md` | `session.rs`, `src-tauri/src/commands.rs` |
 | Anything that is not built | `limits.md` | |
 
 `course/first-course.md` is a walkthrough. Its course was run through `parameter check` when it was written. Run it again after a change to the format.
@@ -86,6 +85,8 @@ npm run check:app                              starts the real window, studies o
 npm --prefix docs run build                    the docs site
 ```
 
+The conformance suite in `conformance/` runs inside `cargo test --workspace`. `conformance/README.md` says how a case is laid out.
+
 `npm run check:app` is the only check of the real window. A change to the page, the commands, or the course scheme is not verified without it.
 
 `cargo run --release -p parameter-study --example bench` times opening, building, and answering.
@@ -95,6 +96,7 @@ npm --prefix docs run build                    the docs site
 - **Two systems, one direction.** The study side depends on the course side through `Course`, and never the reverse. `parameter-course` does not depend on `fsrs`.
 - **The course side is three crates.** `parameter-course` is the model and stays light. `parameter-compiler` holds everything that needs oxc. `parameter-cli` is the binary, so command-line dependencies never reach a library. TypeScript generation is the `ts` feature, which only the app turns on.
 - **The workspace sets the version, edition, licence, shared dependencies, and lints** in the root `Cargo.toml`. A crate takes them with `.workspace = true`. A crate's folder has the crate's name.
+- **The formats are the product, and the programs are one implementation of them.** The course format, the player API, and the attempt log are specified and versioned. The scheduler is not part of the standard. The course format speaks of outcomes, not of FSRS, and its edges are facts about content: what a study tool does with them is the tool's.
 - **No backward compatibility for old courses.** The format is `3`. Change it without a migration.
 - **Course code is fully trusted.** There is no sandbox, on purpose.
 - **Headers are TOML.**

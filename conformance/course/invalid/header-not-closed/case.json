@@ -1,0 +1,7 @@
+{
+  "about": "A header that is opened and never closed.",
+  "course": "course",
+  "error_in": [
+    "src/a/topic.mdx"
+  ]
+}

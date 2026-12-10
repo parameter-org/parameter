@@ -85,8 +85,7 @@ pub fn write_dist(course: &Course, compiled: Vec<CompiledMdx>, out: &Path, app: 
         .into_iter()
         .filter(|path| built.modules.contains_key(path))
         .collect();
-    let description = serde_json::to_string_pretty(&describe(course)).map_err(|error| err(error.to_string()))?;
-    write(out, DESCRIPTION, format!("{description}\n").as_bytes())?;
+    write(out, DESCRIPTION, description(course).as_bytes())?;
     Ok(dist)
 }
 
@@ -214,6 +213,12 @@ enum CheckEntry<'a> {
         criterion: &'a str,
     },
     Custom,
+}
+
+/// `course.json` for `course`: Player API 1, "A built course".
+pub fn description(course: &Course) -> String {
+    let text = serde_json::to_string_pretty(&describe(course)).unwrap_or_default();
+    format!("{text}\n")
 }
 
 fn describe(course: &Course) -> Description<'_> {

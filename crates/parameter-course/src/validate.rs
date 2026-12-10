@@ -512,8 +512,15 @@ impl Pass<'_> {
                 practice,
             })
             .collect();
-        if let Err(error) = check_edges(&edges) {
-            self.fault(Some(self.src.clone()), error.message);
+        let problems = check_edges(&edges);
+        if !problems.is_empty() {
+            for problem in problems {
+                let path = match self.placed.get(&problem.topic) {
+                    Some(dir) => format!("{dir}/{TOPIC_FILE}"),
+                    None => self.src.clone(),
+                };
+                self.fault(Some(path), problem.message);
+            }
             return;
         }
         // `practice` says the other topic is taught first. Only `requires`

@@ -27,19 +27,9 @@ authors = ["Sam"]
 license = "CC-BY-4.0"
 ```
 
-## `members`
+## Members and shared values
 
-A list of folders, relative to the workspace. A part of a path may use `*` for any run of characters: `courses/*` is every folder in `courses/`.
-
-- A folder that a `*` pattern finds and that holds no course, such as `courses/shared/`, is passed over.
-- A folder named without a `*` must be a course, and is an error otherwise.
-- Members are taken in path order.
-
-A workspace's root can also be a course: give its `parameter.toml` a `[course]` table as well. It is then a member too.
-
-## Values the members share
-
-`[workspace.course]` holds values that members can take instead of repeating them. A member takes one with `key.workspace = true`:
+`members` lists folders, relative to the workspace. A `*` matches any run of characters in one folder name, so `courses/*` is every course in `courses/`. A folder a `*` finds that is not a course, such as `courses/shared/`, is passed over.
 
 ```toml
 # courses/intervals/parameter.toml
@@ -51,9 +41,11 @@ license.workspace = true
 authors = ["Sam", "A guest author"]
 ```
 
-Four keys can be shared: `format`, `authors`, `license`, and `repository`. A member that gives a value of its own, as `authors` does above, keeps it. A member that asks for a value the workspace does not set is an error. Names, titles, and descriptions are each course's own and are never shared.
+`[workspace.course]` holds values members can take instead of repeating them. A member takes one with `key.workspace = true`, as `intervals` does here with `format` and `license`, and keeps any value it gives itself, as it does with `authors`. Four keys can be shared: `format`, `authors`, `license`, and `repository`. A course's name, title, and description are always its own.
 
-A course finds its workspace by walking up from its folder to the first workspace whose `members` include it.
+A workspace's root can be a course too, with a `[course]` table beside `[workspace]`.
+
+[Course format 4](/spec/course-format/#workspace) has the exact rules.
 
 ## Commands in a workspace
 

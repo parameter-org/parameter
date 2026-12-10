@@ -1,0 +1,6 @@
+{
+  "about": "A rating outside 1 through 4 is an error.",
+  "course": "course",
+  "log": "attempts.jsonl",
+  "error": true
+}

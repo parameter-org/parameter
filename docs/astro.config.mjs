@@ -11,25 +11,28 @@ export default defineConfig({
 			sidebar: [
 				{ label: 'Overview', link: '/' },
 				{
-					label: 'Courses',
+					label: 'Writing a course',
 					items: [
 						{ slug: 'course/first-course' },
 						{ slug: 'course/cli' },
-						{ slug: 'course/layout' },
-						{ slug: 'course/topics-and-questions' },
+						{ slug: 'course/writing' },
 						{ slug: 'course/components' },
-						{ slug: 'course/checking' },
 						{ slug: 'course/workspaces' },
+						{ slug: 'course/checking' },
 						{ slug: 'course/builder' },
 					],
 				},
 				{
 					label: 'Studying',
+					items: [{ slug: 'study/using' }, { slug: 'study/scheduling' }, { slug: 'study/app' }],
+				},
+				{
+					label: 'Specifications',
 					items: [
-						{ slug: 'study/using' },
-						{ slug: 'study/scheduling' },
-						{ slug: 'study/attempts' },
-						{ slug: 'study/app' },
+						{ slug: 'spec' },
+						{ slug: 'spec/course-format' },
+						{ slug: 'spec/player-api' },
+						{ slug: 'spec/attempt-log' },
 					],
 				},
 				{ slug: 'limits' },

@@ -1,0 +1,5 @@
+[course]
+name = "conformance/source-folder"
+title = "Source folder"
+format = 4
+src = "lessons"

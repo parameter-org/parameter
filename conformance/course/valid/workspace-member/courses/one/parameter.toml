@@ -1,0 +1,8 @@
+[course]
+name = "team/one"
+title = "One"
+description = "A member course."
+format.workspace = true
+license.workspace = true
+repository.workspace = true
+authors = ["Its own author"]
