@@ -398,7 +398,7 @@ impl Pass<'_> {
                 }
             }
             Check::Custom => {
-                // The score has to come from a component, and a component is
+                // The rating has to come from a component, and a component is
                 // either imported or written in the body. A body with neither
                 // cannot report one.
                 let imports = references(&question.prompt)
@@ -408,7 +408,7 @@ impl Pass<'_> {
                     self.fault(
                         path,
                         format!(
-                            "question `{}` has a custom check and no component to report a score",
+                            "question `{}` has a custom check and no component to report a rating",
                             question.id
                         ),
                     );

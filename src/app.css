@@ -148,19 +148,6 @@ button.text:hover:not(:disabled) {
   padding-bottom: 3rem;
 }
 
-.beat {
-  animation: beat 160ms ease-out;
-}
-
-@keyframes beat {
-  from {
-    transform: translateY(4px);
-  }
-  to {
-    transform: none;
-  }
-}
-
 .rise {
   animation: rise 220ms ease-out;
 }

@@ -12,13 +12,11 @@ mod parse;
 mod scheduler;
 mod validate;
 
-pub use build::{
-    Addresses, Built, CompiledMdx, FileKind, Module, build_course, compile_script, kind_of, link_mdx, mdx_sources,
-};
+pub use build::{Addresses, Built, CompiledMdx, FileKind, build_course, kind_of, mdx_sources};
 pub use course::{CheckView, Course, CourseSnapshot, Outcome, Reply, Status, Step, TopicCard};
 pub use error::Error;
-pub use files::{clean, course_path};
-pub use parse::{APP_MODULES, Check, CourseFile, JSX_RUNTIME, QuestionFile, TopicFile, load_course};
+pub use files::course_path;
+pub use parse::{CourseFile, load_course};
 pub use scheduler::{
     Attempt, Graph, Kind, Memory, Next, PASSES, PracticeSpec, Progress, Rating, Task, TopicSpec, TopicView,
     next_question, progress,

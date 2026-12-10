@@ -1,6 +1,6 @@
 # Anneal docs
 
-The protocol, the picker design, and the notes that are not requirements.
+The protocol, the builder and scheduler design, and the notes that are not requirements.
 
 ```
 npm install

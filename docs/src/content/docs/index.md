@@ -22,7 +22,8 @@ The [scheduler](/design/scheduler/) explains what is FSRS and what the course gr
 | Path | What it is |
 | --- | --- |
 | `crates/anneal-core` | The library: the scheduler, the one pass that reads and validates a course, the [builder](/design/builder/), and the `anneal-validate` command. |
-| `src` and `src-tauri` | The desktop app. `src-tauri/src/protocol.rs` serves the open course to the page. |
+| `src` and `src-tauri` | The desktop app. `src-tauri/src/protocol.rs` serves the open course to the page. `src/bindings` is written by `cargo test` from the Rust types the two halves exchange. |
+| `types/anneal.d.ts` | The description of the `anneal` module a course imports. |
 | `scripts/render-courses.tsx` | Builds and renders every lesson and question of a course, outside the app. |
 | `examples` | Courses. `intervals` and `equations`. |
 | `docs` | This site. |

@@ -15,5 +15,5 @@ The [scheduler](/design/scheduler/) argues for this shape. Where that essay and 
 
 These are not part of the protocol. They are listed in [Not in the protocol](/design/open/) so they can be audited:
 
-- an identity for a course before two courses are composed
-- a scored probe that is not written into the attempt log
+- composing two courses into one
+- a rated probe that is not written into the attempt log

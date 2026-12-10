@@ -6,6 +6,5 @@ node_modules
 !.env.example
 vite.config.ts.timestamp-*
 /target/
-**/.anneal/
 docs/dist
 docs/.astro

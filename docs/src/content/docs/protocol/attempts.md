@@ -40,9 +40,7 @@ A line is one review of one card, in the sense the FSRS tools use: the card is t
 
 The retention target is not on the line. The topic name, the lesson, the edges, and the check are not on the line.
 
-The reader uses these field names and ignores extra JSON fields. A missing field, or a value of the wrong JSON type, is an error on that line. A rating outside 1 through 4 is an error.
-
-A line with no `rating`, or with a rating that is not one of the four, is an error that names the line.
+The reader uses these field names and ignores extra JSON fields. A missing field, a value of the wrong JSON type, or a rating outside 1 through 4 is an error that names the line.
 
 ## Reading
 
@@ -65,6 +63,6 @@ Nothing next to the log records how an old line was joined. The path and the cou
 
 ## What a line does
 
-The log is the only learner record. Memory is rebuilt by replaying it. Nothing in the course folder stores strength, last practice, mastery, or due.
+The log is the only learner record. Memory is rebuilt by replaying it. Nothing in the course folder stores a memory, a last review, whether a topic is learned, or when it is due.
 
 A reveal is not a line. The app writes a line only for a rated try, and it writes the line the [app](/protocol/app/) page describes.

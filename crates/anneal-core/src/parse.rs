@@ -75,7 +75,7 @@ pub enum Check {
     Choice { choices: Vec<String>, answer: String },
     /// The person writes an answer, sees the criterion, and rates it.
     SelfRate { criterion: String },
-    /// A component in the body reports the score.
+    /// A component in the body reports the rating.
     Custom,
 }
 

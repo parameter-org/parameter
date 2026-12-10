@@ -1,7 +1,7 @@
 //! Stress checks for the scheduling graph.
 //!
 //! Spec tests lock the code to its own rules. These checks look for failures
-//! the spec can still hide: order dependence in the representation, a cover
+//! the spec can still hide: order dependence in the representation, a refresh
 //! prediction that does not happen, a scale where replay stops being cheap,
 //! and a learner whose memory is not the scheduler's formula.
 
@@ -9,7 +9,7 @@ use std::time::Instant;
 
 use anneal_core::{Attempt, Graph, Kind, Next, PASSES, PracticeSpec, Rating, TopicSpec, next_question, progress};
 
-fn comp(id: &str, requires: &[&str], questions: &[&str]) -> TopicSpec {
+fn topic(id: &str, requires: &[&str], questions: &[&str]) -> TopicSpec {
     TopicSpec {
         id: id.into(),
         requires: requires.iter().map(|r| (*r).to_string()).collect(),
@@ -97,9 +97,9 @@ fn jump_to_next_due(graph: &Graph, log: &[Attempt], now: u64) -> u64 {
 #[test]
 fn graph_and_log_order_do_not_change_the_next_question() {
     let mut specs = vec![
-        comp("b", &["a"], &["b0", "b1"]),
-        comp("a", &[], &["a0", "a1"]),
-        comp("c", &["a", "b"], &["c0"]),
+        topic("b", &["a"], &["b0", "b1"]),
+        topic("a", &[], &["a0", "a1"]),
+        topic("c", &["a", "b"], &["c0"]),
     ];
     let practice = vec![PracticeSpec {
         topic: "c".into(),
@@ -188,9 +188,9 @@ fn every_teach_has_mastered_prerequisites() {
 fn a_refresh_prediction_matches_the_update() {
     let graph = Graph::new(
         vec![
-            comp("base", &[], &["base-q"]),
-            comp("later", &["base"], &["later-q"]),
-            comp("other", &[], &["other-q"]),
+            topic("base", &[], &["base-q"]),
+            topic("later", &["base"], &["later-q"]),
+            topic("other", &[], &["other-q"]),
         ],
         vec![PracticeSpec {
             topic: "later".into(),
@@ -278,7 +278,7 @@ fn replaying_a_long_chain_stays_interactive() {
 fn a_mixed_question_pool_can_master_a_skill_it_never_tested() {
     // q0, q1, q2 probe latent A. q3 probes latent B. The scheduler treats them
     // as one topic, so three successes on A write a memory for both.
-    let graph = Graph::new(vec![comp("skill", &[], &["q0", "q1", "q2", "q3"])], vec![]).unwrap();
+    let graph = Graph::new(vec![topic("skill", &[], &["q0", "q1", "q2", "q3"])], vec![]).unwrap();
     let mut log = Vec::new();
     let mut now = 10_u64;
     let mut latent_a = Latent {
@@ -323,7 +323,7 @@ fn a_mixed_question_pool_can_master_a_skill_it_never_tested() {
 #[test]
 fn our_schedule_reviews_a_foreign_learner_late() {
     let graph = Graph::new(
-        vec![comp("a", &[], &["a0", "a1"]), comp("b", &["a"], &["b0", "b1"])],
+        vec![topic("a", &[], &["a0", "a1"]), topic("b", &["a"], &["b0", "b1"])],
         vec![],
     )
     .unwrap();
@@ -410,14 +410,14 @@ fn a_false_order_is_invisible_until_a_probe_bypasses_the_gate() {
     // teaches the dependent first and then blocks on it.
     let gated = Graph::new(
         vec![
-            comp("z_early", &[], &["early-q"]),
-            comp("a_late", &["z_early"], &["late-q"]),
+            topic("z_early", &[], &["early-q"]),
+            topic("a_late", &["z_early"], &["late-q"]),
         ],
         vec![],
     )
     .unwrap();
     let flat = Graph::new(
-        vec![comp("z_early", &[], &["early-q"]), comp("a_late", &[], &["late-q"])],
+        vec![topic("z_early", &[], &["early-q"]), topic("a_late", &[], &["late-q"])],
         vec![],
     )
     .unwrap();
@@ -495,7 +495,7 @@ fn failures_before_both_latents(graph: &Graph, seed: u64) -> GateRun {
 
 #[test]
 fn the_same_next_question_twice_is_the_same_value() {
-    let graph = Graph::new(vec![comp("a", &[], &["a0", "a1"]), comp("b", &[], &["b0"])], vec![]).unwrap();
+    let graph = Graph::new(vec![topic("a", &[], &["a0", "a1"]), topic("b", &[], &["b0"])], vec![]).unwrap();
     let log = vec![pass("a0", 1), pass("b0", 2)];
     let first: Option<Next> = next_question(&graph, &log, 50, 0.9).unwrap();
     let second = next_question(&graph, &log, 50, 0.9).unwrap();

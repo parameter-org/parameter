@@ -4,9 +4,9 @@
 import { dueIn } from "./text";
 import type { Outcome, Step, TopicCard } from "./types";
 
-export type Phase = "ask" | "rate" | "revealed" | "result";
+type Phase = "ask" | "rate" | "revealed" | "result";
 
-export interface LessonCard {
+interface LessonCard {
   id: string;
   kind: "lesson";
   step: Step;
@@ -26,7 +26,7 @@ export interface AskCard {
   settled: boolean;
 }
 
-export interface EmptyCard {
+interface EmptyCard {
   id: string;
   kind: "empty";
 }

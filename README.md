@@ -49,7 +49,7 @@ cargo run -p anneal-core --bin anneal-validate -- examples/intervals
 npm run check:courses -- examples/intervals
 ```
 
-Progress is one log per course, one line per scored attempt, kept in the app's own data folder and not in the course. It is described in [attempts](docs/src/content/docs/protocol/attempts.md).
+Progress is one log per course, one line per rated attempt, kept in the app's own data folder and not in the course. It is described in [attempts](docs/src/content/docs/protocol/attempts.md).
 
 ## Checks
 

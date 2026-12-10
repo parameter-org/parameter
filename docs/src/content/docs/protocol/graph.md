@@ -171,7 +171,7 @@ The table is closed. A field that belongs to another kind is an error, and the m
 
 The answer key for `exact` and `choice` is in the header, so the library grades them and the key is not sent to the screen before the answer.
 
-## The scoring layer
+## The rating layer
 
 Everything a learner sees is MDX. The app adds one thing: a question ends in one rating.
 
@@ -232,7 +232,7 @@ Two limits. A link stays inside the course folder and does not enter a hidden fo
 
 What a link can lead to:
 
-- **A component**: a `.tsx`, `.ts`, `.jsx`, or `.js` file, written for React. The extension may be left off. A component may import other components by the same rules.
+- **A component**: a `.tsx`, `.ts`, `.jsx`, or `.js` file, written for React. The extension may be left off. A component may import other components by the same rules, with `import` or with `import()`. An `import()` names its file as a plain string, so the build can follow it.
 - **A snippet**: another `.mdx` file, used like a component. The extension is written. Name it with a leading `_` when it sits where it could be taken for a question.
 - **An image, a sound, or a video**: shown with Markdown's image syntax. A sound or a video becomes a player. Write a description between the square brackets. An image without one is a warning.
 
@@ -291,7 +291,7 @@ Both commands take one or more course folders, print `ok:` for a clean course, a
 
 An error from the pass is something the app refuses:
 
-- `course.toml` missing, not that record, or another format
+- `course.toml` missing, not that record, another format, or with an `id` that is not usable
 - an `.mdx` file in a group, which is not in any topic
 - a topic with no question
 - two folders that come to the same topic name, or two files that come to the same question

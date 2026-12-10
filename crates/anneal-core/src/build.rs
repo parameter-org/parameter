@@ -213,20 +213,14 @@ pub fn build_course(root: &Path, compiled: Vec<CompiledMdx>, addresses: &dyn Add
 
 /// A module, and the course files it imports.
 #[derive(Debug, Clone)]
-pub struct Module {
-    pub code: String,
+struct Module {
+    code: String,
     /// Course paths, with extensions, in the order they are imported.
-    pub imports: Vec<String>,
-}
-
-/// Link MDX that has been compiled. `path` is the `.mdx` file it came from,
-/// and `script` is the JavaScript the MDX compiler produced.
-pub fn link_mdx(root: &Path, path: &str, script: &str, addresses: &dyn Addresses) -> Result<Module, Error> {
-    link(root, path, script, addresses)
+    imports: Vec<String>,
 }
 
 /// Compile and link one component: a `.tsx`, `.ts`, `.jsx`, or `.js` file.
-pub fn compile_script(root: &Path, path: &str, addresses: &dyn Addresses) -> Result<Module, Error> {
+fn compile_script(root: &Path, path: &str, addresses: &dyn Addresses) -> Result<Module, Error> {
     if kind_of(path) != Some(FileKind::Script) {
         return Err(err(format!("`{path}` is not a component")));
     }
@@ -256,8 +250,9 @@ fn component_to_script(path: &str, source: &str) -> Result<String, Error> {
     Ok(Codegen::new().build(&program).code)
 }
 
-/// Rewrite every import in a compiled module to an address that can be
-/// loaded: each `import`, each `export ... from`, and each `import()`. An
+/// Link one compiled module: `path` is the course file it came from, and
+/// `script` is JavaScript. Every import in it is rewritten to an address
+/// that can be loaded: each `import`, each `export ... from`, and each `import()`. An
 /// import that does not resolve is an error that names it.
 fn link(root: &Path, path: &str, script: &str, addresses: &dyn Addresses) -> Result<Module, Error> {
     let dir = path.rsplit_once('/').map(|(dir, _)| dir).unwrap_or("");
@@ -353,7 +348,7 @@ mod tests {
     fn compiled_mdx_is_linked_to_the_files_it_imports() {
         // What the MDX compiler makes of a lesson: imports kept, JSX turned to calls.
         let script = "import {jsx as _jsx} from \"react/jsx-runtime\";\nimport Balance from \"./Balance\";\nimport BothSides from \"@course/snippets/both-sides.mdx\";\nexport default function MDXContent() { return _jsx(Balance, {}); }\n";
-        let module = link_mdx(
+        let module = link(
             &equations(),
             "topics/01-foundations/02-equality/topic.mdx",
             script,
@@ -453,7 +448,7 @@ mod tests {
         );
         assert_eq!(built.failures.len(), 1, "{:?}", built.failures);
         assert_eq!(built.failures[0].path.as_deref(), Some("snippets/x.mdx"));
-        let computed = link_mdx(
+        let computed = link(
             &equations(),
             lesson,
             "const name = \"./Balance\"; import(name);",
@@ -488,7 +483,7 @@ mod tests {
             bad("import x from \"lodash\"\nexport default x").contains("`lodash` is not something a course can import")
         );
         assert!(bad("import x from \"./Gone\"\nexport default x").contains("import `./Gone` is missing"));
-        assert!(link_mdx(&root, "topics/x/topic.mdx", "import a from \"../../../up\"", &Marked).is_err());
+        assert!(link(&root, "topics/x/topic.mdx", "import a from \"../../../up\"", &Marked).is_err());
         let _ = fs::remove_dir_all(&dir);
     }
 }

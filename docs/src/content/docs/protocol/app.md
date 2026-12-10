@@ -9,13 +9,13 @@ The course is read in [one pass](/protocol/graph/#validating-a-course). An app d
 
 The desktop app does this through `current_step` and `submit_attempt`. Its clock is the system time in unix seconds, truncated toward zero. The JSON it exchanges with the app uses camelCase names. The log file does not.
 
-When the desktop app opens a course, it first calls `validate_course`, which returns everything the pass found. An error stays on screen and the lesson does not start. A warning stays on screen and the lesson starts. The same lines are printed to the process stderr.
+Opening a course in the desktop app returns everything the pass found. An error stays on screen and the lesson does not start. A warning stays on screen and the lesson starts. The same lines are printed to the process stderr.
 
 ## Retention
 
-The target is a probability in `0.5` through `0.99`, inclusive. The library default is `0.9`.
+The target is a probability in `0.5` through `0.99`, inclusive. The desktop app's default is `0.9`.
 
-The target belongs to the person, not to a course. The app reads it from `config.toml` in its config folder, the one the operating system gives each app. The library takes the target as an argument and reads no file. The file is TOML, and the only key is `retention`. A missing file leaves the default. A file that exists and is not that record, names an unknown key, or sets `retention` outside the range fails the course load. The target is an argument of the replay. It is never written into the log, and it does not change strength.
+The target belongs to the person, not to a course. The app reads it from `config.toml` in its config folder, the one the operating system gives each app. The library takes the target as an argument and reads no file. The file is TOML, and the only key is `retention`. A missing file leaves the default. A file that exists and is not that record, names an unknown key, or sets `retention` outside the range fails the course load. The target is an argument of the replay. It is never written into the log, and it does not change memory.
 
 ```toml
 retention = 0.9
@@ -27,7 +27,7 @@ A lesson and a prompt are MDX bodies from the course. The app builds every one o
 
 A component that throws while it is shown is reported on its own card. The session goes on.
 
-Course code is not sandboxed. It runs in the app, with what the app can do. The desktop app opens only the example courses in this repository. An app that opens a course from elsewhere has to ask the person whether they trust it first, and this one does not do that yet.
+Course code is not sandboxed. It runs in the app, with what the app can do. The desktop app opens the courses that ship with it and any folder the person chooses. An app that opens a course from elsewhere should ask the person whether they trust it first, and this one does not do that yet.
 
 A criterion and an accepted answer are plain text from the question's header, and are shown as text.
 
