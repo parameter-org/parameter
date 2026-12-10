@@ -86,11 +86,11 @@ A question's name is its topic's name and then its folder's path under the topic
 
 Identity is the path, in the way a page on a site is its address. There is no id inside a file. A folder can be copied to start a new topic or a new question, and the copy is a different thing because it is in a different place.
 
-A name is lowercase words joined by hyphens. A component file starts with a capital letter. Each part of a name is non-empty, is not `.` or `..`, and has no whitespace, backslash, or `:`.
+Each part of a name is non-empty, is not `.` or `..`, and has no whitespace, backslash, or `:`. That is the whole rule. By convention a name is lowercase words joined by hyphens, and a component file starts with a capital letter.
 
 ### Numbers order things and are not part of the name
 
-A folder may start with a number and a hyphen. The number is removed from the name.
+A folder may start with a number and a hyphen, or a number and an underscore. The number is removed from the name.
 
 ```
 topics/01-foundations/02-equality/                     the topic foundations/equality

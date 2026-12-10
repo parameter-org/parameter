@@ -29,7 +29,7 @@ When nothing is ready to teach and nothing is due, the session is empty. Come ba
 | Key | Does |
 | --- | --- |
 | Enter | Moves on from a lesson or a verdict. Checks a typed answer. |
-| 1 to 9 | Picks the choice in that place. |
+| 1 to 9 | Picks the choice in that place. A choice that is one letter, such as `G`, also answers to that letter. |
 | 1, 2, 3, 4 | Rates your own answer: Again, Hard, Good, Easy. |
 | Cmd or Ctrl with Enter | Submits a written answer you will rate yourself, where Enter alone starts a new line. |
 | Cmd or Ctrl with L | Opens or closes the lesson above a question. |

@@ -14,7 +14,7 @@ A desktop tutor over a course folder: Tauri v2, a React page, MDX courses, and a
 | `crates/anneal-core/tests/graph_stress.rs` | Simulated learners against the scheduler. |
 | `crates/anneal-core/examples/bench.rs` | The benchmark. |
 | `src-tauri/src` | The app's process: `commands.rs`, `protocol.rs` for the `course://` scheme, `settings.rs`. |
-| `src` | The page: `App.tsx` for the chooser, `Session.tsx` for the cards, `mdx.ts` for the MDX compiler, `smoke.ts` for the self-check. |
+| `src` | The page: `App.tsx` for the chooser, `Session.tsx` for the cards, `mdx.ts` for the MDX compiler and the link rule, `course.ts` and `content.tsx` for building and showing a body, `anneal.ts` for what a course imports, `links.ts` for opening links, `app.css` for the look and the `--anneal-*` variables, `smoke.ts` for the self-check. |
 | `src/bindings` | TypeScript types written by `cargo test` from the Rust types. Do not edit by hand. |
 | `types/anneal.d.ts` | The one description of the `anneal` module a course imports. |
 | `scripts/render-courses.tsx` | `npm run check:courses`. |
@@ -28,8 +28,8 @@ Each rule is stated on one page. Read that page before changing the code behind 
 | Rule | Page, under `docs/src/content/docs/` | Code |
 | --- | --- | --- |
 | Folder layout, names, numbering, `course.toml` | `course/layout.md` | `parse.rs`, `files.rs` |
-| Header fields, the four checks, how a typed answer is compared | `course/topics-and-questions.md` | `parse.rs`, `course.rs` |
-| Links, styling, the `anneal` module, media | `course/components.md` | `files.rs`, `build.rs`, `src/anneal.ts`, `types/anneal.d.ts` |
+| What a body can hold, header fields, the four checks, how a typed answer is compared | `course/topics-and-questions.md` | `parse.rs`, `course.rs`, `src/mdx.ts`, `src/links.ts` |
+| Links, styling, the `anneal` module, media | `course/components.md` | `files.rs`, `build.rs`, `src/anneal.ts`, `src/app.css`, `types/anneal.d.ts` |
 | Every error and warning | `course/checking.md` | `validate.rs` |
 | Keys, labels, retention, where progress is kept | `app/using.md` | `src/Session.tsx`, `src-tauri/src/settings.rs`, `commands.rs` |
 | Replay, learned, due, the next question, and the reason for each | `reference/scheduling.md` | `scheduler.rs` |

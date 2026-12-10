@@ -564,7 +564,7 @@ button.primary kbd {
   margin: 0.4rem 0 0.6rem;
   padding-left: 1.3rem;
 }
-.paper code {
+:is(.paper, div.prompt) code {
   font-family: var(--mono);
   font-size: 0.9em;
   background: var(--wash);
@@ -572,37 +572,37 @@ button.primary kbd {
   border-radius: 4px;
 }
 
-.paper a {
+:is(.paper, div.prompt) a {
   color: inherit;
   text-decoration: underline;
   text-decoration-color: var(--faint);
   text-underline-offset: 0.15em;
   cursor: pointer;
 }
-.paper table {
+:is(.paper, div.prompt) table {
   border-collapse: collapse;
   margin: 0.9rem 0;
   font-family: var(--serif);
   font-size: 1.05rem;
   line-height: 1.4;
 }
-.paper th,
-.paper td {
+:is(.paper, div.prompt) th,
+:is(.paper, div.prompt) td {
   border-bottom: 1px solid var(--line);
   padding: 0.35rem 0.9rem 0.35rem 0;
   text-align: left;
   vertical-align: top;
 }
-.paper th {
+:is(.paper, div.prompt) th {
   font-family: var(--sans);
   font-size: 0.85rem;
   font-weight: 600;
   color: var(--muted);
 }
-.paper del {
+:is(.paper, div.prompt) del {
   color: var(--muted);
 }
-.paper li:has(> input[type="checkbox"]) {
+:is(.paper, div.prompt) li:has(> input[type="checkbox"]) {
   list-style: none;
   margin-left: -1.3rem;
 }

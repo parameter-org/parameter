@@ -65,6 +65,7 @@ A graded reply appends one line to the log, flushes it to disk, and adds the att
 | `course_mdx`, `course_build` | The two halves of the build. |
 | `current_step`, `submit_attempt` | A step and a reply. |
 | `register_app_modules` | Tells the process which modules the page provides to a course. |
+| `smoke_enabled`, `smoke_report` | The self-check below: whether to run it, and what it saw. They do anything only in a development build started by `npm run check:app`. |
 
 The types of everything that crosses this boundary are written once, in Rust. `cargo test` writes the matching TypeScript into `src/bindings`. The JSON uses camelCase names. The log file does not.
 
@@ -95,4 +96,4 @@ The table leaves out compiling MDX, which the page does. `npm run check:app` pri
 
 ## Checking the app
 
-`npm run check:app` starts the real app with no course open, chooses the example course, goes from the first lesson to the first question, answers it, and exits with what it saw. It is the check that the chooser, the page, the course scheme, and the session work together. It keeps its progress in a temporary folder, and it is only in a development build. The script is `src/smoke.ts`.
+`npm run check:app` starts the real app with no course open, chooses the example course, goes from the first lesson to the first question, answers it, and moves on. It also checks that a course's stylesheet reaches the page and that a link to a file does not move the window. Then it exits with what it saw and how long the first card took. It is the check that the chooser, the page, the course scheme, and the session work together. It keeps its progress in a temporary folder, and it is only in a development build. The script is `src/smoke.ts`.

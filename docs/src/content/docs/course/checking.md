@@ -27,6 +27,8 @@ The folder:
 
 - `course.toml` missing, not the [record it should be](/course/layout/#coursetoml), another format, or with an `id` that is not usable
 - `topics/` missing, or with no topic in it
+- a `topic.mdx` or a `question.mdx` directly in `topics/`, and not in a folder of its own
+- a folder or a question whose name is not [usable](/course/layout/#names)
 - a topic with no question
 - a topic inside a topic
 - a question or a topic inside a question
