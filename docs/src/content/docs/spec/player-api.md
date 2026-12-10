@@ -1,9 +1,9 @@
 ---
-title: Player API 1
+title: Player API 2
 description: The specification of what a player gives a course - the parameter module, React, how a body is shown and styled - and of a built course, which a player loads.
 ---
 
-A **player** is a program that shows a course to a learner: the Parameter app, or any other. This is the specification of what a player gives a course, version 1. A component written against it works in any player that provides it. [Course format 4](/spec/course-format/) courses are written against Player API 1.
+A **player** is a program that shows a course to a learner: the Parameter app, or any other. This is the specification of what a player gives a course, version 2. A component written against it works in any player that provides it. [Course format 5](/spec/course-format/) courses are written against Player API 2.
 
 ## What a player provides
 
@@ -21,16 +21,31 @@ A course imports exactly three modules from its player, by these names:
 
 | Export | Is |
 | --- | --- |
-| `Rating` | The four [outcomes](/spec/course-format/#6-outcomes-and-grading) by name: `Rating.Again` is `1`, `Rating.Hard` is `2`, `Rating.Good` is `3`, `Rating.Easy` is `4`. It is also the type `1 \| 2 \| 3 \| 4`. |
 | `useAttempt()` | A React hook. Returns `{ submit, done }`. |
+| `Result` | A type: what `submit` takes. |
 | `useKeys(handler)` | A React hook. Gives the component the keyboard. |
 
 ### `useAttempt()`
 
-- `submit(rating)` reports the outcome of the question that is on screen. The player takes the first report for that question and ignores any other. In a lesson, where nothing is answered, it does nothing.
+- `submit(result)` reports the [result](/spec/course-format/#6-results-and-grading) of the question that is on screen. The player takes the first report for that question and ignores any other. In a lesson, where nothing is answered, it does nothing.
+
+`result` is an object:
+
+| Field | Is |
+| --- | --- |
+| `score` | Required. A number from 0 to 1. A component that only knows right from wrong gives 0 or 1. One that gives partial credit gives the fraction. |
+| `response` | Optional. What the learner did, as text: the option they picked, the value they set. |
+| `effort` | Optional. `"hard"` or `"easy"`, when the component can tell how hard the answer was, from how many tries it took, say. |
+
+```tsx
+submit({ score: right ? 1 : 0, response: picked })
+submit({ score: 0.75, response: "3 of 4 forces drawn" })
+```
+
+A component does not say whether the answer passed. The player works that out from the score and the question's `pass` mark, which is the author's to set in the question's header.
 - `done` is `true` once the question on screen has been answered, by any means, and is always `true` in a lesson.
 
-A [`custom`](/spec/course-format/#question-header) question's outcome is what its component submits. A player does not offer to show the answer of a `custom` question, since the component holds it.
+A [`custom`](/spec/course-format/#question-header) question's result is what its component submits. A player does not offer to show the answer of a `custom` question, since the component holds it.
 
 ### `useKeys(handler)`
 
@@ -95,7 +110,7 @@ A JSON object:
 
 | Field | Is |
 | --- | --- |
-| `format` | `4`. |
+| `format` | `5`. |
 | `name`, `title`, `description`, `authors` | From the manifest, with shared values filled in. |
 | `license`, `repository` | From the manifest, or `null`. |
 | `topics` | Every topic, in name order. |
@@ -115,10 +130,11 @@ Each question:
 | --- | --- |
 | `name` | The question's name. |
 | `prompt` | The path of the prompt's module. |
-| `check` | An object with `kind`: `exact` with `accept`, `choice` with `choices` and `answer`, `self` with `criterion`, or `custom` alone. |
+| `practice` | The topics this question exercises besides its topic's, as in its header. Empty when it names none. |
+| `check` | An object with `kind`: `exact` with `accept`, `choice` with `choices` and `answer`, `self` with `criterion`, or `custom` alone. Every check also has `pass`, the pass mark, which is `1` when the header does not set it. |
 
 The answer keys are in `course.json`, because a player grades with them. A built course is the author's whole course, and nothing in it is hidden from whoever has the folder.
 
 ## Versions
 
-This is Player API 1. Adding an export, a variable, or a field is a change within version 1. Removing or changing one is version 2, and a course format that needs it says so.
+This is Player API 2. Version 1 had `submit(rating)`, with a `Rating` of four grades. Version 2 has `submit(result)`, with a score. Adding an export, a variable, or a field is a change within version 2. Removing or changing one is version 3, and a course format that needs it says so.

@@ -37,22 +37,24 @@ Neither crate chooses where the log is or what the target is. Both are arguments
 - the topic, its title, and whether it has a lesson and whether to show it first
 - the course paths of the lesson's file and the prompt's file. The page loads both by path, so no source is sent.
 - the question path
-- the check: `exact`, `choice` with its choice strings, `self`, or `custom`. The answer key for `exact` and `choice` stays in the process until a reveal or a graded outcome.
+- the check: `exact`, `choice` with its choice strings, `self`, or `custom`. The answer key for `exact` and `choice` stays in the process until a reveal or a graded answer.
 - `refreshes`, the successes so far, the attempts so far, and how many successes a topic needs
 
 ## Grading
 
-`submit_attempt` takes a reply for the question the scheduler just returned. A reply for any other question is an error. The reply carries the question path, whether this is a reveal, optional text, an optional choice, and an optional rating.
+`submit_attempt` takes a reply for the question the scheduler just returned. A reply for any other question is an error. The reply carries the question path, whether this is a reveal, optional text, an optional choice, an optional score, response, and effort, and how many seconds have passed since the question became the current card.
 
-A reveal appends nothing. The outcome says nothing was logged and returns the answer or the criterion. The page does not offer a reveal on a `custom` question, where the component holds its own answer.
+A reveal appends nothing. Its outcome says nothing was logged and returns the answer or the criterion. The page does not offer a reveal on a `custom` question, where the component holds its own answer.
 
-Otherwise the question's own check grades the reply, with `Check::grade` from `parameter-course`. What each kind of check gives is the course format's: [Outcomes and grading](/spec/course-format/#6-outcomes-and-grading). What is the app's own is how a reply arrives:
+Otherwise the question's own check grades the reply, with `Check::grade` from `parameter-course`, against the question's pass mark. What each kind of check gives is the course format's: [Results and grading](/spec/course-format/#6-results-and-grading). What is the app's own is how a reply arrives:
 
-- `exact` and `choice` replies carry the text or the choice. A rating sent with them is ignored.
-- `self` is two replies. The first carries the learner's text and no rating, appends nothing, and returns the criterion so the learner can see it. The second carries the rating they pick.
-- `custom` replies carry the rating the component submitted. The page sends only the first report from the question on screen.
+- `exact` and `choice` replies carry the text or the choice. A score sent with them is ignored.
+- `self` is two replies. The first carries the learner's text and no score, appends nothing, and returns the criterion so the learner can see it. The second carries the learner's judgment as a score: 0 for missed it, 0.5 for partly, 1 for got it.
+- `custom` replies carry the score, response, and effort the component submitted. The page sends only the first report from the question on screen.
 
-A graded reply appends one line to the log, flushes it to disk, and adds the attempt to the replay the session holds. The outcome says whether a line was written, the rating if one was, whether an `exact` or `choice` answer was correct, and the criterion text when there is one.
+The page never asks the learner how hard an answer felt, so effort comes only from a component.
+
+A graded reply appends one line to the log, as [Attempt log 2](/spec/attempt-log/) describes, flushes it to disk, and adds the attempt to the replay the session holds. The outcome sent back to the page says whether a line was written, the score and whether it passed, whether an `exact` or `choice` answer was correct, and the criterion text when there is one.
 
 ## The commands
 

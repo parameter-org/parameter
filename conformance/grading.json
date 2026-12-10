@@ -5,12 +5,17 @@
       "kind": "exact",
       "accept": [
         "x = 4"
-      ]
+      ],
+      "pass": 1
     },
     "answer": {
       "text": "x = 4"
     },
-    "outcome": 3
+    "result": {
+      "score": 1,
+      "passed": true,
+      "response": "x = 4"
+    }
   },
   {
     "about": "spaces and case do not matter",
@@ -18,12 +23,17 @@
       "kind": "exact",
       "accept": [
         "x = 4"
-      ]
+      ],
+      "pass": 1
     },
     "answer": {
       "text": "X=4"
     },
-    "outcome": 3
+    "result": {
+      "score": 1,
+      "passed": true,
+      "response": "X=4"
+    }
   },
   {
     "about": "a trailing full stop does not matter",
@@ -31,12 +41,17 @@
       "kind": "exact",
       "accept": [
         "x = 4"
-      ]
+      ],
+      "pass": 1
     },
     "answer": {
       "text": "x = 4."
     },
-    "outcome": 3
+    "result": {
+      "score": 1,
+      "passed": true,
+      "response": "x = 4."
+    }
   },
   {
     "about": "the part after = alone",
@@ -44,12 +59,17 @@
       "kind": "exact",
       "accept": [
         "x = 4"
-      ]
+      ],
+      "pass": 1
     },
     "answer": {
       "text": "4"
     },
-    "outcome": 3
+    "result": {
+      "score": 1,
+      "passed": true,
+      "response": "4"
+    }
   },
   {
     "about": "a different number is a miss",
@@ -57,12 +77,17 @@
       "kind": "exact",
       "accept": [
         "x = 4"
-      ]
+      ],
+      "pass": 1
     },
     "answer": {
       "text": "5"
     },
-    "outcome": 1
+    "result": {
+      "score": 0,
+      "passed": false,
+      "response": "5"
+    }
   },
   {
     "about": "4.0 is not 4",
@@ -70,26 +95,36 @@
       "kind": "exact",
       "accept": [
         "x = 4"
-      ]
+      ],
+      "pass": 1
     },
     "answer": {
       "text": "4.0"
     },
-    "outcome": 1
+    "result": {
+      "score": 0,
+      "passed": false,
+      "response": "4.0"
+    }
   },
   {
-    "about": "a rating sent with a typed answer is ignored",
+    "about": "a score sent with a typed answer is ignored",
     "check": {
       "kind": "exact",
       "accept": [
         "x = 4"
-      ]
+      ],
+      "pass": 1
     },
     "answer": {
       "text": "4",
-      "rating": 4
+      "score": 0
     },
-    "outcome": 3
+    "result": {
+      "score": 1,
+      "passed": true,
+      "response": "4"
+    }
   },
   {
     "about": "an empty answer is not an answer",
@@ -97,12 +132,13 @@
       "kind": "exact",
       "accept": [
         "x = 4"
-      ]
+      ],
+      "pass": 1
     },
     "answer": {
       "text": "   "
     },
-    "outcome": "error"
+    "result": "error"
   },
   {
     "about": "no answer is not an answer",
@@ -110,10 +146,11 @@
       "kind": "exact",
       "accept": [
         "x = 4"
-      ]
+      ],
+      "pass": 1
     },
     "answer": {},
-    "outcome": "error"
+    "result": "error"
   },
   {
     "about": "a minus sign is a hyphen",
@@ -121,12 +158,17 @@
       "kind": "exact",
       "accept": [
         "-3"
-      ]
+      ],
+      "pass": 1
     },
     "answer": {
       "text": "−3"
     },
-    "outcome": 3
+    "result": {
+      "score": 1,
+      "passed": true,
+      "response": "−3"
+    }
   },
   {
     "about": "an en dash is a hyphen",
@@ -134,12 +176,17 @@
       "kind": "exact",
       "accept": [
         "-3"
-      ]
+      ],
+      "pass": 1
     },
     "answer": {
       "text": "–3"
     },
-    "outcome": 3
+    "result": {
+      "score": 1,
+      "passed": true,
+      "response": "–3"
+    }
   },
   {
     "about": "a times sign is a star",
@@ -147,12 +194,17 @@
       "kind": "exact",
       "accept": [
         "2*3"
-      ]
+      ],
+      "pass": 1
     },
     "answer": {
       "text": "2 × 3"
     },
-    "outcome": 3
+    "result": {
+      "score": 1,
+      "passed": true,
+      "response": "2 × 3"
+    }
   },
   {
     "about": "a division sign is a slash",
@@ -160,12 +212,17 @@
       "kind": "exact",
       "accept": [
         "6/3"
-      ]
+      ],
+      "pass": 1
     },
     "answer": {
       "text": "6 ÷ 3"
     },
-    "outcome": 3
+    "result": {
+      "score": 1,
+      "passed": true,
+      "response": "6 ÷ 3"
+    }
   },
   {
     "about": "any of several accepted answers",
@@ -174,12 +231,17 @@
       "accept": [
         "660",
         "660 Hz"
-      ]
+      ],
+      "pass": 1
     },
     "answer": {
       "text": "660hz"
     },
-    "outcome": 3
+    "result": {
+      "score": 1,
+      "passed": true,
+      "response": "660hz"
+    }
   },
   {
     "about": "nothing after = is no shortcut",
@@ -187,12 +249,17 @@
       "kind": "exact",
       "accept": [
         "x ="
-      ]
+      ],
+      "pass": 1
     },
     "answer": {
       "text": "x"
     },
-    "outcome": 1
+    "result": {
+      "score": 0,
+      "passed": false,
+      "response": "x"
+    }
   },
   {
     "about": "the right choice",
@@ -202,12 +269,17 @@
         "5",
         "-5"
       ],
-      "answer": "-5"
+      "answer": "-5",
+      "pass": 1
     },
     "answer": {
       "choice": "-5"
     },
-    "outcome": 3
+    "result": {
+      "score": 1,
+      "passed": true,
+      "response": "-5"
+    }
   },
   {
     "about": "a choice is matched the same way",
@@ -217,12 +289,17 @@
         "5",
         "-5"
       ],
-      "answer": "-5"
+      "answer": "-5",
+      "pass": 1
     },
     "answer": {
       "choice": "−5"
     },
-    "outcome": 3
+    "result": {
+      "score": 1,
+      "passed": true,
+      "response": "−5"
+    }
   },
   {
     "about": "a wrong choice",
@@ -232,12 +309,17 @@
         "5",
         "-5"
       ],
-      "answer": "-5"
+      "answer": "-5",
+      "pass": 1
     },
     "answer": {
       "choice": "5"
     },
-    "outcome": 1
+    "result": {
+      "score": 0,
+      "passed": false,
+      "response": "5"
+    }
   },
   {
     "about": "no choice is not an answer",
@@ -247,59 +329,161 @@
         "5",
         "-5"
       ],
-      "answer": "-5"
+      "answer": "-5",
+      "pass": 1
     },
     "answer": {},
-    "outcome": "error"
+    "result": "error"
   },
   {
-    "about": "self: the text alone has no outcome yet",
+    "about": "self: the text alone has no result yet",
     "check": {
       "kind": "self",
-      "criterion": "Undo it on both sides."
+      "criterion": "Undo it on both sides.",
+      "pass": 1
     },
     "answer": {
       "text": "Do the same to both sides."
     },
-    "outcome": null
+    "result": null
   },
   {
-    "about": "self: the outcome the learner picks",
+    "about": "self: the learner's judgment is the score",
     "check": {
       "kind": "self",
-      "criterion": "Undo it on both sides."
+      "criterion": "Undo it on both sides.",
+      "pass": 1
     },
     "answer": {
       "text": "Do the same to both sides.",
-      "rating": 2
+      "score": 1
     },
-    "outcome": 2
+    "result": {
+      "score": 1,
+      "passed": true,
+      "response": "Do the same to both sides."
+    }
+  },
+  {
+    "about": "self: partly is not full marks",
+    "check": {
+      "kind": "self",
+      "criterion": "Undo it on both sides.",
+      "pass": 1
+    },
+    "answer": {
+      "text": "Same to both.",
+      "score": 0.5
+    },
+    "result": {
+      "score": 0.5,
+      "passed": false,
+      "response": "Same to both."
+    }
+  },
+  {
+    "about": "self: partly passes when the pass mark is 0.5",
+    "check": {
+      "kind": "self",
+      "criterion": "Undo it on both sides.",
+      "pass": 0.5
+    },
+    "answer": {
+      "text": "Same to both.",
+      "score": 0.5
+    },
+    "result": {
+      "score": 0.5,
+      "passed": true,
+      "response": "Same to both."
+    }
   },
   {
     "about": "self: nothing at all is not an answer",
     "check": {
       "kind": "self",
-      "criterion": "Undo it on both sides."
+      "criterion": "Undo it on both sides.",
+      "pass": 1
     },
     "answer": {},
-    "outcome": "error"
+    "result": "error"
   },
   {
-    "about": "custom: the outcome the component reports",
+    "about": "custom: the score the component reports",
     "check": {
-      "kind": "custom"
+      "kind": "custom",
+      "pass": 1
     },
     "answer": {
-      "rating": 4
+      "score": 1,
+      "response": "picked -5"
     },
-    "outcome": 4
+    "result": {
+      "score": 1,
+      "passed": true,
+      "response": "picked -5"
+    }
+  },
+  {
+    "about": "custom: partial credit below the pass mark",
+    "check": {
+      "kind": "custom",
+      "pass": 1
+    },
+    "answer": {
+      "score": 0.7
+    },
+    "result": {
+      "score": 0.7,
+      "passed": false
+    }
+  },
+  {
+    "about": "custom: partial credit at or above the pass mark",
+    "check": {
+      "kind": "custom",
+      "pass": 0.6
+    },
+    "answer": {
+      "score": 0.7
+    },
+    "result": {
+      "score": 0.7,
+      "passed": true
+    }
+  },
+  {
+    "about": "custom: exactly the pass mark passes",
+    "check": {
+      "kind": "custom",
+      "pass": 0.6
+    },
+    "answer": {
+      "score": 0.6
+    },
+    "result": {
+      "score": 0.6,
+      "passed": true
+    }
+  },
+  {
+    "about": "custom: a score above 1 is not a score",
+    "check": {
+      "kind": "custom",
+      "pass": 1
+    },
+    "answer": {
+      "score": 1.5
+    },
+    "result": "error"
   },
   {
     "about": "custom: no report is not an answer",
     "check": {
-      "kind": "custom"
+      "kind": "custom",
+      "pass": 1
     },
     "answer": {},
-    "outcome": "error"
+    "result": "error"
   }
 ]

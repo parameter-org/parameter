@@ -1,4 +1,4 @@
-import { Rating, useAttempt, useKeys } from "parameter";
+import { useAttempt, useKeys } from "parameter";
 import Listen from "./Listen";
 import "./NameIt.css";
 
@@ -6,7 +6,7 @@ import "./NameIt.css";
 // a recall, and picking anything else is a miss. A digit picks the option in that place.
 export default function NameIt({ notes, options, answer }: { notes: number[]; options: string[]; answer: string }) {
   const { submit, done } = useAttempt();
-  const pick = (option: string) => submit(option === answer ? Rating.Good : Rating.Again);
+  const pick = (option: string) => submit({ score: option === answer ? 1 : 0, response: option });
 
   useKeys((event) => {
     const option = options[Number(event.key) - 1];

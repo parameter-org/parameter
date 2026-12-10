@@ -424,7 +424,7 @@ impl Pass<'_> {
                 }
             }
             Check::Custom => {
-                // The rating has to come from a component, and a component is
+                // The score has to come from a component, and a component is
                 // either imported or written in the body. A body with neither
                 // cannot report one.
                 let imports = references(&question.prompt)
@@ -434,7 +434,7 @@ impl Pass<'_> {
                     self.fault(
                         path,
                         format!(
-                            "question `{}` has a custom check and no component to report a rating",
+                            "question `{}` has a custom check and no component to report a score",
                             question.id
                         ),
                     );
@@ -494,13 +494,44 @@ impl Pass<'_> {
         // An edge to a topic whose header failed to parse is already reported.
         // An edge to a name that was never seen is a graph error, so it stays.
         let checkable = |other: &String| self.files.topics.contains_key(other) || !self.placed.contains_key(other);
+        // A question's own `practice` names are checked here and reported at
+        // the question's file. For a cycle they count as its topic's.
+        let mut question_problems = Vec::new();
+        let mut by_topic: BTreeMap<&String, Vec<String>> = BTreeMap::new();
+        for (name, ids) in &self.files.question_order {
+            for id in ids {
+                let Some(question) = self.files.questions.get(id) else {
+                    continue;
+                };
+                for earlier in &question.practice {
+                    if earlier == name {
+                        question_problems.push((
+                            question.file.clone(),
+                            format!("question `{id}` names its own topic in `practice`"),
+                        ));
+                    } else if !self.files.topics.contains_key(earlier) && !self.placed.contains_key(earlier) {
+                        question_problems.push((
+                            question.file.clone(),
+                            format!("`practice` names `{earlier}`, which is not a topic of this course"),
+                        ));
+                    } else if self.files.topics.contains_key(earlier) {
+                        by_topic.entry(name).or_default().push(earlier.clone());
+                    }
+                }
+            }
+        }
         let kept: Vec<(&String, Vec<String>, Vec<String>)> = self
             .files
             .topics
             .iter()
             .map(|(name, topic)| {
                 let requires = topic.requires.iter().filter(|r| checkable(r)).cloned().collect();
-                let practice = topic.practice.iter().filter(|p| checkable(p)).cloned().collect();
+                let mut practice: Vec<String> = topic.practice.iter().filter(|p| checkable(p)).cloned().collect();
+                for earlier in by_topic.get(name).into_iter().flatten() {
+                    if !practice.contains(earlier) {
+                        practice.push(earlier.clone());
+                    }
+                }
                 (name, requires, practice)
             })
             .collect();
@@ -513,7 +544,11 @@ impl Pass<'_> {
             })
             .collect();
         let problems = check_edges(&edges);
-        if !problems.is_empty() {
+        let failed = !problems.is_empty() || !question_problems.is_empty();
+        for (path, message) in question_problems {
+            self.fault(Some(path), message);
+        }
+        if failed {
             for problem in problems {
                 let path = match self.placed.get(&problem.topic) {
                     Some(dir) => format!("{dir}/{TOPIC_FILE}"),
@@ -523,13 +558,22 @@ impl Pass<'_> {
             }
             return;
         }
-        // `practice` says the other topic is taught first. Only `requires`
-        // makes that true, so an edge off the prerequisite chain gives credit
-        // to a topic the scheduler may not have taught yet.
+        // An answer here exercises a practised topic, which is only taught
+        // first when `requires` says so. An edge off the prerequisite chain
+        // may name a topic a study tool has not taught yet.
         let mut warnings = Vec::new();
         for (name, topic) in &self.files.topics {
+            let questions: Vec<&crate::parse::Question> = self
+                .files
+                .question_order
+                .get(name)
+                .into_iter()
+                .flatten()
+                .filter_map(|id| self.files.questions.get(id))
+                .collect();
+            let direct = |earlier: &String| topic.requires.contains(earlier);
             // The usual edge is to a direct prerequisite, and needs no walk.
-            if topic.practice.iter().all(|earlier| topic.requires.contains(earlier)) {
+            if topic.practice.iter().all(direct) && questions.iter().all(|q| q.practice.iter().all(direct)) {
                 continue;
             }
             let mut earlier_names = BTreeSet::new();
@@ -547,6 +591,19 @@ impl Pass<'_> {
                         format!("{}/{TOPIC_FILE}", topic.dir),
                         format!("`{name}` practices `{earlier}`, which is not one of its prerequisites"),
                     ));
+                }
+            }
+            for question in &questions {
+                for earlier in &question.practice {
+                    if self.files.topics.contains_key(earlier) && !earlier_names.contains(earlier) {
+                        warnings.push((
+                            question.file.clone(),
+                            format!(
+                                "question `{}` practices `{earlier}`, which is not one of its topic's prerequisites",
+                                question.id
+                            ),
+                        ));
+                    }
                 }
             }
         }
@@ -627,7 +684,7 @@ mod tests {
         fs::create_dir_all(&root).unwrap();
         fs::write(
             root.join(MANIFEST),
-            "[course]\nname = \"sums\"\ntitle = \"Sums\"\nformat = 4\n",
+            "[course]\nname = \"sums\"\ntitle = \"Sums\"\nformat = 5\n",
         )
         .unwrap();
         topic(&root, "early", "", "Add small numbers.");
@@ -888,7 +945,7 @@ mod tests {
     #[test]
     fn a_problem_in_the_manifest_is_reported_and_the_pass_goes_on() {
         let root = course("record");
-        fs::write(root.join(MANIFEST), "[course]\ntitle = \"Sums\"\nformat = 4\n").unwrap();
+        fs::write(root.join(MANIFEST), "[course]\ntitle = \"Sums\"\nformat = 5\n").unwrap();
         question(&root, "early/02", "kind = \"nothing\"\n", "Which?");
         let report = validate(&root);
         let manifest = report
@@ -909,7 +966,7 @@ mod tests {
         expect(&root, &["`src/` is missing"]);
         fs::write(
             root.join(MANIFEST),
-            "[course]\nname = \"sums\"\ntitle = \"Sums\"\nformat = 4\nsrc = \"lessons\"\n",
+            "[course]\nname = \"sums\"\ntitle = \"Sums\"\nformat = 5\nsrc = \"lessons\"\n",
         )
         .unwrap();
         let (files, diagnostics) = read(&root);

@@ -1,11 +1,11 @@
 ---
-title: Course format 4
-description: The specification of a course - its folder, its manifest, its topics and questions, their edges, how an answer is graded, and what is an error.
+title: Course format 5
+description: The specification of a course - its folder, its manifest, its topics and questions, their edges, what a question observes about an answer, and what is an error.
 ---
 
-This is the specification of a Parameter course, format 4. A course that follows it can be read by any tool that reads format 4, and graded the same way by any player. The guides, [Your first course](/course/first-course/) and the pages beside it, teach the same things by example. Where they differ, this page is right.
+This is the specification of a Parameter course, format 5. A course that follows it can be read by any tool that reads format 5, and graded the same way by any player. The guides, [Your first course](/course/first-course/) and the pages beside it, teach the same things by example. Where they differ, this page is right.
 
-What a course's components can import from a player is [Player API 1](/spec/player-api/). What a learner's answers leave behind is [Attempt log 1](/spec/attempt-log/). The [conformance suite](/spec/#conformance) checks an implementation against all three.
+What a course's components can import from a player is [Player API 2](/spec/player-api/). What a learner's answers leave behind is [Attempt log 2](/spec/attempt-log/). The [conformance suite](/spec/#conformance) checks an implementation against all three.
 
 ## 1. A course
 
@@ -33,7 +33,7 @@ A course is only source. A tool that reads a course writes nothing into its sour
 | --- | --- | --- |
 | `name` | yes | `course` or `owner/course`. Each part is one or more lowercase ASCII letters, digits, and `-`, and does not start or end with `-`. The name identifies the course wherever its folder is. |
 | `title` | yes | A string that is not blank once trimmed. |
-| `format` | yes | The integer `4`. A tool refuses a format it does not read. |
+| `format` | yes | The integer `5`. A tool refuses a format it does not read. |
 | `description` | no | A string. |
 | `src` | no | The source folder, a relative path inside the course. Default `src`. |
 | `authors` | no | A list of strings. |
@@ -110,7 +110,22 @@ The body is the topic's **lesson**. An empty lesson is a warning.
 
 ### Question header
 
-The header is required, and holds exactly one table, `[check]`, with a `kind` and the fields of that kind. A field that belongs to another kind, or an unknown field, is an error. The body is the question's **prompt**, and is required.
+The header is required. It holds exactly one table, `[check]`, and may hold `practice` before it. An unknown key is an error. The body is the question's **prompt**, and is required.
+
+```toml
+practice = ["foundations/integers"]
+
+[check]
+kind = "custom"
+pass = 0.6
+```
+
+| Key | Value |
+| --- | --- |
+| `practice` | A list of topic names this question exercises, besides its own topic and the topics its topic's `practice` names. No name twice. Section 5. |
+| `[check]` | How the question is graded: a `kind`, the fields of that kind, and `pass`. |
+
+`[check]` has a `kind`, the fields of that kind, and optionally `pass`. A field that belongs to another kind, or an unknown field, is an error.
 
 | `kind` | Fields |
 | --- | --- |
@@ -119,42 +134,47 @@ The header is required, and holds exactly one table, `[check]`, with a `kind` an
 | `self` | `criterion`: a non-empty string. |
 | `custom` | none. The prompt must import or define a component, or it is an error. |
 
+`pass` is the [pass mark](#6-results-and-grading): a number above 0 and at most 1. When it is missing it is 1, full marks. Any other value is an error.
+
 ## 5. Edges
 
-The edges are facts about the content. Each says what one topic's material has to do with another's.
+The edges are facts about the content. Each says what one topic's material, or one question's, has to do with a topic.
 
-- **`requires`**: this topic builds on those. A learner needs them first. A study tool does not teach a topic before every topic it requires.
-- **`practice`**: answering a question of this topic exercises those topics. Name a topic only when every question here does. How much an answer here counts for those topics is each study tool's to decide.
+- **`requires`**, on a topic: this topic builds on those. A learner needs them first. A study tool does not teach a topic before every topic it requires.
+- **`practice`**, on a topic: answering any question of this topic exercises those topics.
+- **`practice`**, on a question: answering this question exercises those topics too. A question exercises its own topic, every topic its topic's `practice` names, and every topic its own `practice` names.
 
-An edge names a topic that exists and is not the topic itself, or it is an error. Neither the `requires` edges nor the `practice` edges may form a cycle. A `practice` edge to a topic that is not a direct or indirect `requires` of this one is a warning, because a study tool may then teach this topic first.
+What an answer counts for the topics it exercises is each study tool's to decide.
+
+An edge names a topic that exists, or it is an error. A topic that names itself, and a question that names its own topic, are errors. Neither the `requires` edges nor the `practice` edges may form a cycle, where a question's `practice` counts as its topic's. A `practice` edge, on a topic or on one of its questions, to a topic that is not a direct or indirect `requires` of the topic is a warning, because a study tool may then teach the topic first.
 
 An edge is only what it says. It does not carry through another edge.
 
-## 6. Outcomes and grading
+## 6. Results and grading
 
-Every answer to a question ends in one of four **outcomes**:
+Every answer to a question ends in a **result**: what the question observed, and nothing about what it means for memory. What a study tool does with a result is its own.
 
-| Value | Name | Means |
-| --- | --- | --- |
-| `1` | Again | Missed: the answer was wrong, or would not come. |
-| `2` | Hard | Recalled, with difficulty. |
-| `3` | Good | Recalled. |
-| `4` | Easy | Recalled with no effort. |
+| Field | Is |
+| --- | --- |
+| `score` | A number from 0 to 1: how much of the answer was right. A check that can only tell right from wrong gives 0 or 1. |
+| `passed` | Whether `score` reached the question's pass mark, `pass`. The author decides how good is good enough, in the question's header. |
+| `response` | Optional. What the learner gave, as text: the typed answer, the choice, or what a component says they did. For the record. |
+| `effort` | Optional. `hard` or `easy`: how hard the answer felt, when the learner or a component says so. |
 
-Again is a miss, and the other three are a recall. The outcome is the whole of what a question reports. What a study tool does with it is its own: a memory model can take it as a review grade, and the four were chosen so that FSRS and SM-2 style schedulers can take it as one directly. A tool that only distinguishes right from wrong reads `1` as wrong and the rest as right.
+The player that shows the question may add how long the answer took. That is in [Attempt log 2](/spec/attempt-log/#an-attempt), not in the result, since a question does not see the clock.
 
-Each kind of check gives its outcome this way:
+Each kind of check gives its score this way:
 
-| `kind` | The learner gives | The outcome |
-| --- | --- | --- |
-| `exact` | non-empty text | Good when it [matches](#61-matching) any string in `accept`, Again otherwise. |
-| `choice` | one of the choices | Good when it matches `answer`, Again otherwise. |
-| `self` | text, then one of the four outcomes, after seeing the criterion | The one the learner picks. |
-| `custom` | whatever the component asks | The one the component reports, through [Player API 1](/spec/player-api/#the-parameter-module). |
+| `kind` | The learner gives | `score` | `response` |
+| --- | --- | --- | --- |
+| `exact` | non-empty text | 1 when it [matches](#61-matching) any string in `accept`, 0 otherwise | the text |
+| `choice` | one of the choices | 1 when it matches `answer`, 0 otherwise | the choice |
+| `self` | text, then, after seeing the criterion, a judgment of how much of it the answer meets: not at all, partly, or fully | 0, 0.5, or 1 | the text |
+| `custom` | whatever the component asks | what the component reports, through [Player API 2](/spec/player-api/#the-parameter-module) | what the component reports |
 
-A check that can only tell right from wrong gives only Good and Again. Hard and Easy come from the learner, or from a component that knows more.
+A score sent with an `exact` or `choice` answer is ignored: the check works it out. A score outside 0 to 1 is not a result, and is refused.
 
-A player may show the accepted answer, the right choice, or the criterion without the learner answering. That is not an answer and has no outcome.
+A player may show the accepted answer, the right choice, or the criterion without the learner answering. That is not an answer and has no result.
 
 ### 6.1 Matching
 
@@ -175,7 +195,7 @@ A body or a component links to other files of the course. A link is written in o
 | --- | --- |
 | `./name`, `../name`, or a bare relative path in a Markdown image | the path relative to the folder of the file it is written in |
 | `@course/name` | the path relative to the source folder |
-| `parameter`, `react`, `react/jsx-runtime` | the modules a player provides ([Player API 1](/spec/player-api/#what-a-player-provides)) |
+| `parameter`, `react`, `react/jsx-runtime` | the modules a player provides ([Player API 2](/spec/player-api/#what-a-player-provides)) |
 
 A link that leaves the course folder, or enters a folder whose name starts with `.`, is an error. An import of anything else, such as a package name, is an error.
 
@@ -209,4 +229,4 @@ A checker reports each problem with the file it is in. It does not stop at the f
 
 ## Versions
 
-This is format 4. A change that makes a valid format 4 course invalid, or that changes how one is graded or named, is a new format number. A course says its format in `format`, and a tool says which formats it reads.
+This is format 5. Format 4 ended every answer in one of four outcomes, Again, Hard, Good, and Easy, which were a memory model's grades. Format 5 ends it in a result, which says what was observed, and lets a question practise topics of its own. A change that makes a valid format 5 course invalid, or that changes how one is graded or named, is a new format number. A course says its format in `format`, and a tool says which formats it reads.

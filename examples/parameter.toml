@@ -6,6 +6,6 @@ members = ["*"]
 
 # What every member takes with `key.workspace = true`.
 [workspace.course]
-format = 4
+format = 5
 authors = ["The Parameter contributors"]
 license = "MIT"

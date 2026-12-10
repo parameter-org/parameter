@@ -24,6 +24,8 @@ export interface AskCard {
   lessonOpen: boolean;
   /** The course was re-read after this attempt, so the schedule on the card is current. */
   settled: boolean;
+  /** When the question became the current card, from `performance.now()`. The answer's duration is from here. */
+  askedAt: number | null;
 }
 
 interface EmptyCard {
@@ -52,6 +54,7 @@ export function cardsFor(next: Step | null): Card[] {
     outcome: null,
     lessonOpen: false,
     settled: false,
+    askedAt: null,
   };
   return next.showLesson && next.hasLesson ? [{ id: uid(), kind: "lesson", step: next }, ask] : [ask];
 }
@@ -61,17 +64,20 @@ export function same(left: string, right: string): boolean {
   return fold(left) === fold(right);
 }
 
+/** What to say about a graded answer. A score between 0 and 1 is shown as a percentage. */
 export function verdict(outcome: Outcome): { word: string; tone: "met" | "part" | "miss" } {
   if (outcome.correct === true) return { word: "Correct", tone: "met" };
-  if (outcome.correct === false || outcome.rating === 1) return { word: "Missed", tone: "miss" };
-  if (outcome.rating === 2) return { word: "Hard", tone: "part" };
-  return { word: outcome.rating === 4 ? "Easy" : "Good", tone: "met" };
+  if (outcome.correct === false) return { word: "Missed", tone: "miss" };
+  const score = outcome.score ?? 0;
+  const percent = `${Math.round(score * 100)}%`;
+  if (outcome.passed) return { word: score >= 1 ? "Got it" : `Passed, ${percent}`, tone: "met" };
+  return score > 0 ? { word: `${percent}, not enough to pass`, tone: "part" } : { word: "Missed", tone: "miss" };
 }
 
 /** Counted successes after this card. A counted success adds one, and a logged miss takes the latest one back. */
 export function progressOf(card: AskCard): number {
-  const rating = card.phase === "result" && card.outcome?.logged ? card.outcome.rating : null;
-  const change = rating == null ? 0 : rating > 1 ? 1 : -1;
+  const passed = card.phase === "result" && card.outcome?.logged ? card.outcome.passed : null;
+  const change = passed == null ? 0 : passed ? 1 : -1;
   return Math.max(0, Math.min(card.step.passes, card.step.successes + change));
 }
 
@@ -82,7 +88,7 @@ export function scheduleNote(card: AskCard, topics: TopicCard[]): string {
   const { passes } = card.step;
   const titleOf = (id: string) => topics.find((topic) => topic.id === id)?.title ?? id;
   const due = card.settled ? (topics.find((topic) => topic.id === card.step.topic)?.dueInDays ?? null) : null;
-  const recalled = (outcome.rating ?? 1) > 1;
+  const recalled = outcome.passed === true;
   let note = "";
   if (card.step.kind === "teach") {
     const done = progressOf(card);

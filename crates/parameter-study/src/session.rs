@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use parameter_course::{Answer, Check, Course, Error, Question, Rating, Topic};
+use parameter_course::{Answer, Check, Course, Effort, Error, Question, Topic};
 
 use crate::err;
 use crate::log::{append_log, read_log};
@@ -83,7 +83,7 @@ pub enum CheckView {
     },
     #[serde(rename = "self")]
     SelfRate,
-    /// A component in the prompt reports the rating.
+    /// A component in the prompt reports the score.
     Custom,
 }
 
@@ -93,19 +93,31 @@ pub enum CheckView {
 pub struct Reply {
     pub question_id: String,
     pub revealed: bool,
+    /// What the learner typed: an `exact` answer, or a `self` answer.
     pub text: Option<String>,
+    /// The choice they picked.
     pub choice: Option<String>,
-    /// The rating, when the person or a component gave one. The app works
-    /// out the rating of an `exact` or `choice` answer itself.
-    pub rating: Option<Rating>,
+    /// From 0 to 1: the learner's judgment of a `self` answer, or what a
+    /// component reported. The check works out an `exact` or `choice` score
+    /// itself.
+    pub score: Option<f64>,
+    /// What a component says the learner did.
+    pub response: Option<String>,
+    /// How hard it felt, when the learner or a component said.
+    pub effort: Option<Effort>,
+    /// Seconds from the question being shown to this reply.
+    pub duration: Option<f64>,
 }
 
-#[derive(Debug, Clone, Serialize, TS)]
+#[derive(Debug, Clone, Default, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct Outcome {
     pub logged: bool,
-    pub rating: Option<Rating>,
+    /// From 0 to 1, once the answer is graded.
+    pub score: Option<f64>,
+    /// Whether the score reached the question's pass mark.
+    pub passed: Option<bool>,
     pub correct: Option<bool>,
     /// The accepted answer or the criterion, as plain text.
     pub criterion: Option<String>,
@@ -141,7 +153,7 @@ impl Session {
                 renamed.insert(alias.clone(), name.clone());
             }
         }
-        let graph = build_graph(&course.topics, &course.question_order)?;
+        let graph = build_graph(&course.topics, &course.questions, &course.question_order)?;
         let mut session = Self {
             course,
             retention,
@@ -279,20 +291,35 @@ impl Session {
             .get(&reply.question_id)
             .ok_or_else(|| err(format!("missing question `{}`", reply.question_id)))?;
         if reply.revealed {
-            return Ok(outcome_of(false, None, None, question.check.answer_text()));
+            return Ok(Outcome {
+                criterion: question.check.answer_text(),
+                ..Outcome::default()
+            });
         }
-        let graded = question.check.grade(&Answer {
-            text: reply.text.clone(),
-            choice: reply.choice.clone(),
-            rating: reply.rating,
-        })?;
-        let Some(rating) = graded.rating else {
-            return Ok(outcome_of(false, None, None, graded.criterion));
+        let graded = question.check.grade(
+            &Answer {
+                text: reply.text.clone(),
+                choice: reply.choice.clone(),
+                score: reply.score,
+                response: reply.response.clone(),
+            },
+            question.pass,
+        )?;
+        let (Some(score), Some(passed)) = (graded.score, graded.passed) else {
+            // A `self` answer waits for the learner's judgment.
+            return Ok(Outcome {
+                criterion: graded.criterion,
+                ..Outcome::default()
+            });
         };
         let attempt = Attempt {
             at: now,
             question: reply.question_id.clone(),
-            rating,
+            score,
+            passed,
+            response: graded.response,
+            duration: reply.duration.filter(|seconds| seconds.is_finite() && *seconds >= 0.0),
+            effort: reply.effort,
         };
         append_log(&self.log_path, &attempt)?;
         // An attempt dated before the latest one, after the clock was set
@@ -303,12 +330,19 @@ impl Session {
         } else {
             self.log.push(attempt);
         }
-        Ok(outcome_of(true, Some(rating), graded.correct, graded.criterion))
+        Ok(Outcome {
+            logged: true,
+            score: Some(score),
+            passed: Some(passed),
+            correct: graded.correct,
+            criterion: graded.criterion,
+        })
     }
 }
 
 fn build_graph(
     topics: &BTreeMap<String, Topic>,
+    questions: &BTreeMap<String, Question>,
     question_order: &BTreeMap<String, Vec<String>>,
 ) -> Result<Graph, Error> {
     let mut specs = Vec::new();
@@ -331,16 +365,16 @@ fn build_graph(
             });
         }
     }
-    Graph::new(specs, practice)
-}
-
-fn outcome_of(logged: bool, rating: Option<Rating>, correct: Option<bool>, criterion: Option<String>) -> Outcome {
-    Outcome {
-        logged,
-        rating,
-        correct,
-        criterion,
-    }
+    let by_question = questions
+        .values()
+        .flat_map(|question| {
+            question
+                .practice
+                .iter()
+                .map(|earlier| (question.id.clone(), earlier.clone()))
+        })
+        .collect();
+    Graph::new(specs, practice)?.with_question_practice(by_question)
 }
 
 fn check_view(question: &Question) -> CheckView {
@@ -430,7 +464,7 @@ mod tests {
         fs::create_dir_all(root.join("src/components")).unwrap();
         fs::write(
             root.join("parameter.toml"),
-            "[course]\nname = \"sums\"\ntitle = \"Sums\"\nformat = 4\n",
+            "[course]\nname = \"sums\"\ntitle = \"Sums\"\nformat = 5\n",
         )
         .unwrap();
         fs::write(
@@ -486,7 +520,10 @@ mod tests {
                 revealed: true,
                 text: None,
                 choice: None,
-                rating: None,
+                score: None,
+                response: None,
+                effort: None,
+                duration: None,
             },
             1_001,
         )
@@ -515,7 +552,10 @@ mod tests {
                 revealed: false,
                 text: Some("no".into()),
                 choice: None,
-                rating: Some(Rating::Easy),
+                score: Some(1.0),
+                response: None,
+                effort: Some(Effort::Easy),
+                duration: None,
             },
             1_003,
         );
@@ -530,13 +570,16 @@ mod tests {
                 revealed: false,
                 text: Some("5".into()),
                 choice: None,
-                rating: Some(Rating::Again),
+                score: Some(0.0),
+                response: None,
+                effort: None,
+                duration: Some(3.5),
             },
             1_005,
         )
         .unwrap();
         assert!(graded.logged);
-        assert_eq!(graded.rating, Some(Rating::Good));
+        assert_eq!((graded.score, graded.passed), (Some(1.0), Some(true)));
         let early = snapshot(&root, 1_006)
             .unwrap()
             .topics
@@ -568,12 +611,15 @@ mod tests {
                     revealed: false,
                     text,
                     choice,
-                    rating: Some(Rating::Again),
+                    score: Some(0.0),
+                    response: None,
+                    effort: None,
+                    duration: Some(3.5),
                 },
                 now,
             )
             .unwrap();
-            assert_eq!(graded.rating, Some(Rating::Good));
+            assert_eq!((graded.score, graded.passed), (Some(1.0), Some(true)));
             now += 1;
         }
         let step = current_step(&root, now).unwrap().unwrap();
@@ -586,7 +632,10 @@ mod tests {
                 revealed: false,
                 text: Some("both sides".into()),
                 choice: None,
-                rating: None,
+                score: None,
+                response: None,
+                effort: None,
+                duration: None,
             },
             now + 1,
         )
@@ -665,7 +714,7 @@ mod tests {
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(
             &path,
-            "{\"at\":1,\"question\":\"early/01-sum\",\"rating\":3}\n{\"at\":2,\"question\":\"early/01-sum\",\"rating\":3}",
+            "{\"at\":1,\"question\":\"early/01-sum\",\"score\":1,\"passed\":true}\n{\"at\":2,\"question\":\"early/01-sum\",\"score\":1,\"passed\":true}",
         )
         .unwrap();
         let early = snapshot(&root, 10)
@@ -687,7 +736,7 @@ mod tests {
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(
             &path,
-            "{\"at\":1,\"question\":\"early/01-sum\",\"rating\":3}\n{\"at\":2,\"question\":\"gone/01\",\"rating\":3}\n",
+            "{\"at\":1,\"question\":\"early/01-sum\",\"score\":1,\"passed\":true}\n{\"at\":2,\"question\":\"gone/01\",\"score\":1,\"passed\":true}\n",
         )
         .unwrap();
         fs::rename(root.join("src/early"), root.join("src/sums")).unwrap();
@@ -747,7 +796,11 @@ mod tests {
         write_course(&root);
         let path = root.join(".parameter/attempts.jsonl");
         fs::create_dir_all(path.parent().unwrap()).unwrap();
-        fs::write(&path, "{\"at\":1,\"question\":\"early/02-sign\",\"rating\":3}\n").unwrap();
+        fs::write(
+            &path,
+            "{\"at\":1,\"question\":\"early/02-sign\",\"score\":1,\"passed\":true}\n",
+        )
+        .unwrap();
         fs::remove_dir_all(root.join("src/early/02-sign")).unwrap();
         let early = snapshot(&root, 10)
             .unwrap()

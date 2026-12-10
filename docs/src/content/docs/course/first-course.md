@@ -33,7 +33,7 @@ percent/
 name = "yourname/percent"
 title = "Percentages"
 description = ""
-format = 4
+format = 5
 ```
 
 The name is how tools and the app know the course, wherever its folder is. The app keeps the learner's progress under it.
@@ -181,17 +181,17 @@ A coat costs 80. It is 25% off. What do you pay?
 <Pick options={["55", "60", "65"]} answer="60" />
 ```
 
-`pick-the-price/Pick.tsx` reports the rating with `submit`:
+`pick-the-price/Pick.tsx` reports the result with `submit`: a score of 1 for the right price and 0 for any other, and the price picked, for the record.
 
 ```tsx
-import { Rating, useAttempt } from "parameter";
+import { useAttempt } from "parameter";
 
 export default function Pick({ options, answer }: { options: string[]; answer: string }) {
   const { submit, done } = useAttempt();
   return (
     <p>
       {options.map((option) => (
-        <button key={option} disabled={done} onClick={() => submit(option === answer ? Rating.Good : Rating.Again)}>
+        <button key={option} disabled={done} onClick={() => submit({ score: option === answer ? 1 : 0, response: option })}>
           {option}
         </button>
       ))}
@@ -213,7 +213,7 @@ This writes the course to `dist/`: a JavaScript module for every lesson, questio
 ## Next
 
 - [Writing a good course](/course/writing/): how to cut topics, how many questions to write, and when to use each edge.
-- [Course format 4](/spec/course-format/): every rule, header field, and error, and how a typed answer is compared.
+- [Course format 5](/spec/course-format/): every rule, header field, and error, and how a typed answer is compared.
 - [Components and media](/course/components/): images, sound, shared components, the keyboard, and editor setup.
 - [The parameter command](/course/cli/): every command and flag.
 - [Several courses in one repository](/course/workspaces/): workspaces.

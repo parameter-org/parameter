@@ -66,18 +66,25 @@ pub struct Question {
     /// The MDX body of the question file.
     pub prompt: String,
     pub check: Check,
+    /// The score, from 0 to 1, at which an answer has passed. Full marks
+    /// unless the check says otherwise.
+    pub pass: f64,
+    /// Topics this question exercises, besides its own and the ones its
+    /// topic's `practice` names.
+    pub practice: Vec<String>,
 }
 
 /// How a question is graded. [`crate::check`] says what each kind means.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Check {
-    /// The app shows a text field and compares the reply to `accept`.
+    /// A typed answer, compared with each string in `accept`.
     Exact { accept: Vec<String> },
-    /// The app shows one button per choice.
+    /// One of `choices`, compared with `answer`.
     Choice { choices: Vec<String>, answer: String },
-    /// The person writes an answer, sees the criterion, and rates it.
+    /// The learner writes an answer, sees the criterion, and judges how much
+    /// of it their answer meets.
     SelfRate { criterion: String },
-    /// A component in the body reports the rating.
+    /// A component in the prompt reports the score.
     Custom,
 }
 
@@ -99,6 +106,9 @@ struct TopicToml {
 #[serde(deny_unknown_fields)]
 struct QuestionToml {
     check: CheckToml,
+    /// Topics this question exercises, besides the ones its topic names.
+    #[serde(default)]
+    practice: Vec<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -113,6 +123,9 @@ struct CheckToml {
     answer: Option<String>,
     #[serde(default)]
     criterion: Option<String>,
+    /// A number: TOML may write it as an integer or a float.
+    #[serde(default)]
+    pass: Option<toml::Value>,
 }
 
 /// Split a file into its TOML header and its body.
@@ -222,7 +235,34 @@ pub fn read_question(id: &str, text: &str) -> QuestionRead {
             ));
         }
     };
+    let pass = match &parsed.check.pass {
+        None => Ok(1.0),
+        Some(value) => value
+            .as_float()
+            .or_else(|| value.as_integer().map(|n| n as f64))
+            .filter(|pass| *pass > 0.0 && *pass <= 1.0)
+            .ok_or_else(|| format!("question `{id}` has a `pass` that is not a number above 0 and at most 1")),
+    };
+    let mut practice = Vec::new();
+    let mut list_problems = Vec::new();
+    for name in parsed.practice {
+        if !valid_id(&name) || practice.contains(&name) {
+            list_problems.push(format!(
+                "question `{id}` has `{name}` in `practice` more than once, or it is not a name"
+            ));
+        } else {
+            practice.push(name);
+        }
+    }
     let (check, mut problems) = read_check(id, parsed.check);
+    problems.extend(list_problems);
+    let pass = match pass {
+        Ok(pass) => pass,
+        Err(problem) => {
+            problems.push(problem);
+            1.0
+        }
+    };
     let prompt = body.trim().to_string();
     if prompt.is_empty() {
         problems.push(format!("question `{id}` has no prompt below its header"));
@@ -232,6 +272,8 @@ pub fn read_question(id: &str, text: &str) -> QuestionRead {
         file: String::new(),
         prompt,
         check,
+        pass,
+        practice,
     });
     QuestionRead { file, problems }
 }
@@ -286,6 +328,7 @@ fn stray_check_fields(id: &str, kind: &str, check: &CheckToml, allowed: &[&str])
         ("answer", check.answer.is_some()),
         ("criterion", check.criterion.is_some()),
     ];
+    // `pass` belongs to every kind.
     present
         .into_iter()
         .filter(|(name, set)| *set && !allowed.contains(name))

@@ -1,5 +1,5 @@
 //! The conformance suite in `conformance/log`: a log is read and joined to
-//! its course as Attempt log 1 says.
+//! its course as Attempt log 2 says.
 
 use std::fs;
 use std::path::PathBuf;
@@ -29,13 +29,28 @@ fn a_log_is_read_and_joined_as_the_specification_says() {
             // In the order the specification gives: by time, then by place in the file.
             let mut attempts = session.attempts().to_vec();
             attempts.sort_by_key(|attempt| attempt.at);
-            let got: Vec<Value> = attempts
-                .iter()
-                .map(|a| json!({"at": a.at, "question": a.question, "rating": u8::from(a.rating)}))
-                .collect();
-            assert_eq!(Value::Array(got), case["attempts"], "{}", dir.display());
+            let got: Vec<Value> = attempts.iter().map(|a| serde_json::to_value(a).unwrap()).collect();
+            assert_eq!(
+                as_floats(Value::Array(got)),
+                as_floats(case["attempts"].clone()),
+                "{}",
+                dir.display()
+            );
         }
         seen += 1;
     }
     assert!(seen > 0);
+}
+
+/// Every number as a float, since `1` and `1.0` are one score.
+fn as_floats(value: Value) -> Value {
+    match value {
+        Value::Number(n) => n
+            .as_f64()
+            .and_then(serde_json::Number::from_f64)
+            .map_or(Value::Null, Value::Number),
+        Value::Array(items) => Value::Array(items.into_iter().map(as_floats).collect()),
+        Value::Object(map) => Value::Object(map.into_iter().map(|(k, v)| (k, as_floats(v))).collect()),
+        other => other,
+    }
 }

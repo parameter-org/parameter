@@ -36,7 +36,6 @@ function message(reason: unknown): string {
 // What a course gets for `parameter` here: a question that has not been answered, and a
 // keyboard nobody is pressing. It is checked against the description a course is given.
 const parameter: typeof import("parameter") = {
-  Rating: { Again: 1, Hard: 2, Good: 3, Easy: 4 },
   useAttempt: () => ({ submit() {}, done: false }),
   useKeys() {},
 };

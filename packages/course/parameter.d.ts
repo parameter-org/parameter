@@ -1,18 +1,24 @@
 // What a player provides to a course: the module a lesson or a question imports as
-// "parameter". This is the one description of it, Player API 1. A player's module is
+// "parameter". This is the one description of it, Player API 2. A player's module is
 // checked against it, and a course lists this file in its tsconfig.json so an editor
 // knows the types.
 declare module "parameter" {
   /**
-   * The four outcomes an answer ends in. Again is a miss: wrong, or would not come. Hard,
-   * Good, and Easy are a recall, and say how hard it was.
+   * What a question observed about an answer. Whether it passed is worked out from the
+   * score and the question's `pass` mark, which is the author's, in the question's header.
    */
-  export const Rating: { readonly Again: 1; readonly Hard: 2; readonly Good: 3; readonly Easy: 4 };
-  export type Rating = 1 | 2 | 3 | 4;
+  export interface Result {
+    /** From 0 to 1. A question that only knows right from wrong gives 0 or 1. */
+    score: number;
+    /** What the learner did, as text, for the record: the option they picked, say. */
+    response?: string;
+    /** How hard it felt, when the component can tell. */
+    effort?: "hard" | "easy";
+  }
 
   export interface Attempt {
-    /** Report how this question went. It counts once, for the question on screen. */
-    submit(rating: Rating): void;
+    /** Report the result of the question on screen. It counts once. */
+    submit(result: Result): void;
     /** True once the question has been answered, and in a lesson, where nothing is rated. */
     done: boolean;
   }

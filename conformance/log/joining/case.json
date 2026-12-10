@@ -6,27 +6,32 @@
     {
       "at": 1,
       "question": "sums/one",
-      "rating": 3
+      "score": 1,
+      "passed": true
     },
     {
       "at": 2,
       "question": "sums/one",
-      "rating": 3
+      "score": 1,
+      "passed": true
     },
     {
       "at": 3,
       "question": "sums/harder/carry",
-      "rating": 2
+      "score": 0.5,
+      "passed": false
     },
     {
       "at": 4,
       "question": "sums/one",
-      "rating": 1
+      "score": 0,
+      "passed": false
     },
     {
       "at": 6,
       "question": "late/q",
-      "rating": 3
+      "score": 1,
+      "passed": true
     }
   ]
 }

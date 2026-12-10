@@ -1,6 +1,9 @@
 +++
 [check]
 kind = "self"
+# The learner judges their answer: missed it (0), partly (0.5), or got it (1).
+# Partly is enough to pass here.
+pass = 0.5
 criterion = "A topic is a folder with topic.mdx in it, and its questions are folders inside it with question.mdx in them."
 +++
 

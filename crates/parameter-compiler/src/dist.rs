@@ -195,12 +195,22 @@ struct QuestionEntry<'a> {
     name: &'a str,
     /// The module of the prompt.
     prompt: String,
+    /// Topics this question exercises besides the ones its topic names.
+    practice: &'a [String],
     check: CheckEntry<'a>,
 }
 
 #[derive(Serialize)]
+struct CheckEntry<'a> {
+    #[serde(flatten)]
+    kind: KindEntry<'a>,
+    /// The score at which an answer passes.
+    pass: f64,
+}
+
+#[derive(Serialize)]
 #[serde(tag = "kind", rename_all = "lowercase")]
-enum CheckEntry<'a> {
+enum KindEntry<'a> {
     Exact {
         accept: &'a [String],
     },
@@ -243,11 +253,15 @@ fn describe(course: &Course) -> Description<'_> {
                 .map(|question| QuestionEntry {
                     name: &question.id,
                     prompt: format!("{}.js", question.file),
-                    check: match &question.check {
-                        Check::Exact { accept } => CheckEntry::Exact { accept },
-                        Check::Choice { choices, answer } => CheckEntry::Choice { choices, answer },
-                        Check::SelfRate { criterion } => CheckEntry::SelfRate { criterion },
-                        Check::Custom => CheckEntry::Custom,
+                    practice: &question.practice,
+                    check: CheckEntry {
+                        kind: match &question.check {
+                            Check::Exact { accept } => KindEntry::Exact { accept },
+                            Check::Choice { choices, answer } => KindEntry::Choice { choices, answer },
+                            Check::SelfRate { criterion } => KindEntry::SelfRate { criterion },
+                            Check::Custom => KindEntry::Custom,
+                        },
+                        pass: question.pass,
                     },
                 })
                 .collect(),
@@ -321,7 +335,7 @@ mod tests {
         let description: serde_json::Value =
             serde_json::from_str(&fs::read_to_string(out.join(DESCRIPTION)).unwrap()).unwrap();
         assert_eq!(description["name"], "parameter/equations");
-        assert_eq!(description["format"], 4);
+        assert_eq!(description["format"], 5);
         let one_step = description["topics"]
             .as_array()
             .unwrap()

@@ -13,9 +13,8 @@ mod log;
 mod scheduler;
 mod session;
 
-pub use parameter_course::Rating;
 pub use scheduler::{
-    Attempt, Graph, Kind, Memory, Next, PASSES, PracticeSpec, Progress, Replay, Task, TopicSpec, TopicView,
+    Attempt, Grade, Graph, Kind, Memory, Next, PASSES, PracticeSpec, Progress, Replay, Task, TopicSpec, TopicView,
     next_question, progress,
 };
 pub use session::{CheckView, CourseSnapshot, Outcome, Reply, Session, Status, Step, TopicCard};

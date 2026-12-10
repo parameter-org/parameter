@@ -1,16 +1,20 @@
 //! Deterministic choice of the next question.
 //!
+//! Parameter's own scheduler. It is one way to choose questions, and not part
+//! of the standard: another study tool may choose by other rules.
+//!
 //! Authored records are the topic, the questions that probe it, the topics it
-//! requires, and the earlier topics it practices. The only learner record is
-//! an attempt: a time, a question, and a rating. Memory is replayed from that
-//! log and is never stored. `next_question` is a pure function of the graph,
-//! the log, the clock, and the retention target.
+//! requires, and the topics it and its questions practise. The only learner
+//! record is an attempt: a time, a question, and a result. Memory is replayed
+//! from that log and is never stored. `next_question` is a pure function of
+//! the graph, the log, the clock, and the retention target.
 //!
 //! The memory model is FSRS, from the `fsrs` crate, with its default
 //! parameters. A topic is one FSRS card. Every attempt on any of the topic's
-//! questions is a review of that card, with one of the four FSRS ratings.
-//! This file adds what FSRS does not have: which topic may be taught next,
-//! when a topic counts as learned, and what a practice edge does.
+//! questions is a review of that card, and [`Grade::of`] is how a result
+//! becomes one of FSRS's four grades. This file adds what FSRS does not have:
+//! which topic may be taught next, when a topic counts as learned, and what
+//! an answer counts for the topics it practises.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::LazyLock;
@@ -19,7 +23,7 @@ use fsrs::{FSRS, FSRSItem, FSRSReview, MemoryState};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use parameter_course::{Error, Rating};
+use parameter_course::{Effort, Error};
 
 use crate::err;
 
@@ -49,12 +53,82 @@ pub struct PracticeSpec {
     pub earlier: String,
 }
 
-/// One real attempt: when, on which question, and how it went.
+/// One answered question, as Attempt log 2 records it: when, which
+/// question, and the result.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Attempt {
     pub at: u64,
     pub question: String,
-    pub rating: Rating,
+    /// From 0 to 1.
+    pub score: f64,
+    /// Whether the score reached the question's pass mark when it was
+    /// answered.
+    pub passed: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub response: Option<String>,
+    /// Seconds from the question being shown to its answer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub duration: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub effort: Option<Effort>,
+}
+
+impl Attempt {
+    /// The attempt whose result gives `grade`: a miss for Again, a full
+    /// score for the rest, with the effort Hard and Easy stand for. For
+    /// tests and simulations that think in grades.
+    pub fn graded(at: u64, question: impl Into<String>, grade: Grade) -> Self {
+        let passed = grade != Grade::Again;
+        Self {
+            at,
+            question: question.into(),
+            score: if passed { 1.0 } else { 0.0 },
+            passed,
+            response: None,
+            duration: None,
+            effort: match grade {
+                Grade::Hard => Some(Effort::Hard),
+                Grade::Easy => Some(Effort::Easy),
+                _ => None,
+            },
+        }
+    }
+}
+
+/// FSRS's four grades. This scheduler's, not the course format's: a course
+/// reports results, and [`Grade::of`] reads one as a grade.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Grade {
+    Again = 1,
+    Hard = 2,
+    Good = 3,
+    Easy = 4,
+}
+
+impl Grade {
+    /// A result as an FSRS grade. An answer that did not pass is a lapse,
+    /// Again. One that passed is Good, or Hard or Easy when the learner or a
+    /// component said how it felt. The score beyond passing and the duration
+    /// are not used yet.
+    pub fn of(attempt: &Attempt) -> Grade {
+        match (attempt.passed, attempt.effort) {
+            (false, _) => Grade::Again,
+            (true, Some(Effort::Hard)) => Grade::Hard,
+            (true, Some(Effort::Easy)) => Grade::Easy,
+            (true, None) => Grade::Good,
+        }
+    }
+
+    /// True for every grade but Again.
+    pub fn recalled(self) -> bool {
+        self != Grade::Again
+    }
+}
+
+impl From<Grade> for u8 {
+    fn from(grade: Grade) -> u8 {
+        grade as u8
+    }
 }
 
 /// The FSRS state of a topic, and when it was last reviewed.
@@ -159,6 +233,8 @@ pub struct Graph {
     topics: BTreeMap<String, Topic>,
     /// Question id to topic id.
     questions: BTreeMap<String, String>,
+    /// Question id to the topics it practises besides its topic's.
+    question_practices: BTreeMap<String, Vec<String>>,
 }
 
 impl Graph {
@@ -255,7 +331,42 @@ impl Graph {
         Ok(Graph {
             topics: by_id,
             questions,
+            question_practices: BTreeMap::new(),
         })
+    }
+
+    /// Add the topics single questions practise, besides what their topics
+    /// practise: `(question, earlier topic)`.
+    pub fn with_question_practice(mut self, edges: Vec<(String, String)>) -> Result<Self, Error> {
+        for (question, earlier) in edges {
+            let topic = self
+                .questions
+                .get(&question)
+                .ok_or_else(|| err(format!("practice from unknown question '{question}'")))?;
+            if !self.topics.contains_key(&earlier) {
+                return Err(err(format!("question '{question}' practises unknown '{earlier}'")));
+            }
+            if *topic == earlier {
+                return Err(err(format!("question '{question}' practises its own topic")));
+            }
+            let list = self.question_practices.entry(question).or_default();
+            if !list.contains(&earlier) {
+                list.push(earlier);
+            }
+        }
+        Ok(self)
+    }
+
+    /// The topics an answer to `question`, in `topic`, practises: the
+    /// topic's own list and the question's.
+    fn practices(&self, topic: &str, question: &str) -> Vec<&str> {
+        let mut all: Vec<&str> = self.topics[topic].practices.iter().map(String::as_str).collect();
+        for earlier in self.question_practices.get(question).into_iter().flatten() {
+            if !all.contains(&earlier.as_str()) {
+                all.push(earlier);
+            }
+        }
+        all
     }
 }
 
@@ -321,12 +432,13 @@ impl Replay {
         let topic = &graph.topics[topic_id];
         let state = self.states.get_mut(topic_id).expect("every topic has a state");
         // Every attempt is an FSRS review of the topic, from the first one.
-        state.memory = Some(review(state.memory, attempt.rating, attempt.at)?);
+        let grade = Grade::of(attempt);
+        state.memory = Some(review(state.memory, grade, attempt.at)?);
         if state.learned {
             state.reviews = state.reviews.saturating_add(1);
         } else {
             state.attempts = state.attempts.saturating_add(1);
-            if attempt.rating.recalled() {
+            if grade.recalled() {
                 // A repeat counts only once every question has a counted
                 // success, so three counted successes cover three questions
                 // whenever the topic has three.
@@ -340,16 +452,17 @@ impl Replay {
             }
             state.learned = state.passed.len() >= PASSES as usize;
         }
-        // A recall here is a review of each earlier topic this one
-        // practices, once that topic has been learned. It is an ordinary
-        // FSRS review, rated Good. FSRS already gives little for a review
-        // that comes soon after the last one, so three questions in one
-        // sitting do not count as three spaced reviews.
-        if attempt.rating.recalled() {
-            for earlier in &topic.practices {
+        // A recall here is a review of each topic this answer practises,
+        // the topic's list and the question's, once that topic has been
+        // learned. It is an ordinary FSRS review, graded Good. FSRS already
+        // gives little for a review that comes soon after the last one, so
+        // three questions in one sitting do not count as three spaced
+        // reviews.
+        if grade.recalled() {
+            for earlier in graph.practices(topic_id, &attempt.question) {
                 let state = self.states.get_mut(earlier).expect("every topic has a state");
                 if state.learned {
-                    state.memory = Some(review(state.memory, Rating::Good, attempt.at)?);
+                    state.memory = Some(review(state.memory, Grade::Good, attempt.at)?);
                 }
             }
         }
@@ -439,13 +552,19 @@ impl Replay {
             } else {
                 continue;
             };
+            let question = if state.learned {
+                pick_question(&topic.questions, state.reviews)
+            } else {
+                pick_teach(&topic.questions, state.attempts, &state.passed)
+            };
             candidates.push(Candidate {
                 id: id.clone(),
                 kind,
                 recall: state.memory.map_or(0.0, |memory| recall_at(memory, now)),
                 depth: topic.depth,
                 order: topic.order.clone(),
-                refreshes: refreshes(graph, states, id, now, target),
+                refreshes: refreshes(graph, states, id, &question, now, target),
+                question,
             });
         }
         if candidates.is_empty() {
@@ -472,17 +591,10 @@ impl Replay {
                 .then_with(|| left.id.cmp(&right.id))
         });
         let chosen = candidates.remove(0);
-        let topic = &graph.topics[&chosen.id];
-        let state = &states[&chosen.id];
-        let question = if state.learned {
-            pick_question(&topic.questions, state.reviews)
-        } else {
-            pick_teach(&topic.questions, state.attempts, &state.passed)
-        };
         Ok(Some(Next {
             task: Task {
                 topic: chosen.id,
-                question,
+                question: chosen.question,
                 kind: chosen.kind,
             },
             refreshes: chosen.refreshes,
@@ -493,6 +605,8 @@ impl Replay {
 
 struct Candidate {
     id: String,
+    /// The question this topic would ask.
+    question: String,
     kind: Kind,
     recall: f32,
     depth: u32,
@@ -517,9 +631,9 @@ fn by_authored_order(left: &[u32], right: &[u32]) -> std::cmp::Ordering {
 /// state it is given, so one review from the current state is the next
 /// state. It is the same step as `next_states`, which works out all four
 /// ratings and an interval for each, when only one state is wanted.
-fn review(memory: Option<Memory>, rating: Rating, at: u64) -> Result<Memory, Error> {
+fn review(memory: Option<Memory>, grade: Grade, at: u64) -> Result<Memory, Error> {
     let step = FSRSReview {
-        rating: u32::from(u8::from(rating)),
+        rating: u32::from(u8::from(grade)),
         delta_t: memory.map_or(0.0, |memory| days_between(memory.last, at)),
     };
     let state = MODEL
@@ -549,12 +663,19 @@ fn is_due(state: &TopicState, now: u64, target: f32) -> bool {
 
 /// The due topics a recall on `topic` would review: itself, and each earlier
 /// topic it practices.
-fn refreshes(graph: &Graph, states: &BTreeMap<String, TopicState>, topic: &str, now: u64, target: f32) -> Vec<String> {
+fn refreshes(
+    graph: &Graph,
+    states: &BTreeMap<String, TopicState>,
+    topic: &str,
+    question: &str,
+    now: u64,
+    target: f32,
+) -> Vec<String> {
     let mut lifted: BTreeSet<&str> = BTreeSet::new();
     if is_due(&states[topic], now, target) {
         lifted.insert(topic);
     }
-    for earlier in &graph.topics[topic].practices {
+    for earlier in graph.practices(topic, question) {
         if is_due(&states[earlier], now, target) {
             lifted.insert(earlier);
         }
@@ -677,21 +798,17 @@ mod tests {
         )
         .unwrap();
         let ratings = [
-            Rating::Good,
-            Rating::Again,
-            Rating::Good,
-            Rating::Hard,
-            Rating::Good,
-            Rating::Easy,
-            Rating::Good,
+            Grade::Good,
+            Grade::Again,
+            Grade::Good,
+            Grade::Hard,
+            Grade::Good,
+            Grade::Easy,
+            Grade::Good,
         ];
         let questions = ["a/1", "a/2", "a/1", "a/2", "a/1", "b/1", "b/1"];
         let log: Vec<Attempt> = (0..ratings.len())
-            .map(|index| Attempt {
-                at: 1_000 + 90_000 * index as u64,
-                question: questions[index].into(),
-                rating: ratings[index],
-            })
+            .map(|index| Attempt::graded(1_000 + 90_000 * index as u64, questions[index], ratings[index]))
             .collect();
         let mut grown = Replay::new(&graph, &[]).unwrap();
         for (count, attempt) in log.iter().enumerate() {
@@ -708,11 +825,7 @@ mod tests {
             );
         }
         // An attempt from before the latest one has to be replayed in its place.
-        let early = Attempt {
-            at: 5,
-            question: "a/1".into(),
-            rating: Rating::Good,
-        };
+        let early = Attempt::graded(5, "a/1", Grade::Good);
         assert!(grown.push(&graph, &early).is_err());
     }
 
@@ -734,20 +847,16 @@ mod tests {
         }
     }
 
-    fn rated(question: &str, at: u64, rating: Rating) -> Attempt {
-        Attempt {
-            at,
-            question: question.to_string(),
-            rating,
-        }
+    fn rated(question: &str, at: u64, grade: Grade) -> Attempt {
+        Attempt::graded(at, question, grade)
     }
 
     fn pass(question: &str, at: u64) -> Attempt {
-        rated(question, at, Rating::Good)
+        rated(question, at, Grade::Good)
     }
 
     fn fail(question: &str, at: u64) -> Attempt {
-        rated(question, at, Rating::Again)
+        rated(question, at, Grade::Again)
     }
 
     /// Three passes, a second apart, starting at `start`.
@@ -816,7 +925,7 @@ mod tests {
             .unwrap()
             .hard
             .memory;
-        let log = vec![pass("q", 0), rated("q", 2 * DAY, Rating::Hard)];
+        let log = vec![pass("q", 0), rated("q", 2 * DAY, Grade::Hard)];
         let memory = view(&graph, &log, 2 * DAY, "a").memory.unwrap();
         assert_eq!(memory.stability, second.stability);
         assert_eq!(memory.difficulty, second.difficulty);
@@ -835,7 +944,7 @@ mod tests {
                 };
                 let all = model.next_states_with_elapsed_days(start, 0.9, days).unwrap();
                 let expected = [all.again, all.hard, all.good, all.easy];
-                for (rating, expected) in [Rating::Again, Rating::Hard, Rating::Good, Rating::Easy]
+                for (rating, expected) in [Grade::Again, Grade::Hard, Grade::Good, Grade::Easy]
                     .into_iter()
                     .zip(expected)
                 {
@@ -905,15 +1014,15 @@ mod tests {
         let graph = Graph::new(vec![topic("a", &[], &["q"])], vec![]).unwrap();
         let base = learn("q", 0);
         let at = due_at(&graph, &base, "a");
-        let after = |rating: Rating| {
+        let after = |rating| {
             let mut log = base.clone();
             log.push(rated("q", at, rating));
             // How long until it is due again is what a rating changes.
             view(&graph, &log, at, "a").due_in_days.unwrap()
         };
-        assert!(after(Rating::Again) < after(Rating::Hard));
-        assert!(after(Rating::Hard) < after(Rating::Good));
-        assert!(after(Rating::Good) < after(Rating::Easy));
+        assert!(after(Grade::Again) < after(Grade::Hard));
+        assert!(after(Grade::Hard) < after(Grade::Good));
+        assert!(after(Grade::Good) < after(Grade::Easy));
     }
 
     #[test]
@@ -948,6 +1057,34 @@ mod tests {
         }
         assert_eq!(view(&graph, &log, now + 2, "eq").memory.unwrap().last, now + 1);
         assert_eq!(view(&graph, &log, now + 2, "int").memory.unwrap().last, now + 1);
+    }
+
+    #[test]
+    fn a_question_that_practises_a_topic_reviews_it_and_its_siblings_do_not() {
+        // Only b/2 uses a. b/1 does not.
+        let graph = Graph::new(
+            vec![topic("a", &[], &["a/1"]), topic("b", &["a"], &["b/1", "b/2"])],
+            vec![],
+        )
+        .unwrap()
+        .with_question_practice(vec![("b/2".into(), "a".into())])
+        .unwrap();
+        let log = learn("a/1", 0);
+        let due = due_at(&graph, &log, "a");
+        let after = |question: &str| {
+            let mut log = log.clone();
+            log.push(pass(question, due));
+            view(&graph, &log, due + 1, "a").memory.unwrap().last
+        };
+        assert_eq!(after("b/2"), due, "b/2 practises a, so a recall on it reviews a");
+        assert!(after("b/1") < due, "b/1 does not practise a");
+        // The refresh count is for the question that would be asked.
+        assert!(
+            Graph::new(vec![topic("a", &[], &["a/1"])], vec![])
+                .unwrap()
+                .with_question_practice(vec![("a/1".into(), "a".into())])
+                .is_err()
+        );
     }
 
     #[test]
@@ -1050,11 +1187,7 @@ mod tests {
     #[test]
     fn three_different_questions_learn_the_topic() {
         let graph = Graph::new(vec![topic("a", &[], &["q1", "q2", "q3"])], vec![]).unwrap();
-        let log = vec![
-            pass("q1", 1),
-            rated("q2", 2, Rating::Hard),
-            rated("q3", 3, Rating::Easy),
-        ];
+        let log = vec![pass("q1", 1), rated("q2", 2, Grade::Hard), rated("q3", 3, Grade::Easy)];
         let seen = view(&graph, &log, 4, "a");
         assert_eq!(seen.successes, 3);
         assert!(seen.learned);
@@ -1139,16 +1272,35 @@ mod tests {
     }
 
     #[test]
-    fn a_rating_is_one_of_four_and_reads_and_writes_as_a_number() {
-        let line: Attempt = serde_json::from_str(r#"{"at":1,"question":"a/q","rating":3}"#).unwrap();
-        assert_eq!(line.rating, Rating::Good);
+    fn an_attempt_reads_and_writes_as_a_result_and_is_graded_from_it() {
+        let line: Attempt = serde_json::from_str(r#"{"at":1,"question":"a/q","score":0.7,"passed":true}"#).unwrap();
+        assert_eq!((line.score, line.passed, line.effort), (0.7, true, None));
+        // Optional fields are written only when they are there.
         assert_eq!(
             serde_json::to_string(&line).unwrap(),
-            r#"{"at":1,"question":"a/q","rating":3}"#
+            r#"{"at":1,"question":"a/q","score":0.7,"passed":true}"#
         );
-        assert!(serde_json::from_str::<Attempt>(r#"{"at":1,"question":"a/q","rating":0}"#).is_err());
-        assert!(serde_json::from_str::<Attempt>(r#"{"at":1,"question":"a/q","rating":5}"#).is_err());
-        assert!(!Rating::Again.recalled() && Rating::Hard.recalled());
+        let full: Attempt = serde_json::from_str(
+            r#"{"at":1,"question":"a/q","score":1,"passed":true,"response":"-5","duration":4.5,"effort":"hard","player":"x"}"#,
+        )
+        .unwrap();
+        assert_eq!(full.response.as_deref(), Some("-5"));
+        assert_eq!(full.duration, Some(4.5));
+        assert!(serde_json::from_str::<Attempt>(r#"{"at":1,"question":"a/q","score":1}"#).is_err());
+        assert!(
+            serde_json::from_str::<Attempt>(r#"{"at":1,"question":"a/q","score":1,"passed":true,"effort":"medium"}"#)
+                .is_err()
+        );
+
+        // What this scheduler makes of a result.
+        assert_eq!(Grade::of(&line), Grade::Good);
+        assert_eq!(Grade::of(&full), Grade::Hard);
+        let missed: Attempt = serde_json::from_str(r#"{"at":1,"question":"a/q","score":0.9,"passed":false}"#).unwrap();
+        assert_eq!(Grade::of(&missed), Grade::Again);
+        for grade in [Grade::Again, Grade::Hard, Grade::Good, Grade::Easy] {
+            assert_eq!(Grade::of(&Attempt::graded(1, "a/q", grade)), grade);
+        }
+        assert!(!Grade::Again.recalled() && Grade::Hard.recalled());
     }
 
     #[test]

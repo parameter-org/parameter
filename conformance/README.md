@@ -1,11 +1,11 @@
 # Conformance
 
-Cases that check an implementation against the specifications in `docs/src/content/docs/spec/`: Course format 4, Player API 1, and Attempt log 1. Every case is data, so an implementation in any language can run them. `parameter-course`, `parameter-compiler`, and `parameter-study` run them all in `cargo test`.
+Cases that check an implementation against the specifications in `docs/src/content/docs/spec/`: Course format 5, Player API 2, and Attempt log 2. Every case is data, so an implementation in any language can run them. `parameter-course`, `parameter-compiler`, and `parameter-study` run them all in `cargo test`.
 
 ```
 course/valid/<case>/      a course that is valid
 course/invalid/<case>/    a course with one mistake
-grading.json              checks, answers, and the outcome each answer earns
+grading.json              checks, answers, and the result each answer earns
 log/<case>/               a course and a log, and the log once read and joined
 ```
 
@@ -14,7 +14,7 @@ log/<case>/               a course and a log, and the log once read and joined
 | File | Is |
 | --- | --- |
 | `case.json` | `about`, what the case shows, and `course`, the course's folder inside the case. |
-| `course.json` | The course's description, as Player API 1 specifies it. |
+| `course.json` | The course's description, as Player API 2 specifies it. |
 
 An implementation passes when it loads the course with no error, and its description of the course equals `course.json` as JSON. Warnings are allowed.
 
@@ -24,17 +24,17 @@ An implementation passes when it loads the course with no error, and its descrip
 
 ## `grading.json`
 
-A list. Each entry has `about`, a `check` in the shape `course.json` uses, an `answer` with any of `text`, `choice`, and `rating`, and `outcome`:
+A list. Each entry has `about`, a `check` in the shape `course.json` uses, including its `pass` mark, an `answer` with any of `text`, `choice`, `score`, and `response`, and `result`:
 
-| `outcome` | Means |
+| `result` | Means |
 | --- | --- |
-| `1` to `4` | The answer earns that outcome. |
-| `null` | The answer is accepted and has no outcome yet: a `self` answer before the learner rates it. |
-| `"error"` | The answer is not an answer, such as empty text. |
+| `{ "score", "passed", "response"? }` | The answer earns that result. Scores compare as numbers, so `1` and `1.0` are one score. A `response` is compared when the case gives one. |
+| `null` | The answer is accepted and has no result yet: a `self` answer before the learner judges it. |
+| `"error"` | The answer is not an answer, such as empty text, or a score outside 0 to 1. |
 
 ## `log/<case>/`
 
-`case.json` has `about`, `course`, `log`, the log's file, and either `attempts` or `error: true`. An implementation passes when it reads the log against the course and its attempts, in the specification's order, equal `attempts`, or when it refuses a log marked `error`.
+`case.json` has `about`, `course`, `log`, the log's file, and either `attempts` or `error: true`. An implementation passes when it reads the log against the course and its attempts, in the specification's order and with every field they have, equal `attempts`, or when it refuses a log marked `error`. Numbers compare as numbers.
 
 ## Adding a case
 

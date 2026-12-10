@@ -4,7 +4,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use parameter_course::{Answer, Check, Course, Rating, Severity};
+use parameter_course::{Answer, Check, Course, Severity};
 use serde_json::Value;
 
 fn suite() -> PathBuf {
@@ -99,17 +99,28 @@ fn every_check_grades_as_the_specification_says() {
         let answer = Answer {
             text: given["text"].as_str().map(str::to_string),
             choice: given["choice"].as_str().map(str::to_string),
-            rating: given["rating"].as_u64().map(|n| Rating::try_from(n as u8).unwrap()),
+            score: given["score"].as_f64(),
+            response: given["response"].as_str().map(str::to_string),
         };
-        let graded = check(&case["check"]).grade(&answer);
-        match &case["outcome"] {
+        let pass = case["check"]["pass"].as_f64().unwrap_or(1.0);
+        let graded = check(&case["check"]).grade(&answer, pass);
+        match &case["result"] {
             Value::String(word) if word == "error" => assert!(graded.is_err(), "{about}: {graded:?}"),
-            Value::Null => assert_eq!(graded.unwrap().rating, None, "{about}"),
-            Value::Number(n) => {
-                let wanted = Rating::try_from(n.as_u64().unwrap() as u8).unwrap();
-                assert_eq!(graded.unwrap().rating, Some(wanted), "{about}");
+            Value::Null => {
+                let graded = graded.unwrap();
+                assert_eq!((graded.score, graded.passed), (None, None), "{about}");
             }
-            other => panic!("{about}: unknown outcome {other}"),
+            wanted => {
+                let graded = graded.unwrap_or_else(|error| panic!("{about}: {error}"));
+                let mut got = serde_json::json!({"score": graded.score, "passed": graded.passed});
+                if let Some(response) = graded.response {
+                    got["response"] = Value::String(response);
+                }
+                // Scores compare as numbers: 1 and 1.0 are one score.
+                assert_eq!(got["score"].as_f64(), wanted["score"].as_f64(), "{about}");
+                assert_eq!(got["passed"], wanted["passed"], "{about}");
+                assert_eq!(got.get("response"), wanted.get("response"), "{about}");
+            }
         }
     }
 }

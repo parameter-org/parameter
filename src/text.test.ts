@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { choiceForKey, dueIn, ratingForKey } from "./text";
+import { choiceForKey, dueIn, judgmentForKey } from "./text";
 
 test("a wait is said roughly", () => {
   expect(dueIn(0.01)).toBe("within the hour");
@@ -10,11 +10,12 @@ test("a wait is said roughly", () => {
   expect(dueIn(90)).toBe("in about 3 months");
 });
 
-test("a digit is a rating from one to four", () => {
-  expect(ratingForKey("1")).toBe(1);
-  expect(ratingForKey("4")).toBe(4);
-  expect(ratingForKey("5")).toBeNull();
-  expect(ratingForKey("a")).toBeNull();
+test("a digit from one to three is a judgment of one's own answer", () => {
+  expect(judgmentForKey("1")).toBe(0);
+  expect(judgmentForKey("2")).toBe(0.5);
+  expect(judgmentForKey("3")).toBe(1);
+  expect(judgmentForKey("4")).toBeNull();
+  expect(judgmentForKey("a")).toBeNull();
 });
 
 test("a digit picks a choice by its place, and a letter by its text", () => {

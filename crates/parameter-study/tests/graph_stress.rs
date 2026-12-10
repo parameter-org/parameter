@@ -7,7 +7,7 @@
 
 use std::time::Instant;
 
-use parameter_study::{Attempt, Graph, Kind, Next, PASSES, PracticeSpec, Rating, TopicSpec, next_question, progress};
+use parameter_study::{Attempt, Grade, Graph, Kind, Next, PASSES, PracticeSpec, TopicSpec, next_question, progress};
 
 fn topic(id: &str, requires: &[&str], questions: &[&str]) -> TopicSpec {
     TopicSpec {
@@ -19,11 +19,7 @@ fn topic(id: &str, requires: &[&str], questions: &[&str]) -> TopicSpec {
 }
 
 fn pass(question: &str, t: u64) -> Attempt {
-    Attempt {
-        at: t,
-        question: question.into(),
-        rating: Rating::Good,
-    }
+    Attempt::graded(t, question, Grade::Good)
 }
 
 fn master(question: &str, start: u64) -> Vec<Attempt> {
@@ -371,11 +367,11 @@ fn our_schedule_reviews_a_foreign_learner_late() {
                 }
             }
             true_update(&mut latent[index], now, success);
-            log.push(Attempt {
-                at: now,
-                question: chosen.task.question.clone(),
-                rating: if success { Rating::Good } else { Rating::Again },
-            });
+            log.push(Attempt::graded(
+                now,
+                chosen.task.question.clone(),
+                if success { Grade::Good } else { Grade::Again },
+            ));
             now += 45;
         }
     }
@@ -477,11 +473,11 @@ fn failures_before_both_latents(graph: &Graph, seed: u64) -> GateRun {
         if !is_late && early.successes >= PASSES {
             early_has_memory = true;
         }
-        log.push(Attempt {
-            at: now,
-            question: chosen.task.question,
-            rating: if success { Rating::Good } else { Rating::Again },
-        });
+        log.push(Attempt::graded(
+            now,
+            chosen.task.question,
+            if success { Grade::Good } else { Grade::Again },
+        ));
         now += 20;
         if progress(graph, &log, now, 0.9).unwrap().topics["z_early"].learned {
             early_has_memory = true;

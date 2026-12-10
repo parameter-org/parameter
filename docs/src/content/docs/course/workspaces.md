@@ -22,7 +22,7 @@ courses/
 members = ["courses/*"]
 
 [workspace.course]
-format = 4
+format = 5
 authors = ["Sam"]
 license = "CC-BY-4.0"
 ```
@@ -45,7 +45,7 @@ authors = ["Sam", "A guest author"]
 
 A workspace's root can be a course too, with a `[course]` table beside `[workspace]`.
 
-[Course format 4](/spec/course-format/#workspace) has the exact rules.
+[Course format 5](/spec/course-format/#workspace) has the exact rules.
 
 ## Commands in a workspace
 

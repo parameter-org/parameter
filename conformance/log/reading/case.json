@@ -1,22 +1,28 @@
 {
-  "about": "Extra fields are ignored, empty lines are skipped, the last line without a newline is dropped, and attempts are in time order.",
+  "about": "Unknown fields are ignored, optional fields are kept, empty lines are skipped, the last line without a newline is dropped, and attempts are in time order.",
   "course": "course",
   "log": "attempts.jsonl",
   "attempts": [
     {
       "at": 10,
       "question": "late/q",
-      "rating": 1
+      "score": 0,
+      "passed": false,
+      "response": "7",
+      "duration": 4.5
     },
     {
       "at": 20,
       "question": "sums/one",
-      "rating": 3
+      "score": 1,
+      "passed": true
     },
     {
       "at": 20,
       "question": "late/q",
-      "rating": 4
+      "score": 0.7,
+      "passed": true,
+      "effort": "hard"
     }
   ]
 }

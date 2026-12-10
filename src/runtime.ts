@@ -1,16 +1,19 @@
-// The module a course imports as "parameter". It is the whole surface between course code
-// and the app, so it is small on purpose: a question reports a rating, and a component
-// can ask for the keyboard.
+// The module a course imports as "parameter", Player API 2. It is the whole surface
+// between course code and the app, so it is small on purpose: a question reports a
+// result, and a component can ask for the keyboard.
 
 import { createContext, useContext, useEffect, useRef } from "react";
 
-/** The four outcomes, Player API 1. Again is a miss. The other three are a recall, and say how hard it was. */
-export const Rating = { Again: 1, Hard: 2, Good: 3, Easy: 4 } as const;
-export type Rating = (typeof Rating)[keyof typeof Rating];
+/** What a question observed: a score from 0 to 1, and what the learner did. */
+export interface Result {
+  score: number;
+  response?: string;
+  effort?: "hard" | "easy";
+}
 
 export interface Attempt {
-  /** Report how this question went. It counts once, for the question on screen. */
-  submit(rating: Rating): void;
+  /** Report the result of the question on screen. It counts once. */
+  submit(result: Result): void;
   /** True once the question has been answered, and in a lesson, where nothing is rated. */
   done: boolean;
 }
@@ -48,4 +51,4 @@ export function useKeys(handler: KeyHandler): void {
  * What course code receives for `import ... from "parameter"`. `packages/course/parameter.d.ts` describes
  * that module to a course, and this has to be what it describes.
  */
-export const courseModule: typeof import("parameter") = { Rating, useAttempt, useKeys };
+export const courseModule: typeof import("parameter") = { useAttempt, useKeys };

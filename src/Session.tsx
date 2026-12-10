@@ -3,7 +3,7 @@
 // way any page does, so a lesson taller than the window is simply scrolled. Moving on
 // brings the next card to the top.
 //
-// Input is deliberately small. Enter moves on. A digit picks a choice or a rating. The
+// Input is deliberately small. Enter moves on. A digit picks a choice or a judgment. The
 // platform key with L shows the lesson. Everything else is left to the page: arrows and
 // the trackpad scroll, and a component in a lesson or a question gets the pointer on its
 // own elements and can ask for the keyboard with `useKeys`.
@@ -13,8 +13,8 @@ import { explain, loadStep, submitAttempt } from "./api";
 import { type AskCard, type Card, cardsFor, progressOf, same, scheduleNote, verdict } from "./cards";
 import { CourseContent } from "./content";
 import { type Attempt, AttemptContext, type KeyHandler, type Keys, KeysContext } from "./runtime";
-import { choiceForKey, dueIn, modifierLabel, RATINGS, ratingForKey } from "./text";
-import type { Rating, Step, TopicCard } from "./types";
+import { choiceForKey, dueIn, JUDGMENTS, judgmentForKey, modifierLabel } from "./text";
+import type { Effort, Step, TopicCard } from "./types";
 
 function typing(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
@@ -26,6 +26,15 @@ export interface SessionProps {
   topics: TopicCard[];
   /** Called after each logged attempt, to re-read the course. */
   onLogged: () => Promise<void>;
+}
+
+/** What a reply adds to the text on the card: a reveal, a choice, or a result. */
+interface Send {
+  revealed?: boolean;
+  choice?: string;
+  score?: number;
+  response?: string;
+  effort?: Effort;
 }
 
 export function Session({ topics, onLogged }: SessionProps) {
@@ -46,6 +55,12 @@ export function Session({ topics, onLogged }: SessionProps) {
   const patch = useCallback((id: string, change: Partial<AskCard>) => {
     setCards((all) => all.map((card) => (card.id === id && card.kind === "ask" ? { ...card, ...change } : card)));
   }, []);
+
+  // A question's time starts when it becomes the current card.
+  useEffect(() => {
+    const card = cards[at];
+    if (card?.kind === "ask" && card.askedAt == null) patch(card.id, { askedAt: performance.now() });
+  }, [cards, at, patch]);
 
   useEffect(() => {
     let current = true;
@@ -101,7 +116,7 @@ export function Session({ topics, onLogged }: SessionProps) {
   }, []);
 
   const send = useCallback(
-    async (id: string, extra: { revealed?: boolean; rating?: Rating; choice?: string }) => {
+    async (id: string, extra: Send) => {
       const { cards, at, busy } = live.current;
       const card = cards[at];
       if (busy || !card || card.id !== id || card.kind !== "ask" || card.phase === "result") return;
@@ -114,7 +129,10 @@ export function Session({ topics, onLogged }: SessionProps) {
           revealed: extra.revealed ?? false,
           text: card.text.trim() || null,
           choice: extra.choice ?? null,
-          rating: extra.rating ?? null,
+          score: extra.score ?? null,
+          response: extra.response ?? null,
+          effort: extra.effort ?? null,
+          duration: card.askedAt == null ? null : (performance.now() - card.askedAt) / 1000,
         });
         if (outcome.logged) {
           patch(id, { outcome, phase: "result" });
@@ -186,10 +204,10 @@ export function Session({ topics, onLogged }: SessionProps) {
       }
       if (card.kind !== "ask" || card.phase === "result") return;
       if (card.phase === "rate") {
-        const rating = ratingForKey(event.key);
-        if (rating == null) return;
+        const score = judgmentForKey(event.key);
+        if (score == null) return;
         event.preventDefault();
-        void send(card.id, { rating });
+        void send(card.id, { score });
         return;
       }
       if (card.step.check.kind === "choice") {
@@ -260,7 +278,7 @@ interface CardProps {
   busy: boolean;
   keys: Keys;
   onForward: () => void;
-  onSend: (id: string, extra: { revealed?: boolean; rating?: Rating; choice?: string }) => void;
+  onSend: (id: string, extra: Send) => void;
   onPatch: (id: string, change: Partial<AskCard>) => void;
 }
 
@@ -342,7 +360,7 @@ function Ask({ card, topics, busy, keys, onForward, onSend, onPatch }: CardProps
   const attempt = useMemo<Attempt>(
     () => ({
       done: check.kind !== "custom" || phase === "result",
-      submit: (rating) => onSend(card.id, { rating }),
+      submit: (result) => onSend(card.id, { score: result.score, response: result.response, effort: result.effort }),
     }),
     [card.id, check.kind, onSend, phase],
   );
@@ -480,17 +498,17 @@ function Ask({ card, topics, busy, keys, onForward, onSend, onPatch }: CardProps
       {phase === "rate" ? (
         <>
           <Labelled label="Criterion" text={card.outcome?.criterion} />
-          <p className="quiet ask-rate">How did your answer compare?</p>
+          <p className="quiet ask-rate">How much of the criterion does your answer meet?</p>
           <div className="actions rate">
-            {RATINGS.map(({ rating, label }) => (
+            {JUDGMENTS.map(({ score, label }, index) => (
               <button
-                key={rating}
+                key={label}
                 type="button"
-                aria-keyshortcuts={String(rating)}
+                aria-keyshortcuts={String(index + 1)}
                 disabled={busy}
-                onClick={() => onSend(card.id, { rating })}
+                onClick={() => onSend(card.id, { score })}
               >
-                <Key>{String(rating)}</Key> {label}
+                <Key>{String(index + 1)}</Key> {label}
               </button>
             ))}
           </div>

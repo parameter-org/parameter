@@ -22,7 +22,7 @@ The study side depends on the course side, never the reverse. The one value betw
 | `crates/parameter-course/src/sources.rs` | Every MDX file a course has to compile. |
 | `crates/parameter-course/src/validate.rs`, `graph.rs` | The one pass over a folder, and the check of the edges between topics. |
 | `crates/parameter-course/src/course.rs` | `Course::load`: the loaded course handed to the study side. |
-| `crates/parameter-course/src/check.rs`, `rating.rs` | What each check means, and the four ratings an answer ends in. |
+| `crates/parameter-course/src/check.rs` | What each check observes: the result of an answer, a score and whether it passed the question's `pass` mark, and the learner's `Effort`. |
 | `crates/parameter-compiler` | Compiling components with oxc and linking every import. The only crate that depends on oxc. `dist.rs` writes a built course to a folder, with `course.json`. |
 | `crates/parameter-cli` | The `parameter` binary: `new`, `init`, `check`, `build`, `list`, one file each, with `select.rs` for which courses a command works on, `toolkit.rs` for running Node, and `types.rs` for `tsc`. The package is `parameter-cli` and the binary is `parameter`. Install it with `cargo install --path crates/parameter-cli`, or run it as `cargo run -p parameter-cli -- <command>`. |
 | `crates/parameter-cli/template` | The course `parameter new` writes. It must pass `parameter check`; the CLI's tests check that. |
@@ -56,7 +56,7 @@ The rules that other programs depend on are in three specifications, under `docs
 
 | Rule | Page, under `docs/src/content/docs/` | Code |
 | --- | --- | --- |
-| The folder, `parameter.toml`, workspaces, names, order, headers, edges, outcomes and grading, links, every error and warning | `spec/course-format.md` | `manifest.rs`, `parse.rs`, `files.rs`, `validate.rs`, `graph.rs`, `check.rs`, `rating.rs`, `packages/course/mdx.ts` |
+| The folder, `parameter.toml`, workspaces, names, order, headers, edges on topics and questions, results and grading, links, every error and warning | `spec/course-format.md` | `manifest.rs`, `parse.rs`, `files.rs`, `validate.rs`, `graph.rs`, `check.rs`, `packages/course/mdx.ts` |
 | The `parameter` module, what a player provides, showing and styling a body, a built course and `course.json` | `spec/player-api.md` | `packages/course/parameter.d.ts`, `src/runtime.ts`, `src/links.ts`, `src/app.css`, `parameter-compiler/src/dist.rs` |
 | The attempt log: a line, reading, joining a line to the course | `spec/attempt-log.md` | `parameter-study/src/log.rs`, `session.rs` |
 | Every command and flag of `parameter`, its output, and its exit status | `course/cli.md` | `parameter-cli` |
@@ -96,7 +96,7 @@ The conformance suite in `conformance/` runs inside `cargo test --workspace`. `c
 - **Two systems, one direction.** The study side depends on the course side through `Course`, and never the reverse. `parameter-course` does not depend on `fsrs`.
 - **The course side is three crates.** `parameter-course` is the model and stays light. `parameter-compiler` holds everything that needs oxc. `parameter-cli` is the binary, so command-line dependencies never reach a library. TypeScript generation is the `ts` feature, which only the app turns on.
 - **The workspace sets the version, edition, licence, shared dependencies, and lints** in the root `Cargo.toml`. A crate takes them with `.workspace = true`. A crate's folder has the crate's name.
-- **The formats are the product, and the programs are one implementation of them.** The course format, the player API, and the attempt log are specified and versioned. The scheduler is not part of the standard. The course format speaks of outcomes, not of FSRS, and its edges are facts about content: what a study tool does with them is the tool's.
+- **The formats are the product, and the programs are one implementation of them.** The course format, the player API, and the attempt log are specified and versioned. The scheduler is not part of the standard. A question reports a **result**, a score from 0 to 1 and whether it reached the question's `pass` mark, and never a memory model's grade: Parameter's scheduler turns a result into an FSRS grade itself, in `Grade::of`. Edges are facts about content, on a topic or on one question: what a study tool does with them is the tool's.
 - **No backward compatibility for old courses.** The format is `3`. Change it without a migration.
 - **Course code is fully trusted.** There is no sandbox, on purpose.
 - **Headers are TOML.**

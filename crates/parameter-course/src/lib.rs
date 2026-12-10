@@ -14,15 +14,13 @@ mod files;
 mod graph;
 mod manifest;
 mod parse;
-mod rating;
 mod sources;
 mod validate;
 
-pub use check::{Answer, Graded};
+pub use check::{Answer, Effort, Graded};
 pub use course::Course;
 pub use error::Error;
 pub use files::{FileKind, Import, course_path, kind_of, resolve_import};
 pub use manifest::{CourseManifest, DEFAULT_SRC, FORMAT, MANIFEST, Project, Workspace, load_course, valid_name};
 pub use parse::{Check, Question, Topic};
-pub use rating::Rating;
 pub use validate::{CourseBody, Diagnostic, Report, Severity, validate};

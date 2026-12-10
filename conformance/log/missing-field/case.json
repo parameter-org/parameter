@@ -1,5 +1,5 @@
 {
-  "about": "A line without a rating is an error.",
+  "about": "A line without passed is an error.",
   "course": "course",
   "log": "attempts.jsonl",
   "error": true

@@ -25,7 +25,7 @@ impl Addresses for Flat {
 }
 
 const COMPONENT: &str = r#"import { useState } from "react"
-import { Rating, useAttempt } from "parameter"
+import { useAttempt } from "parameter"
 
 interface Props { left: string; right: string; options?: string[] }
 
@@ -36,7 +36,7 @@ export default function Widget({ left, right, options = [] }: Props) {
     <figure>
       <span>{left}</span> = <span>{right}</span>
       {options.map((option) => (
-        <button key={option} disabled={done} onClick={() => { setPicked(option); submit(Rating.Good) }}>
+        <button key={option} disabled={done} onClick={() => { setPicked(option); submit({ score: 1 }) }}>
           {option === picked ? <strong>{option}</strong> : option}
         </button>
       ))}
@@ -53,7 +53,7 @@ fn write_course(root: &Path, topics: usize) {
     fs::create_dir_all(root).unwrap();
     fs::write(
         root.join("parameter.toml"),
-        "[course]\nname = \"bench\"\ntitle = \"Bench\"\nformat = 4\n",
+        "[course]\nname = \"bench\"\ntitle = \"Bench\"\nformat = 5\n",
     )
     .unwrap();
     for index in 0..topics {
@@ -91,9 +91,10 @@ fn write_log(path: &Path, topics: usize, attempts: usize, now: u64) {
         let topic = index % topics;
         let question = (index / topics) % 3 + 1;
         let at = start + 3_600 * index as u64;
-        let rating = if (index / topics) % 4 == 3 { 1 } else { 3 };
+        let passed = (index / topics) % 4 != 3;
+        let score = u8::from(passed);
         text.push_str(&format!(
-            "{{\"at\":{at},\"question\":\"g{:03}/t{topic:04}/0{question}\",\"rating\":{rating}}}\n",
+            "{{\"at\":{at},\"question\":\"g{:03}/t{topic:04}/0{question}\",\"score\":{score},\"passed\":{passed}}}\n",
             topic / 20
         ));
     }
@@ -173,7 +174,10 @@ fn main() {
             revealed: false,
             text: Some("1".into()),
             choice: None,
-            rating: None,
+            score: None,
+            response: None,
+            effort: None,
+            duration: None,
         };
         let (answer, _) = time(1, || {
             session.submit_attempt(&reply, now).unwrap();

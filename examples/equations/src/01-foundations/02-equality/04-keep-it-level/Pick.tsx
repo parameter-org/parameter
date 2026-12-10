@@ -1,10 +1,11 @@
-import { Rating, useAttempt, useKeys } from "parameter";
+import { useAttempt, useKeys } from "parameter";
 
-// One button per option. The answer is a recall, and anything else is a miss. A digit
+// One button per option. The answer scores 1 and anything else 0, and the option picked
+// is the response, for the record. A digit
 // picks the option in that place, which is the keyboard handed to this component.
 export default function Pick({ options, answer }: { options: string[]; answer: string }) {
   const { submit, done } = useAttempt();
-  const pick = (option: string) => submit(option === answer ? Rating.Good : Rating.Again);
+  const pick = (option: string) => submit({ score: option === answer ? 1 : 0, response: option });
 
   useKeys((event) => {
     const option = options[Number(event.key) - 1];

@@ -36,6 +36,8 @@ Everything on this page is not built. Other pages link here instead of saying "n
 | --- | --- | --- |
 | **Fitting FSRS to the learner** | FSRS's default parameters, an average over many people. A stress test shows a learner who differs from them is [reviewed late](/study/scheduling/#what-the-scheduler-cannot-see). | Running the FSRS optimizer over the attempt log, which is already in the form it reads, and keeping the result beside the log. |
 | **A probe that does not write an attempt** | Every line in the log updates a memory. A locked topic is never shown, so a `requires` edge that is not needed cannot be found from the log. | A rated record that is kept apart from the log, so an edge can be tested without teaching the topic. |
+| **Using all of a result** | This scheduler grades a result by whether it passed, and by effort when there is one. The score beyond passing and the duration are kept in the log and not used. A `choice` question that can be guessed counts as much as a typed answer. | Grading from the score and the duration, discounting a guessable question, and checking against learners' logs that it predicts recall better. |
+| **Asking the learner how hard an answer felt** | The app never asks, so effort comes only from a component. | An optional Hard and Easy after a verdict, if learners find it worth the extra key. |
 | **A cap on new topics in a session** | A due review that covers more than one topic comes before a new topic, and that is the only brake. | A limit the person sets, next to the retention target. |
 
 ## The app

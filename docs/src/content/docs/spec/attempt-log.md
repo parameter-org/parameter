@@ -1,9 +1,9 @@
 ---
-title: Attempt log 1
-description: The specification of the attempt log - one JSON object per answered question - how it is read, and how a line is joined to the course as it is now.
+title: Attempt log 2
+description: The specification of the attempt log - one JSON object per answered question, with its result - how it is read, and how a line is joined to the course as it is now.
 ---
 
-The attempt log is the record of a learner's answers to one course: one line for each answered question. It is the learner's, and it is not part of the course. This is the specification of it, version 1. Any study tool can read a log any other wrote.
+The attempt log is the record of a learner's answers to one course: one line for each answered question. It is the learner's, and it is not part of the course. This is the specification of it, version 2. Any study tool can read a log any other wrote.
 
 The log records what happened and nothing that is worked out from it. A memory, a due date, or whether a topic is learned is each tool's to work out by reading the log. So a log written by one scheduler can be read by another.
 
@@ -16,18 +16,23 @@ Where a log is kept is the tool's to choose. The Parameter app keeps one per cou
 ## An attempt
 
 ```
-{"at":1710000000,"question":"fifth/a-fifth-up","rating":3}
+{"at":1710000000,"question":"fifth/a-fifth-up","score":1,"passed":true,"response":"660","duration":4.2}
+{"at":1710000090,"question":"fifth/hear-the-fifth","score":0.5,"passed":false,"effort":"hard"}
 ```
 
-| Field | Is |
-| --- | --- |
-| `at` | When the question was answered: Unix time in whole seconds, a non-negative integer. |
-| `question` | The [question's name](/spec/course-format/#names) as it was then. |
-| `rating` | The [outcome](/spec/course-format/#6-outcomes-and-grading): `1`, `2`, `3`, or `4`. |
+| Field | Required | Is |
+| --- | --- | --- |
+| `at` | yes | When the question was answered: Unix time in whole seconds, a non-negative integer. |
+| `question` | yes | The [question's name](/spec/course-format/#names) as it was then. |
+| `score` | yes | The [result's](/spec/course-format/#6-results-and-grading) score: a number from 0 to 1. |
+| `passed` | yes | Whether the score reached the question's pass mark when it was answered. It is kept, and not worked out again, so that a log means the same after an author changes a pass mark. |
+| `response` | no | What the learner gave, as text. |
+| `duration` | no | Seconds from the question being shown to the answer, a non-negative number, as the player measured it. |
+| `effort` | no | `"hard"` or `"easy"`, when the learner or a component said how hard it felt. |
 
-A writer writes these three fields. A reader ignores any other field, so a later version can add fields without breaking a version 1 reader. A missing field, a field of the wrong JSON type, or a `rating` outside 1 through 4 is an error that names the line.
+A writer leaves out an optional field it has no value for. A reader ignores any field it does not know, so a later version can add fields without breaking a version 2 reader. A missing required field, a field of the wrong JSON type, a `score` outside 0 to 1, a negative `duration`, or an `effort` that is not `hard` or `easy` is an error that names the line.
 
-Showing an answer without answering is not an attempt, and writes nothing.
+Showing an answer without answering is not an attempt, and writes nothing. A `self` answer is written once the learner has judged it.
 
 ## Reading
 
@@ -50,8 +55,8 @@ Nothing beside the log records how a line was joined. The name and the course's 
 
 ## For a memory model
 
-A line is one review of one card, in the sense memory models use: the card is the topic the line is joined to, `at` is the time of the review, and `rating` is the grade. So a log, grouped by topic, can be handed to an FSRS optimizer to fit the model to the learner.
+A line is one review of one card, in the sense memory models use: the card is the topic the line is joined to, and `at` is the time of the review. A memory model needs a grade, and makes one from the result: Parameter's own scheduler reads a line that did not pass as a lapse, and one that passed as a recall, made harder or easier by `effort`, as [Scheduling](/study/scheduling/#what-fsrs-is-given-and-what-it-gives-back) says. Another may use the score or the duration as well. Grouped by topic, and graded that way, a log can be handed to an FSRS optimizer to fit the model to the learner.
 
 ## Versions
 
-This is Attempt log 1. Adding an optional field is a change within version 1, since readers ignore fields they do not know. Changing or removing a field is version 2.
+This is Attempt log 2. Version 1 recorded a `rating` from 1 to 4, which was a memory model's grade. Version 2 records the result, and leaves grading to the reader. Adding an optional field is a change within version 2, since readers ignore fields they do not know. Changing or removing a field is version 3.

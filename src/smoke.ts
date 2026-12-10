@@ -79,6 +79,49 @@ export async function smoke(): Promise<void> {
     press("Enter");
     await until(() => document.querySelectorAll(".card").length > before, "the next card");
     lines.push(`cards after moving on: ${document.querySelectorAll(".card").length}`);
+
+    // Answer until a question with a component comes up, and answer it through the
+    // component: its result goes through submit({ score, response }) to the log.
+    let viaComponent = false;
+    let previous: Element | null = prompt.closest(".card");
+    for (let turn = 0; turn < 6 && !viaComponent; turn++) {
+      // The question that is current now, and not the one just answered.
+      // A body loads on demand, so wait until the question can be answered.
+      const asked = await until(() => {
+        const found = current("div.prompt");
+        const card = found?.closest(".card");
+        if (!found || card === previous) return null;
+        const answerable = card?.querySelector(".name-it button, .choices button, input.field");
+        return answerable ? found : null;
+      }, "the next question");
+      previous = asked.closest(".card");
+      const picker = asked.querySelector<HTMLButtonElement>(".name-it button");
+      const option = current(".choices button");
+      const typed = current("input.field");
+      if (picker) {
+        picker.click();
+        viaComponent = true;
+        lines.push(`answered through a component: ${picker.textContent?.trim()}`);
+      } else if (option) {
+        option.click();
+      } else if (typed instanceof HTMLInputElement) {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(typed, "880");
+        typed.dispatchEvent(new Event("input", { bubbles: true }));
+        await wait(50);
+        typed.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+      } else {
+        const card = asked.closest(".card");
+        throw new Error(
+          `a question with no way to answer it: ${card?.className} ${card?.outerHTML.replace(/\s+/g, " ").slice(0, 600)}`,
+        );
+      }
+      const said = await until(() => current(".verdict"), "a verdict");
+      if (viaComponent) lines.push(`verdict: ${said.textContent}`);
+      const count = document.querySelectorAll(".card").length;
+      press("Enter");
+      await until(() => document.querySelectorAll(".card").length > count, "the card after it");
+    }
+    if (!viaComponent) throw new Error("no question with a component came up");
     // A component's stylesheet is on the page once the component is loaded.
     await import(/* @vite-ignore */ courseUrl("src/components/NameIt.tsx"));
     const sheet = document.querySelector<HTMLStyleElement>('style[data-course="src/components/NameIt.css"]');

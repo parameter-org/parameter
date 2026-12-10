@@ -7,9 +7,9 @@ Parameter is a set of formats first and a set of programs second. Courses and le
 
 | Specification | Version | Covers | Between |
 | --- | --- | --- | --- |
-| [Course format](/spec/course-format/) | 4 | The folder, `parameter.toml`, topics and questions, their edges, outcomes and how each check grades, links, and what is an error. | An author and every tool that reads a course |
-| [Player API](/spec/player-api/) | 1 | What a player gives a course: the `parameter` module, React, how a body is shown and styled. A built course and `course.json`. | A course's components and every player |
-| [Attempt log](/spec/attempt-log/) | 1 | The record of a learner's answers, how it is read, and how a line is joined to a course that has changed. | Every study tool |
+| [Course format](/spec/course-format/) | 5 | The folder, `parameter.toml`, topics and questions, their edges, the result each check gives an answer, links, and what is an error. | An author and every tool that reads a course |
+| [Player API](/spec/player-api/) | 2 | What a player gives a course: the `parameter` module, React, how a body is shown and styled. A built course and `course.json`. | A course's components and every player |
+| [Attempt log](/spec/attempt-log/) | 2 | The record of a learner's answers, how it is read, and how a line is joined to a course that has changed. | Every study tool |
 
 ## What is not specified
 
@@ -25,7 +25,7 @@ Nor is how a player looks, beyond the [styling it promises a course](/spec/playe
 | --- | --- | --- |
 | `conformance/course/valid/` | a course, and the `course.json` that describes it | it loads the course with no error, and describes it the same way |
 | `conformance/course/invalid/` | a course with one mistake, and the file the error is in | it refuses the course, with an error in that file |
-| `conformance/grading.json` | a check, an answer, and the outcome | it grades the answer the same way |
+| `conformance/grading.json` | a check, an answer, and the result | it grades the answer the same way |
 | `conformance/log/` | a course, an `attempts.jsonl`, and the attempts once read and joined | it reads and joins the log the same way |
 
 Each case says what it shows in its `case.json`. `conformance/README.md` gives the exact layout of a case.

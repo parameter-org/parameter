@@ -1,9 +1,9 @@
 ---
 title: Writing a good course
-description: Advice for authors - how to cut topics, how many questions to write, when to use each edge, and how to rename without losing a learner's progress.
+description: Advice for authors - how to cut topics, how many questions to write, which check to use and where to set the pass mark, when to use each edge, and how to rename without losing a learner's progress.
 ---
 
-[Course format 4](/spec/course-format/) says what a course can be. This page is about what makes one good. None of it is a rule a tool checks.
+[Course format 5](/spec/course-format/) says what a course can be. This page is about what makes one good. None of it is a rule a tool checks.
 
 ## One topic, one idea
 
@@ -25,14 +25,44 @@ Vary them: a typed answer, a choice, an explanation in the learner's words. A le
 | --- | --- |
 | `exact` | There is one answer, written a few ways. List each way in `accept`: `0.5` and `1/2` are different answers. |
 | `choice` | The wrong answers teach something. Make each wrong choice a mistake learners really make. |
-| `self` | The answer is an explanation, a sketch, or anything else a machine cannot mark. Make the criterion something the learner can hold their answer against. |
-| `custom` | The question needs a component: listening, dragging, drawing. |
+| `self` | The answer is an explanation, a sketch, or anything else a machine cannot mark. Make the criterion something the learner can hold their answer against. The learner judges their answer as missed, partly, or got it. |
+| `custom` | The question needs a component: listening, dragging, drawing, a simulation. A component can give partial credit: a score of 0.75 for three of four right. |
+
+## Where to set the pass mark
+
+Every answer gets a score from 0 to 1, and passes when it reaches the question's `pass` mark, which is full marks unless you say otherwise. Whether it passed is what decides if a learner has the idea. So set `pass` to the score that means "they have it":
+
+```toml
+[check]
+kind = "custom"
+pass = 0.75
+```
+
+A `self` question judged "partly" scores 0.5. Leave `pass` at 1 when partly right is not good enough, as for a definition. Set it to 0.5 when the core of the answer is what matters, as for an explanation in the learner's own words.
+
+A `choice` question can be passed by guessing: one in three, with three choices. Prefer more choices, or a typed answer, when that matters.
 
 ## The two edges
 
 Use **`requires`** for what a learner needs first, and nothing else. Each unneeded edge delays a topic for no reason, and a study tool cannot find out that an edge was unneeded, because it never shows the later topic first.
 
-Use **`practice`** when every question of this topic makes the learner use that earlier topic. Solving `2x + 3 = 11` uses one-step equations, so a two-step topic practises them. A study tool can then count an answer here towards the earlier topic. Name both topics when a question exercises two, since an edge does not carry through another.
+Use **`practice`** for what answering a question makes the learner use. Solving `2x + 3 = 11` uses one-step equations, so a two-step topic practises them. A study tool can then count an answer here towards the earlier topic.
+
+Put it on the topic when every one of its questions uses that topic. Put it on a question when only that question does:
+
+```toml
++++
+practice = ["foundations/integers"]
+
+[check]
+kind = "exact"
+accept = ["x = -2"]
++++
+
+Solve x + 5 = 3.
+```
+
+Name every topic a question really exercises, since an edge does not carry through another. Do not name one it only touches: a study tool takes the claim at its word.
 
 ## Numbers, drafts, and renaming
 

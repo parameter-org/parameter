@@ -17,7 +17,7 @@ use crate::files::clean;
 /// The file that makes a folder a course or a workspace.
 pub const MANIFEST: &str = "parameter.toml";
 /// The version of the course format this crate reads.
-pub const FORMAT: u64 = 4;
+pub const FORMAT: u64 = 5;
 /// Where a course's source is when its manifest does not say.
 pub const DEFAULT_SRC: &str = "src";
 
@@ -554,7 +554,7 @@ mod tests {
         let root = folder("course");
         write(
             &root,
-            "[course]\nname = \"someone/sums\"\ntitle = \" Sums \"\nformat = 4\n",
+            "[course]\nname = \"someone/sums\"\ntitle = \" Sums \"\nformat = 5\n",
         );
         let manifest = load_course(&root).unwrap();
         assert_eq!(manifest.name, "someone/sums");
@@ -569,19 +569,19 @@ mod tests {
     fn a_bad_manifest_says_what_is_wrong() {
         let root = folder("bad");
         for (text, wanted) in [
-            ("format = 4\n", "not a table a manifest can have"),
-            ("[course]\ntitle = \"T\"\nformat = 4\n", "no `name`"),
-            ("[course]\nname = \"Sums\"\ntitle = \"T\"\nformat = 4\n", "lowercase"),
-            ("[course]\nname = \"a/b/c\"\ntitle = \"T\"\nformat = 4\n", "lowercase"),
-            ("[course]\nname = \"sums\"\ntitle = \" \"\nformat = 4\n", "no `title`"),
+            ("format = 5\n", "not a table a manifest can have"),
+            ("[course]\ntitle = \"T\"\nformat = 5\n", "no `name`"),
+            ("[course]\nname = \"Sums\"\ntitle = \"T\"\nformat = 5\n", "lowercase"),
+            ("[course]\nname = \"a/b/c\"\ntitle = \"T\"\nformat = 5\n", "lowercase"),
+            ("[course]\nname = \"sums\"\ntitle = \" \"\nformat = 5\n", "no `title`"),
             ("[course]\nname = \"sums\"\ntitle = \"T\"\n", "no `format`"),
             ("[course]\nname = \"sums\"\ntitle = \"T\"\nformat = 3\n", "format 3"),
             (
-                "[course]\nname = \"sums\"\ntitle = \"T\"\nformat = 4\nid = \"x\"\n",
+                "[course]\nname = \"sums\"\ntitle = \"T\"\nformat = 5\nid = \"x\"\n",
                 "`id`",
             ),
             (
-                "[course]\nname = \"sums\"\ntitle = \"T\"\nformat = 4\nsrc = \"../x\"\n",
+                "[course]\nname = \"sums\"\ntitle = \"T\"\nformat = 5\nsrc = \"../x\"\n",
                 "inside the course",
             ),
             (
@@ -589,7 +589,7 @@ mod tests {
                 "whole number",
             ),
             (
-                "[course]\nname = \"sums\"\ntitle = \"T\"\nformat = 4\nlicense.workspace = true\n",
+                "[course]\nname = \"sums\"\ntitle = \"T\"\nformat = 5\nlicense.workspace = true\n",
                 "no workspace above",
             ),
             ("[workspace]\nmembers = []\n", "this folder is a workspace"),
@@ -606,7 +606,7 @@ mod tests {
         let root = folder("workspace");
         write(
             &root,
-            "[workspace]\nmembers = [\"courses/*\", \"extra\"]\n\n[workspace.course]\nformat = 4\nlicense = \"CC-BY-4.0\"\nauthors = [\"Sam\"]\n",
+            "[workspace]\nmembers = [\"courses/*\", \"extra\"]\n\n[workspace.course]\nformat = 5\nlicense = \"CC-BY-4.0\"\nauthors = [\"Sam\"]\n",
         );
         let member = |dir: &str, name: &str| {
             write(

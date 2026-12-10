@@ -1,4 +1,5 @@
-//! The attempt log: one JSON object per line, one line per rated answer. It
+//! The attempt log, Attempt log 2: one JSON object per line, one line per
+//! answered question, with its result. It
 //! is the learner's only record, and it is not part of the course.
 
 use std::fs::{self, OpenOptions};
@@ -30,6 +31,16 @@ pub(crate) fn read_log(path: &Path) -> Result<Vec<Attempt>, Error> {
         }
         let attempt = serde_json::from_str::<Attempt>(line)
             .map_err(|error| err(format!("attempt log line {} is not an attempt: {error}", index + 1)))?;
+        if !(0.0..=1.0).contains(&attempt.score) {
+            return Err(err(format!(
+                "attempt log line {} has a score of {}, and a score is from 0 to 1",
+                index + 1,
+                attempt.score
+            )));
+        }
+        if attempt.duration.is_some_and(|seconds| seconds.is_nan() || seconds < 0.0) {
+            return Err(err(format!("attempt log line {} has a negative duration", index + 1)));
+        }
         attempts.push(attempt);
     }
     Ok(attempts)

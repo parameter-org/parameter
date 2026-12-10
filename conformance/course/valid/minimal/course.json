@@ -1,5 +1,5 @@
 {
-  "format": 4,
+  "format": 5,
   "name": "conformance/minimal",
   "title": "Minimal",
   "description": "",
@@ -19,11 +19,13 @@
         {
           "name": "a/q",
           "prompt": "src/a/q/question.mdx.js",
+          "practice": [],
           "check": {
             "kind": "exact",
             "accept": [
               "5"
-            ]
+            ],
+            "pass": 1.0
           }
         }
       ]

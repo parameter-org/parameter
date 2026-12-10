@@ -11,7 +11,7 @@ The scheduler is `crates/parameter-study/src/scheduler.rs`. It is a pure functio
 
 ## Two parts
 
-**Memory is FSRS.** How a memory grows with a review, how it fades with time, and what a rating means are all [FSRS](https://github.com/open-spaced-repetition/fsrs-rs), through the `fsrs` crate with its default parameters. `parameter-study` has no formula of its own. A topic is one FSRS card, and an attempt is one FSRS review. The course format's four [outcomes](/spec/course-format/#6-outcomes-and-grading), Again, Hard, Good, and Easy, are taken as FSRS's four grades, one for one.
+**Memory is FSRS.** How a memory grows with a review, how it fades with time, and what a grade means are all [FSRS](https://github.com/open-spaced-repetition/fsrs-rs), through the `fsrs` crate with its default parameters. `parameter-study` has no formula of its own. A topic is one FSRS card, and an attempt is one FSRS review. A course reports a [result](/spec/course-format/#6-results-and-grading), not a grade, so this scheduler makes the grade: see [A result as a grade](#a-result-as-a-grade).
 
 **The graph is ours.** FSRS schedules cards that have nothing to do with each other. A course is a graph, and three things come from that:
 
@@ -21,13 +21,26 @@ The scheduler is `crates/parameter-study/src/scheduler.rs`. It is a pure functio
 
 ## What FSRS is given, and what it gives back
 
-A review is a rating and the time since the last review of that card. FSRS keeps two numbers per card. Stability is how many days it takes for recall to fall to 90%. Difficulty runs from 1 to 10. From those and the time elapsed it gives the chance of recall now, and how many days until recall falls to any target.
+A review is a grade and the time since the last review of that card. FSRS has four grades: Again, a lapse, and Hard, Good, and Easy, a recall with less or more effort. FSRS keeps two numbers per card. Stability is how many days it takes for recall to fall to 90%. Difficulty runs from 1 to 10. From those and the time elapsed it gives the chance of recall now, and how many days until recall falls to any target.
 
 | The scheduler asks | FSRS call |
 | --- | --- |
 | the memory after a review | `memory_state`, stepping one review from the current state |
 | recall now | `current_retrievability` |
 | days until recall reaches the target | `interval_at_retrievability` |
+
+### A result as a grade
+
+A course reports a result: a score from 0 to 1, whether it passed the question's pass mark, and perhaps how hard it felt. FSRS wants one of its four grades. This scheduler makes one, in `Grade::of`:
+
+| The result | The grade |
+| --- | --- |
+| did not pass | Again |
+| passed, and the effort was hard | Hard |
+| passed, and the effort was easy | Easy |
+| passed | Good |
+
+*Why so.* FSRS treats Again as a lapse and the other three as recalls, and the grade changes how much the memory grows. Whether the answer passed is the author's judgment of whether the learner has the idea, so it decides lapse or recall. Effort is the one thing beyond that which FSRS's Hard and Easy stand for. The score beyond passing, the duration, and how easy a `choice` question was to guess are kept in the log and not used yet: they are on [Limits and what is next](/limits/).
 
 The retention target is FSRS's desired retention. It is the person's, it lies in `0.5..=0.99`, and it changes when a topic is due and nothing about the memory. It is never written to the log. [Using the app](/study/using/#retention) says where it is set.
 
@@ -39,7 +52,7 @@ Sort the attempts as [Attempt log](/spec/attempt-log/#reading) describes, and wa
 
 ### Every attempt is a review of its topic
 
-The first attempt gives the topic a memory: a stability, in days, and a difficulty. Each later one updates that memory with the time since the last review and the rating. This is one step of the FSRS model, and FSRS decides everything about it, including how little a second review counts when it comes minutes after the first.
+The first attempt gives the topic a memory: a stability, in days, and a difficulty. Each later one updates that memory with the time since the last review and the grade. This is one step of the FSRS model, and FSRS decides everything about it, including how little a second review counts when it comes minutes after the first.
 
 The attempts made while a topic is being learned are reviews like any other. By the time a topic is learned its memory already reflects them, including the misses.
 
@@ -47,22 +60,22 @@ The attempts made while a topic is being learned are reviews like any other. By 
 
 While a topic is not learned, the scheduler keeps a list of counted successes for it, oldest first.
 
-- A recall, which is any rating but Again, adds the question to the list, unless that question is already on the list while another question of the topic is not. So a repeat of one question counts only after every question has a counted success.
-- Again removes the newest entry and leaves the rest.
+- A recall, which is a result that passed, adds the question to the list, unless that question is already on the list while another question of the topic is not. So a repeat of one question counts only after every question has a counted success.
+- A result that did not pass removes the newest entry and leaves the rest.
 - The attempt that brings the list to 3 (`PASSES`) makes the topic learned. It stays learned.
 
 *Why.* FSRS gives a card a memory at its first review and has no notion of the card being taught. A course needs one, because a topic unlocks the topics that require it. Three comes from Rawson and Dunlosky (2011), who set an initial criterion of three correct recalls before spacing began. Counting misses comes from the work on mastery criteria: a count that ignores misses passes someone who answers at chance, and one that clears itself on every miss throws away real evidence when answers are noisy (Pelánek, 2018). Taking one back sits between the two.
 
-### A recall is also a review of each topic it practices
+### A recall is also a review of each topic the answer practises
 
-The course format says only that answering a question of this topic exercises each topic in its `practice` list, and leaves what that is worth to the study tool. This scheduler counts it as a review: when an attempt is a recall, each topic named in its topic's `practice` list, if that topic is learned, gets an FSRS review rated Good at the same moment.
+The course format says only that answering a question exercises each topic in its topic's `practice` list and in the question's own, and leaves what that is worth to the study tool. This scheduler counts it as a review: when an attempt passed, each topic named in its topic's `practice` list or its question's, if that topic is learned, gets an FSRS review graded Good at the same moment.
 
 *Why each part of that is so.*
 
 - **It is a whole review, not a fraction of one.** An earlier version gave an edge a weight and scaled the review by it. FSRS has no scaled review, and the people who label prerequisites agree on whether an edge exists and stop agreeing when asked how strong it is. So an edge is yes or no.
 - **It is an ordinary review, so FSRS handles the timing.** Three questions on a new topic, in one sitting, are three reviews of what it practices, seconds apart. FSRS gives very little for a review that follows another so closely.
 - **It does not carry on.** If C practices B and B practices A, a recall on C reviews B and not A. A chain of edges would otherwise keep a foundation reviewed forever by work that is far from it.
-- **A miss reviews nothing else.** A wrong answer on a later topic says little about an earlier one, and FSRS's only rating for a miss is Again, which is a strong claim to make about a topic that was not asked.
+- **A miss reviews nothing else.** A wrong answer on a later topic says little about an earlier one, and FSRS's only grade for a miss is Again, which is a strong claim to make about a topic that was not asked.
 - **It cannot teach.** A topic that is not learned is not reviewed through an edge, so an edge cannot stand in for teaching a topic or unlock what requires it.
 
 Math Academy's public account describes the same two graphs, with weighted edges and with misses flowing the other way. This is the same idea with the weights and the reverse flow removed, because FSRS has no place to put them.
@@ -83,7 +96,7 @@ A prerequisite that has faded is still learned. It is due, and it does not lock 
 2. **Otherwise collect candidates.** A learned topic that is due is a review. A topic that is not learned, whose every prerequisite is learned, is a teach.
 3. **Set aside the topic just answered.** If the topic of the latest attempt is a candidate and another candidate exists, drop it. Latest means the maximum of `(at, position in the file)`. Step 1 does not do this.
 4. **Sort the rest and take the first.** The order is:
-   1. how many due topics a recall would review, descending
+   1. how many due topics a recall on the question it would ask would review, descending
    2. teach before review
    3. higher recall
    4. the order the author [numbered](/spec/course-format/#order) the topics in
@@ -95,7 +108,7 @@ No candidate means there is nothing to teach and nothing due.
 
 The lesson is shown on a teach when the topic has had no attempts yet. A review does not show it first.
 
-The result also carries `refreshes`: the due topics a recall on this question would review, which are the topic itself when it is due and each due topic it practices. It is empty during step 1, where `continuing` is true.
+The choice also carries `refreshes`: the due topics a recall on this question would review, which are the topic itself when it is due and each due topic the question practises, through its topic's list or its own. It is empty during step 1, where `continuing` is true.
 
 *What that order does, on purpose.*
 

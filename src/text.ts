@@ -1,7 +1,5 @@
 // The few places the screen turns a number or a key into words.
 
-import type { Rating } from "./types";
-
 /** A rough, human phrase for a wait measured in days. */
 export function dueIn(daysAhead: number): string {
   const hours = daysAhead * 24;
@@ -14,16 +12,16 @@ export function dueIn(daysAhead: number): string {
   return `in about ${Math.round(daysAhead / 30)} months`;
 }
 
-/** The four ratings, in the order of their keys. */
-export const RATINGS: { rating: Rating; label: string }[] = [
-  { rating: 1, label: "Again" },
-  { rating: 2, label: "Hard" },
-  { rating: 3, label: "Good" },
-  { rating: 4, label: "Easy" },
+/** How a learner judges their own answer against the criterion, in the order of their keys. */
+export const JUDGMENTS: { score: number; label: string }[] = [
+  { score: 0, label: "Missed it" },
+  { score: 0.5, label: "Partly" },
+  { score: 1, label: "Got it" },
 ];
 
-export function ratingForKey(key: string): Rating | null {
-  return RATINGS.find((item) => String(item.rating) === key)?.rating ?? null;
+export function judgmentForKey(key: string): number | null {
+  const index = Number(key) - 1;
+  return Number.isInteger(index) && index >= 0 && index < JUDGMENTS.length ? JUDGMENTS[index].score : null;
 }
 
 // Position wins over a choice whose text is that digit, so the printed number is the contract.

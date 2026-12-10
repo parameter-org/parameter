@@ -30,22 +30,21 @@ When nothing is ready to teach and nothing is due, the session is empty. Come ba
 | --- | --- |
 | Enter | Moves on from a lesson or a verdict. Checks a typed answer. |
 | 1 to 9 | Picks the choice in that place. A choice that is one letter, such as `G`, also answers to that letter. |
-| 1, 2, 3, 4 | Rates your own answer: Again, Hard, Good, Easy. |
-| Cmd or Ctrl with Enter | Submits a written answer you will rate yourself, where Enter alone starts a new line. |
+| 1, 2, 3 | Judges your own answer against the criterion: missed it, partly, got it. |
+| Cmd or Ctrl with Enter | Submits a written answer you will judge yourself, where Enter alone starts a new line. |
 | Cmd or Ctrl with L | Opens or closes the lesson above a question. |
 
 Arrow keys, Space, and the trackpad scroll, as they do on any page. A component in a course can take keys for itself while its card is the current one.
 
-## The four ratings
+## How an answer is judged
 
-| Rating | Meaning |
-| --- | --- |
-| Again | A miss. The answer was wrong, or would not come. |
-| Hard | Recalled, with difficulty. |
-| Good | Recalled. |
-| Easy | Recalled with no effort. |
+Every answer gets a score from 0 to 1 and passes or not, against a mark the course's author set for that question.
 
-A typed answer or a choice is rated for you: Good when right, Again when wrong. You pick the rating yourself on a question you grade against a criterion.
+- **A typed answer or a choice** is marked for you: right or wrong. The verdict says Correct or Missed.
+- **A question you judge yourself** shows the criterion after you answer. You say how much of it your answer meets: missed it, partly, or got it. Whether partly is enough to pass is the author's choice for that question.
+- **A question with a component**, such as a listening question or a simulation, scores itself, and may give partial credit. The verdict shows the score when it is not simply right or wrong, such as "Passed, 75%".
+
+The app also notes how long each answer took. It does not ask how hard an answer felt. A component may report that itself.
 
 ## Topic labels
 

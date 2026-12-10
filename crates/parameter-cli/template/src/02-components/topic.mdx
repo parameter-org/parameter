@@ -8,4 +8,5 @@ first is learned.
 
 A question can be anything a React component can draw. This topic's question uses
 `Pick`, from `src/components/Pick.tsx`. It reports how the question went with
-`submit(rating)`, from the `parameter` module.
+`submit({ score })`, from the `parameter` module. A score is from 0 to 1, so a component
+that gives partial credit can report it.
