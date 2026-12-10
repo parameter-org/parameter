@@ -1,0 +1,57 @@
+// Getting the open course ready to show, and where its files are.
+//
+// A course is built once, when it is opened. MDX is compiled here, by the MDX project's
+// own compiler. The compiled files go to the app's process, which resolves every import,
+// compiles the components, and from then on serves each file of the course as a module
+// at an address of its own. This file knows nothing about how a link resolves.
+
+import { compile } from "@mdx-js/mdx";
+import * as React from "react";
+import * as jsxRuntime from "react/jsx-runtime";
+import { courseModule } from "./anneal";
+import { courseBuild, courseMdx, registerAppModules } from "./api";
+import type { CourseDiagnostic } from "./types";
+
+/** What a course gets for the three modules the app provides. */
+const MODULES: Record<string, object> = { anneal: courseModule, react: React, "react/jsx-runtime": jsxRuntime };
+
+// The course scheme is written one way on Windows and another everywhere else.
+const BASE = /windows/i.test(navigator.userAgent) ? "http://course.localhost/" : "course://localhost/";
+
+/** The address of one file of the open course. `path` is relative to the course. */
+export function courseUrl(path: string): string {
+  return BASE + path.split("/").map(encodeURIComponent).join("/");
+}
+
+/** The address a link in a course file leads to. `from` is the file the link is written in. */
+export function linkUrl(from: string, link: string): string {
+  if (/^[a-z][a-z0-9+.-]*:/i.test(link)) return link;
+  if (link.startsWith("@course/")) return courseUrl(link.slice("@course/".length));
+  return new URL(link, courseUrl(from)).href;
+}
+
+function message(reason: unknown): string {
+  return reason instanceof Error ? reason.message : String(reason);
+}
+
+/** Build the open course. Returns every lesson, prompt, snippet, or component that did not build. */
+export async function prepareCourse(): Promise<CourseDiagnostic[]> {
+  // A built module imports `react` and `anneal` by name. The process serves those names,
+  // and each one hands on the copy this page already has, so every lesson shares one React.
+  (globalThis as { __anneal_modules?: unknown }).__anneal_modules = MODULES;
+  await registerAppModules(Object.fromEntries(Object.entries(MODULES).map(([name, module]) => [name, Object.keys(module)])));
+
+  const failures: CourseDiagnostic[] = [];
+  const compiled: { path: string; code: string }[] = [];
+  await Promise.all(
+    (await courseMdx()).map(async ({ path, source }) => {
+      try {
+        compiled.push({ path, code: String(await compile(source, { jsx: false, development: false })) });
+      } catch (reason) {
+        failures.push({ severity: "error", message: message(reason), path });
+      }
+    }),
+  );
+  failures.push(...(await courseBuild(compiled)));
+  return failures.sort((left, right) => (left.path ?? "").localeCompare(right.path ?? ""));
+}

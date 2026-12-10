@@ -90,7 +90,10 @@ pub struct Outcome {
     pub criterion: Option<String>,
 }
 
-struct Course {
+/// An open course: its files read, its graph built, and its log replayed
+/// from. A course is opened once and then asked for one step after another.
+/// Nothing is read from the course folder again until it is opened again.
+pub struct Course {
     root: PathBuf,
     title: String,
     retention: f32,
@@ -100,23 +103,46 @@ struct Course {
     /// A name a topic used to have, to the name it has now.
     renamed: BTreeMap<String, String>,
     question_order: BTreeMap<String, Vec<String>>,
+    graph: Graph,
+    /// Where attempts are appended.
+    log_path: PathBuf,
+    /// The log, joined to the questions of this course. It is read once,
+    /// when the course is opened, and each new attempt is added to it.
+    log: Vec<Attempt>,
+}
+
+/// Where the log of a course is kept when nothing else is said: inside the
+/// course folder. The desktop app keeps it in its own data folder instead.
+pub fn default_log_path(root: &Path) -> PathBuf {
+    root.join(".anneal").join("attempts.jsonl")
 }
 
 pub fn snapshot(root: &Path, now: u64) -> Result<CourseSnapshot, Error> {
-    Course::load(root)?.snapshot(now)
+    Course::open(root, &default_log_path(root))?.snapshot(now)
 }
 
 pub fn current_step(root: &Path, now: u64) -> Result<Option<Step>, Error> {
-    Course::load(root)?.current_step(now)
+    Course::open(root, &default_log_path(root))?.current_step(now)
 }
 
 pub fn submit_attempt(root: &Path, reply: &Reply, now: u64) -> Result<Outcome, Error> {
-    Course::load(root)?.submit_attempt(reply, now)
+    Course::open(root, &default_log_path(root))?.submit_attempt(reply, now)
 }
 
 impl Course {
-    /// The course, when the one pass over the folder reports no error.
+    #[cfg(test)]
     fn load(root: &Path) -> Result<Self, Error> {
+        Self::open(root, &default_log_path(root))
+    }
+
+    /// The folder this course was opened from.
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
+    /// Open a course, when the one pass over the folder reports no error.
+    /// `log_path` is the attempt log to replay and append to.
+    pub fn open(root: &Path, log_path: &Path) -> Result<Self, Error> {
         let (files, diagnostics) = validate::read(root);
         if let Some(first) = diagnostics
             .iter()
@@ -130,7 +156,8 @@ impl Course {
                 renamed.insert(alias.clone(), name.clone());
             }
         }
-        Ok(Self {
+        let graph = build_graph(&files.topics, &files.question_order)?;
+        let mut course = Self {
             retention: retention_target()?,
             root: root.to_path_buf(),
             title: files.course.map(|course| course.title).unwrap_or_default(),
@@ -138,14 +165,24 @@ impl Course {
             questions: files.questions,
             renamed,
             question_order: files.question_order,
-        })
+            graph,
+            log_path: log_path.to_path_buf(),
+            log: Vec::new(),
+        };
+        course.log = course.read_log()?;
+        Ok(course)
     }
+}
 
-    fn graph(&self) -> Result<Graph, Error> {
+fn build_graph(
+    topics: &BTreeMap<String, TopicFile>,
+    question_order: &BTreeMap<String, Vec<String>>,
+) -> Result<Graph, Error> {
+    {
         let mut specs = Vec::new();
         let mut practice = Vec::new();
-        for (id, topic) in &self.topics {
-            let questions = self.question_order.get(id).cloned().unwrap_or_default();
+        for (id, topic) in topics {
+            let questions = question_order.get(id).cloned().unwrap_or_default();
             if questions.is_empty() {
                 return Err(err(format!("topic `{id}` has no questions")));
             }
@@ -165,6 +202,9 @@ impl Course {
         }
         Graph::new(specs, practice)
     }
+}
+
+impl Course {
 
     /// The log, with each line joined to a question in the current course.
     ///
@@ -173,8 +213,8 @@ impl Course {
     /// question that is gone still names its topic, so the line credits that
     /// topic through the topic's first question. A line whose topic is gone
     /// stays in the file and takes no part in replay.
-    fn log(&self) -> Result<Vec<Attempt>, Error> {
-        let raw = read_log(&self.root.join(".anneal").join("attempts.jsonl"))?;
+    fn read_log(&self) -> Result<Vec<Attempt>, Error> {
+        let raw = read_log(&self.log_path)?;
         let mut attempts = Vec::new();
         for attempt in raw {
             if let Some(question) = self.resolve_logged(&attempt.question) {
@@ -201,10 +241,9 @@ impl Course {
         self.question_order.get(topic)?.first().cloned()
     }
 
-    fn snapshot(&self, now: u64) -> Result<CourseSnapshot, Error> {
-        let graph = self.graph()?;
-        let log = self.log()?;
-        let progress = scheduler::progress(&graph, &log, now, self.retention)?;
+    pub fn snapshot(&self, now: u64) -> Result<CourseSnapshot, Error> {
+        let (graph, log) = (&self.graph, &self.log);
+        let progress = scheduler::progress(graph, log, now, self.retention)?;
         let mut cards = Vec::new();
         for (id, topic) in &self.topics {
             let view = &progress.topics[id];
@@ -234,13 +273,12 @@ impl Course {
         })
     }
 
-    fn current_step(&self, now: u64) -> Result<Option<Step>, Error> {
-        let graph = self.graph()?;
-        let log = self.log()?;
-        let Some(chosen) = scheduler::next_question(&graph, &log, now, self.retention)? else {
+    pub fn current_step(&self, now: u64) -> Result<Option<Step>, Error> {
+        let (graph, log) = (&self.graph, &self.log);
+        let Some(chosen) = scheduler::next_question(graph, log, now, self.retention)? else {
             return Ok(None);
         };
-        let progress = scheduler::progress(&graph, &log, now, self.retention)?;
+        let progress = scheduler::progress(graph, log, now, self.retention)?;
         let topic_id = &chosen.task.topic;
         let question = self
             .questions
@@ -266,10 +304,9 @@ impl Course {
         }))
     }
 
-    fn submit_attempt(&self, reply: &Reply, now: u64) -> Result<Outcome, Error> {
-        let graph = self.graph()?;
-        let log = self.log()?;
-        let chosen = scheduler::next_question(&graph, &log, now, self.retention)?
+    pub fn submit_attempt(&mut self, reply: &Reply, now: u64) -> Result<Outcome, Error> {
+        let (graph, log) = (&self.graph, &self.log);
+        let chosen = scheduler::next_question(graph, log, now, self.retention)?
             .ok_or_else(|| err("nothing is due and nothing is ready to learn"))?;
         if reply.question_id != chosen.task.question {
             return Err(err("that is not the current question"));
@@ -289,14 +326,13 @@ impl Course {
         if !score.is_finite() || !(-1.0..=1.0).contains(&score) || score.abs() < 1.0e-6 {
             return Err(err("score must be from -1 through 1 and not 0"));
         }
-        append_log(
-            &self.root.join(".anneal").join("attempts.jsonl"),
-            &Attempt {
-                at: now,
-                question: reply.question_id.clone(),
-                score,
-            },
-        )?;
+        let attempt = Attempt {
+            at: now,
+            question: reply.question_id.clone(),
+            score,
+        };
+        append_log(&self.log_path, &attempt)?;
+        self.log.push(attempt);
         Ok(outcome_of(true, Some(score), correct, criterion))
     }
 }

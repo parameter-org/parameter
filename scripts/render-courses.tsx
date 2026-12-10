@@ -1,44 +1,77 @@
 // Builds and renders every lesson and question of a course, outside the app.
 //
-// `anneal-validate` reads the headers and checks that every link leads to a file. It
-// does not read MDX or TypeScript. This does: it runs the build the app runs when it
-// opens a course, then renders each result once, so a syntax error or a component that
-// throws is found here and not in front of a learner.
+// `anneal-validate <course>` reads the headers and checks the links and the graph. It
+// does not compile anything. This does: it runs the build the app runs when it opens a
+// course, then renders each lesson and prompt once, so a syntax error, an import that
+// leads nowhere, or a component that throws is found here and not in front of a learner.
 //
 //   npm run check:courses -- examples/intervals
+//
+// The build has the same two halves as in the app. MDX is compiled here, by the MDX
+// project's compiler. The library links the result, compiles the components, and writes
+// every module to a folder, which Node then imports.
 
-import * as esbuild from "esbuild-wasm";
+import { compile } from "@mdx-js/mdx";
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import * as React from "react";
-import * as jsxRuntime from "react/jsx-runtime";
 import { renderToString } from "react-dom/server";
-import { AttemptContext, courseModule } from "../src/anneal";
-import { buildCourse, buildMessage, evaluate, type Body, type ReadFile } from "../src/build";
 
-const MODULES = { anneal: courseModule, react: React, "react/jsx-runtime": jsxRuntime };
-const EXTENSIONS = ["tsx", "ts", "jsx", "js"];
-
-function reader(root: string): ReadFile {
-  return async (path) => {
-    const found = [path, ...EXTENSIONS.map((extension) => `${path}.${extension}`)].find((candidate) => {
-      const full = join(root, candidate);
-      return existsSync(full) && statSync(full).isFile();
-    });
-    if (!found) throw new Error(`"${path}" is not in the course`);
-    return { path: found, bytes: new Uint8Array(readFileSync(join(root, found))) };
-  };
-}
-
-// The library decides what a topic and a question are, and splits each header from its
-// body. Asking it keeps one set of rules.
-function bodies(root: string): Body[] {
-  const out = execFileSync("cargo", ["run", "-q", "-p", "anneal-core", "--bin", "anneal-validate", "--", "--bodies", root], {
+const library = (...args: string[]) =>
+  execFileSync("cargo", ["run", "-q", "-p", "anneal-core", "--bin", "anneal-validate", "--", ...args], {
     encoding: "utf8",
     stdio: ["ignore", "pipe", "pipe"],
+    maxBuffer: 256 * 1024 * 1024,
   });
-  return JSON.parse(out) as Body[];
+
+const message = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason));
+
+// What a course gets for `anneal` here: a question that has not been answered.
+const ANNEAL = `export function useAttempt() { return { submit() {}, done: false }; }\n`;
+
+interface Problem {
+  path: string;
+  message: string;
+}
+
+async function check(course: string, index: number): Promise<{ count: number; problems: Problem[] }> {
+  const problems: Problem[] = [];
+  // Inside node_modules, so that a built module finds `react` the way any module does.
+  const out = resolve("node_modules/.cache/anneal-check", String(index));
+  rmSync(out, { recursive: true, force: true });
+  mkdirSync(out, { recursive: true });
+  writeFileSync(join(out, "package.json"), `{"type":"module"}\n`);
+  writeFileSync(join(out, "__anneal.js"), ANNEAL);
+
+  const sources = JSON.parse(library("--mdx", course)) as { path: string; source: string }[];
+  const compiled: { path: string; code: string }[] = [];
+  for (const { path, source } of sources) {
+    try {
+      compiled.push({ path, code: String(await compile(source, { jsx: false, development: false })) });
+    } catch (reason) {
+      problems.push({ path, message: message(reason) });
+    }
+  }
+  writeFileSync(join(out, "__compiled.json"), JSON.stringify(compiled));
+  const emitted = JSON.parse(library("--emit", course, join(out, "__compiled.json"), out)) as {
+    bodies: string[];
+    failures: Problem[];
+  };
+  problems.push(...emitted.failures);
+
+  for (const path of emitted.bodies) {
+    try {
+      const module = (await import(pathToFileURL(join(out, `${path}.js`)).href)) as { default?: unknown };
+      if (typeof module.default !== "function") throw new Error("it is not something that can be shown");
+      const html = renderToString(React.createElement(module.default as React.ComponentType));
+      if (!html.trim()) throw new Error("it rendered nothing");
+    } catch (reason) {
+      problems.push({ path, message: message(reason) });
+    }
+  }
+  return { count: emitted.bodies.length, problems };
 }
 
 const courses = process.argv.slice(2);
@@ -47,36 +80,16 @@ if (!courses.length) {
   process.exit(2);
 }
 let failed = 0;
-for (const root of courses) {
-  const problems: { path: string; message: string }[] = [];
-  let count = 0;
+for (const [index, course] of courses.entries()) {
   try {
-    const found = bodies(root);
-    count = found.length;
-    const { built, failures } = await buildCourse(esbuild, reader(root), found);
-    problems.push(...failures);
-    for (const [path, { code, images }] of Object.entries(built)) {
-      try {
-        const Shown = evaluate(code, MODULES) as React.ComponentType<{ components?: object }>;
-        if (typeof Shown !== "function") throw new Error("did not build into something that can be shown");
-        const img = ({ src, alt }: { src?: string; alt?: string }) => <img src={images[src ?? ""] ?? src} alt={alt ?? ""} />;
-        const html = renderToString(
-          <AttemptContext.Provider value={{ submit() {}, done: false }}>
-            <Shown components={{ img }} />
-          </AttemptContext.Provider>,
-        );
-        if (!html.trim()) throw new Error("rendered nothing");
-      } catch (reason) {
-        problems.push({ path, message: buildMessage(reason) });
-      }
-    }
+    const { count, problems } = await check(course, index);
+    for (const problem of problems) console.log(`error: ${problem.message}\n  --> ${join(course, problem.path)}`);
+    failed += problems.length;
+    if (!problems.length) console.log(`ok: ${course} (${count} lessons and questions built and rendered)`);
   } catch (reason) {
+    failed += 1;
     const stderr = (reason as { stderr?: string }).stderr;
-    problems.push({ path: "", message: stderr?.trim() || buildMessage(reason) });
+    console.log(`error: ${stderr?.trim() || message(reason)}\n  --> ${course}`);
   }
-  for (const problem of problems) console.log(`error: ${problem.message}\n  --> ${join(root, problem.path)}`);
-  if (problems.length) failed += problems.length;
-  else console.log(`ok: ${root} (${count} lessons and questions built and rendered)`);
 }
-await esbuild.stop();
 process.exit(failed ? 1 : 0);

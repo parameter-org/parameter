@@ -21,8 +21,8 @@ The [scheduler](/design/scheduler/) explains why the scheduler is shaped this wa
 
 | Path | What it is |
 | --- | --- |
-| `crates/anneal-core` | The library: the scheduler, the one pass that reads and validates a course, and the `anneal-validate` command. |
-| `src` and `src-tauri` | The desktop app. `src/build.ts` is the [builder](/design/builder/). |
+| `crates/anneal-core` | The library: the scheduler, the one pass that reads and validates a course, the [builder](/design/builder/), and the `anneal-validate` command. |
+| `src` and `src-tauri` | The desktop app. `src-tauri/src/protocol.rs` serves the open course to the page. |
 | `scripts/render-courses.tsx` | Builds and renders every lesson and question of a course, outside the app. |
 | `examples` | Courses. `intervals` and `equations`. |
 | `docs` | This site. |

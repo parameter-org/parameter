@@ -2,7 +2,7 @@
 // after that works on the open course. The page never names a folder.
 
 import { invoke } from "@tauri-apps/api/core";
-import type { CourseBody, CourseDiagnostic, CourseFile, CourseSnapshot, Outcome, Reply, Step } from "./types";
+import type { CourseBody, CourseDiagnostic, CourseSnapshot, Outcome, Reply, Step } from "./types";
 
 export function explain(error: unknown): string {
   if (typeof error === "string") return error;
@@ -31,22 +31,24 @@ export function submitAttempt(reply: Reply): Promise<Outcome> {
   return invoke<Outcome>("submit_attempt", { reply });
 }
 
-export function courseFile(path: string): Promise<CourseFile> {
-  return invoke<CourseFile>("course_file", { path });
+/** Every MDX file of the open course: each lesson, prompt, and snippet, without its header. */
+export function courseMdx(): Promise<CourseBody[]> {
+  return invoke<CourseBody[]>("course_mdx");
 }
 
-export function courseBodies(): Promise<CourseBody[]> {
-  return invoke<CourseBody[]>("course_bodies");
+/** Hand over the compiled MDX. The process links it and compiles the components. Returns what failed. */
+export function courseBuild(compiled: { path: string; code: string }[]): Promise<CourseDiagnostic[]> {
+  return invoke<CourseDiagnostic[]>("course_build", { compiled });
 }
 
-export function courseFingerprint(): Promise<string> {
-  return invoke<string>("course_fingerprint");
+export function registerAppModules(modules: Record<string, string[]>): Promise<void> {
+  return invoke<void>("register_app_modules", { modules });
 }
 
-export function buildRead(key: string): Promise<string | null> {
-  return invoke<string | null>("build_read", { key });
+export function smokeEnabled(): Promise<boolean> {
+  return invoke<boolean>("smoke_enabled");
 }
 
-export function buildWrite(key: string, built: string): Promise<void> {
-  return invoke<void>("build_write", { key, built });
+export function smokeReport(passed: boolean, report: string): Promise<void> {
+  return invoke<void>("smoke_report", { passed, report });
 }

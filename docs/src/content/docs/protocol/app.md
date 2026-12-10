@@ -23,7 +23,7 @@ retention = 0.9
 
 ## Showing a lesson and a prompt
 
-A lesson and a prompt are MDX bodies from the course. The app builds every one of them when it opens the course and keeps the result, as the [builder](/design/builder/) page describes. A course that opens has built completely, and showing a body during a session is running its script.
+A lesson and a prompt are MDX bodies from the course. The app builds every one of them when it opens the course, as the [builder](/design/builder/) page describes. A course that opens has built completely, and showing a body during a session is importing a module that is already built.
 
 A component that throws while it is shown is reported on its own card. The session goes on.
 
@@ -114,6 +114,8 @@ The app asks the process for `current_step` and sends `submit_attempt`. The step
 
 The check the app receives is `exact`, `choice` with its choice strings, `self`, or `custom`. The answer key for `exact` and `choice` stays in the process until a reveal or a graded outcome.
 
-A course is opened once, with `open_example`, and every command after that works on the open course. No command takes a folder from the page. To build, the app asks for `course_bodies`, the MDX of every lesson and prompt, and for course files one at a time with `course_file`. A path that leaves the course or enters a hidden folder is refused, so the private log cannot be read this way.
+A course is opened once, with `open_example`, and it is then held in memory: its files read, its graph built, and its log replayed from. Every command after that works on the open course, and no command takes a folder from the page. The course folder is not read again for a step or an answer.
+
+To build, the page asks for `course_mdx`, compiles what it gets, and sends it back with `course_build`. After that every file of the course is at an address on the `course` scheme, as the [builder](/design/builder/) page describes.
 
 The outcome says whether a line was written, the score if one was, whether an `exact` or `choice` answer was correct, and the criterion text when there is one.

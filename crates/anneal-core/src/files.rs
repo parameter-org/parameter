@@ -7,7 +7,6 @@
 //! names are the modules the app provides, `anneal` and `react`. Nothing
 //! reaches outside the course, and nothing reaches into a hidden directory.
 
-use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 
@@ -92,59 +91,6 @@ pub fn course_file(root: &Path, path: &str) -> Result<CourseFileBody, Error> {
         resolve(root, &wanted).ok_or_else(|| err(format!("`{wanted}` is not in the course")))?;
     let bytes = fs::read(root.join(&found)).map_err(|error| err(error.to_string()))?;
     Ok(CourseFileBody { path: found, bytes })
-}
-
-/// A value that changes when any file of the course changes. The app keeps a
-/// built course under this value, so a course is built once per edit.
-pub fn fingerprint(root: &Path) -> Result<String, Error> {
-    let mut files = BTreeMap::new();
-    collect(root, "", &mut files)?;
-    // FNV-1a, 64 bit. It only has to tell two versions of one course apart.
-    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
-    let mut feed = |bytes: &[u8]| {
-        for byte in bytes {
-            hash ^= u64::from(*byte);
-            hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
-        }
-    };
-    for (path, bytes) in &files {
-        feed(path.as_bytes());
-        feed(&[0]);
-        feed(&(bytes.len() as u64).to_le_bytes());
-        feed(bytes);
-    }
-    Ok(format!("{hash:016x}"))
-}
-
-fn collect(root: &Path, dir: &str, files: &mut BTreeMap<String, Vec<u8>>) -> Result<(), Error> {
-    let here = if dir.is_empty() {
-        root.to_path_buf()
-    } else {
-        root.join(dir)
-    };
-    for entry in fs::read_dir(&here).map_err(|error| err(error.to_string()))? {
-        let path = entry.map_err(|error| err(error.to_string()))?.path();
-        let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
-            continue;
-        };
-        if name.starts_with('.') {
-            continue;
-        }
-        let relative = if dir.is_empty() {
-            name.to_string()
-        } else {
-            format!("{dir}/{name}")
-        };
-        if path.is_dir() {
-            collect(root, &relative, files)?;
-        } else {
-            files.insert(
-                relative,
-                fs::read(&path).map_err(|error| err(error.to_string()))?,
-            );
-        }
-    }
-    Ok(())
 }
 
 #[cfg(test)]

@@ -35,12 +35,6 @@ export interface CourseBody {
   source: string;
 }
 
-/** One file of the course. `path` is the file that was found, with its extension. */
-export interface CourseFile {
-  path: string;
-  bytes: number[];
-}
-
 export interface Step {
   kind: "teach" | "review";
   continuing: boolean;

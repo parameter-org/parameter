@@ -12,12 +12,12 @@
     "check:courses": "tsx scripts/render-courses.tsx",
     "tauri": "tauri",
     "docs": "npm --prefix docs run dev",
-    "docs:build": "npm --prefix docs run build"
+    "docs:build": "npm --prefix docs run build",
+    "check:app": "ANNEAL_SMOKE=1 tauri dev"
   },
   "dependencies": {
     "@mdx-js/mdx": "^3.1.1",
     "@tauri-apps/api": "^2",
-    "esbuild-wasm": "^0.28.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

@@ -1,74 +1,98 @@
 ---
 title: Builder
-description: How the app turns the MDX of a course into what a learner sees.
+description: How the app turns the files of a course into what a learner sees.
 ---
 
 A course is source: MDX files and the components they import. The app builds it. An author does not run a build, and a course folder never holds built files.
 
-The builder is `src/build.ts`. The [course layout](/protocol/graph/) page says what a course may contain. This page says what happens to it.
+The [course layout](/protocol/graph/) page says what a course may contain. This page says what happens to it.
+
+## The shape of it
+
+Every file of a course becomes one standard JavaScript module, and every module has an address. A module that shows a lesson imports the lesson's components the way any module imports another. The page loads a lesson with the same `import()` it would use for any module, and its own module loader follows the imports from there.
+
+Nothing is bundled. A component that two lessons use is one module, loaded once, and both lessons get the same one.
+
+This is how a development server for a website works, such as Vite's. The difference is that the server here is the app's own process, and it serves the open course and nothing else.
 
 ## When
 
-The app builds a course when it opens it, and keeps the result.
+The app builds a course once, when it opens it. A lesson or a prompt that does not build stops the course from opening. The app lists the file and the reason, in the same list as a missing prerequisite or a bad header. A course that opens has built completely, and showing a lesson during a session never waits on a compiler.
 
-1. The app takes a fingerprint of the course: a hash over every file in the folder.
-2. If it has kept a build under that fingerprint, it uses it. Nothing is built.
-3. Otherwise it builds every lesson and every prompt, and keeps the result in its own cache, outside the course folder.
+## The two compilers
 
-So a course is built once, and again only after a file in it changes. Showing a lesson during a session never waits on a build.
+A course has two kinds of source, and each is compiled by the standard tool for it.
 
-A lesson or a prompt that does not build stops the course from opening. The app lists the file and the reason, in the same list as a missing prerequisite or a bad header. A course that opens has built completely.
+**MDX** is compiled by the MDX project's own compiler, `@mdx-js/mdx`. Markdown becomes calls that make elements: a paragraph, a list, an image. A component written in the body, such as `<Balance left="x + 5" />`, becomes a call to that component. Every `import` line is kept as it is. The compiler is JavaScript, so it runs in the page.
 
-## What is built
+**Components**, `.tsx`, `.ts`, `.jsx`, and `.js`, are compiled by [oxc](https://oxc.rs), in the app's process. Types are removed and JSX becomes calls. Nothing else changes: an import stays an import.
 
-The unit is one **body**: the MDX of one topic file or one question file, without its header. The library splits the header off and hands the app the body and the path of the file it came from. A course with ten topics and thirty questions is forty bodies, and forty small builds that do not depend on each other.
+Neither compiler runs course code, and neither resolves an import.
 
-Each body is built in two steps.
+## Linking
 
-**1. MDX to JavaScript.** The MDX compiler reads the body. Markdown becomes calls that make elements: a paragraph, a list, an image. A component written in the body, such as `<Balance left="x + 5" />`, becomes a call to that component. Every `import` line is kept as it is. The result is a JavaScript module whose default export is a React component. Nothing has been run.
+After a file is compiled, its imports still say what the author wrote: `./Balance`, `../../Balance`, `@course/components/Listen`, `react`. Linking turns each into an address the page can load. It happens in one place, `crates/anneal-core/src/build.rs`, for both kinds of file, with the rules in `files.rs`. Those are the rules the validator uses, so a link cannot resolve one way when a course is checked and another way when it is shown.
 
-**2. Bundling.** esbuild takes that module and follows its imports.
+| The author wrote | The module says |
+| --- | --- |
+| a link to a component or to another MDX file | the address of that file's module |
+| a link to an image, a sound, or a video | the address of a small module whose default export is the file's address |
+| `anneal`, `react` | the address of a module that hands on the copy the page already has |
+| anything else, or a link that leads nowhere | nothing: it is an error that names the import |
 
-- A relative path, or one that starts with `@course/`, is a course file. The builder asks the app's process for it. The process finds the file, adding `.tsx`, `.ts`, `.jsx`, or `.js` when the link has no extension, and refuses a path that leaves the course or enters a hidden folder.
-- A component file is compiled from TypeScript and JSX to JavaScript, and its own imports are followed the same way.
-- Another `.mdx` file is a snippet. It goes through step 1 and is then treated as a component.
-- An image or a sound that is imported becomes its contents, as a data address.
-- `anneal`, `react`, and the JSX runtime are not bundled. Each becomes a lookup of the copy the app already has, so every lesson shares one React.
-- Anything else is an error that names the import.
+## The build, step by step
 
-The output is one script for the body, with every course component it uses inside it.
+1. The page asks for every MDX file of the course: each lesson and prompt, with its header already removed, and each snippet.
+2. The page compiles each one and sends the results back together.
+3. The process links each compiled file. For every component one of them imports, it compiles that component, links it, and follows its imports in turn.
+4. The process keeps every module in memory, by the path of the file it came from, and returns what failed.
 
-Images written in Markdown, `![…](scale.svg)`, are not imports, so step 2 does not see them. The builder finds them in the body, reads each file, and keeps it beside the script, keyed by the address as written.
+Step 3 reaches every file any lesson can ever load. A component with a syntax error, or one that imports something that is not there, is found when the course is opened, and not when a learner reaches the lesson that uses it.
 
-What is kept for a course is, for each body, its script and its images.
+## Serving
+
+The process answers one scheme, `course://localhost/<path>`, where the path is a file of the open course.
+
+| Asked for | Answered with |
+| --- | --- |
+| an `.mdx` file or a component | the module built for it |
+| an image, a sound, or a video | the file. A request for a range of bytes gets that range, which is how a player seeks. |
+| a media file with `?module` | a module that exports the file's address |
+| `@app/react`, `@app/anneal`, `@app/react/jsx-runtime` | a module that exports what the page has under that name |
+
+A path that leaves the course, or enters a hidden folder, is refused. The scheme serves the open course only, so course code can load its own files and nothing else on the machine.
+
+A course's modules import `react` by name and get the page's copy. A course does not carry its own React, and a component from a course can use state and effects alongside the app.
 
 ## Showing a body
 
-When a lesson or a prompt comes up, the app runs its script once. That gives a React component. The app renders it inside the card, wrapped in two things:
+When a lesson or a prompt comes up, the page imports its module, which gives a React component, and renders it inside the card, wrapped in two things:
 
 - the attempt, so that a component calling `useAttempt()` gets a `submit` that reports to the question on screen, or one that does nothing when the body is a lesson
 - an error boundary, so that a component that throws shows a message on its own card and the session goes on
 
-The component is kept after its first run. Opening the same lesson again reuses it.
+A Markdown image, `![…](scale.svg)`, is not an import. The page turns its address into the file's address on the course scheme, from the file the image is written in. A sound or a video becomes a player.
 
 ## Where each part runs
 
 | Step | Where | Why there |
 | --- | --- | --- |
 | Finding topics and questions, reading headers, checking links and the graph | the library, in Rust | It needs no JavaScript, and the scheduler needs the result. |
-| Splitting each header from its body | the library | One place decides what a header is. |
-| Compiling MDX and bundling | the page, with esbuild compiled to WebAssembly | The compilers are JavaScript, and the app has no Node. |
-| Reading course files for the build | the library | It keeps every read inside the open course. |
-| Keeping the built course | the app's cache folder | A course folder stays source. |
+| Compiling MDX | the page | The MDX compiler is JavaScript. |
+| Compiling components | the library | It is fast there, and it is next to linking. |
+| Linking every import | the library | One set of rules for the validator and the builder. |
+| Serving modules and media | the app's process | It holds the open course, and nothing else can be asked for. |
 
-The page never names a folder. The app's process remembers which course is open, and every command reads from that course only. Course code runs in the page, so this is what stops a course from reading files that are not its own.
+There is an MDX compiler written in Rust, `mdxjs`. It would put the whole build in the library. It is not used: its last release depends on a version of `swc` that does not compile against the `serde` the rest of the app needs, and it takes no plugins, which is how the JavaScript compiler does maths and code highlighting.
 
 ## The same build outside the app
 
-`npm run check:courses -- <course>` runs `src/build.ts` in Node, on every body the library reports, and then renders each result once. It is the same code with a different way to read files. An author, or a script that publishes a course, can run it to find a broken lesson before the app does.
+`npm run check:courses -- <course>` runs the build without the app. Node compiles the MDX with the same compiler. The library links it, compiles the components, and writes each module to a folder as a file, with every import a relative path. Node then imports each lesson and prompt and renders it once. An author, or a script that publishes a course, can run it to find a broken lesson before the app does.
+
+`npm run check:app` starts the real app, opens the example course, goes from the first lesson to the first question, answers it, and exits with what it saw. It is the check that the page, the course scheme, and the session work together.
 
 ## What this does not do
 
 - **Packages.** There is no install step, so a course cannot import from npm. A course that needs a library carries the library's code as its own files.
-- **Sandboxing.** A built script runs in the page with the app. Opening a course is trusting it. The app opens only the courses in this repository, and it has to ask before it opens one from anywhere else.
-- **Large media.** An image or a sound is read whole and kept inside the build. That suits a diagram or a short clip. Long audio and video need to be served from the folder instead, and are not supported yet.
+- **Sandboxing.** A course's modules run in the page with the app. Opening a course is trusting it. The app opens only the courses in this repository, and it has to ask before it opens one from anywhere else.
+- **Keeping a build between runs.** The course is built again each time the app opens it. The build is the MDX compiler over each body and a fast native compiler over each component, and nothing is written to disk.

@@ -24,3 +24,9 @@ impl std::error::Error for Error {}
 pub fn err(message: impl Into<String>) -> Error {
     Error::new(message)
 }
+
+impl From<String> for Error {
+    fn from(message: String) -> Self {
+        Error::new(message)
+    }
+}

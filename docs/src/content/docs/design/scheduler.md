@@ -32,7 +32,7 @@ Attempt { at: u64, question: String, score: f32 }
 
 `at` is unix seconds. `score` is in `[-1, 1]` and is never 0. The sign is the question's own criterion. The absolute value is evidence strength. The log is the source of truth. Memory is a cache of the log and is not stored.
 
-The app writes the log at `.anneal/attempts.jsonl`, one JSON object per line, with the field names `at`, `question`, and `score`. A trailing partial line is dropped. The directory is gitignored. The course repo is the graph, the lessons, and the question records. Progress never enters that repo.
+The app writes the log, `attempts.jsonl`, one JSON object per line, with the field names `at`, `question`, and `score`. A trailing partial line is dropped. The directory is gitignored. The course repo is the graph, the lessons, and the question records. Progress never enters that repo.
 
 Derived by `progress`:
 

@@ -3,9 +3,11 @@ title: Attempts
 description: The private log. One JSON object per scored try.
 ---
 
-The attempt log is `.anneal/attempts.jsonl` inside the course directory. It is private to that copy of the course. It is not part of the shared course. This repository ignores `**/.anneal/`.
+The attempt log is a file named `attempts.jsonl`. It is the learner's, and it is not part of the course. A course folder is only source.
 
-A missing file is an empty log. The app creates `.anneal/` when it appends the first line.
+The desktop app keeps one log per course in its own data folder, under a name made from where the course is. Deleting or replacing the course folder does not touch the log. The library can also be told to keep the log at `.anneal/attempts.jsonl` inside the course folder, which is what its tests and the command-line tools do. A log found there is copied to the app's folder the first time the app opens that course.
+
+A missing file is an empty log. The app creates the file when it appends the first line.
 
 ## A line
 

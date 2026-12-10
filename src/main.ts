@@ -1,7 +1,8 @@
 import "./app.css";
 import { explain, inTauri, loadCourse, openExample } from "./api";
 import { h } from "./dom";
-import { prepareCourse } from "./prepare";
+import { prepareCourse } from "./course";
+import { smoke } from "./smoke";
 import { createSession } from "./session";
 import type { CourseDiagnostic } from "./types";
 
@@ -51,6 +52,7 @@ async function start(root: HTMLElement) {
       },
     });
     root.append(session.el);
+    void smoke(root);
   } catch (reason) {
     root.prepend(h("p", { class: "banner", role: "alert" }, explain(reason)));
   }

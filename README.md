@@ -49,7 +49,16 @@ cargo run -p anneal-core --bin anneal-validate -- examples/intervals
 npm run check:courses -- examples/intervals
 ```
 
-Progress is `.anneal/attempts.jsonl` in the course folder, one line per scored attempt. It is described in [attempts](docs/src/content/docs/protocol/attempts.md). The directory is gitignored.
+Progress is one log per course, one line per scored attempt, kept in the app's own data folder and not in the course. It is described in [attempts](docs/src/content/docs/protocol/attempts.md).
+
+## Checks
+
+```
+cargo test --workspace          the library and the app's process
+npm run check                   the page's types
+npm run check:courses -- <dir>  build and render every lesson and question of a course
+npm run check:app               start the real app, go through one lesson and one question, and exit
+```
 
 ## Docs
 
