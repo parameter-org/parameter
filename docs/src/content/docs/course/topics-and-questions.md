@@ -11,6 +11,21 @@ The **body** is everything after the header. It is [MDX](https://mdxjs.com): Mar
 
 That split is what lets a course teach anything and still be scheduled the same way as every other course. A lesson can draw whatever it likes. What it requires, what it practices, and what counts as a correct answer are data.
 
+## What a body can hold
+
+A body is Markdown as GitHub writes it: headings, lists, emphasis, code, images, tables, struck-through text, task lists, and footnotes. On top of that it can import and use components, which is what makes it MDX.
+
+```mdx
+| Interval | Ratio |
+| --- | --- |
+| Octave | 2 : 1 |
+| Perfect fifth | 3 : 2 |
+
+Read more about [just intonation](https://en.wikipedia.org/wiki/Just_intonation).
+```
+
+A link leads to the web, and the app opens it in the browser. A link cannot lead to another lesson or to a file of the course, and one that does is an error. The app decides what is shown next, so a lesson has no page to send the learner to. A file a lesson uses is shown as an image or [imported](/course/components/).
+
 ## Topic file
 
 ```mdx

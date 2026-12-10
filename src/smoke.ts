@@ -78,6 +78,16 @@ export async function smoke(): Promise<void> {
     press("Enter");
     await until(() => document.querySelectorAll(".card").length > before, "the next card");
     lines.push(`cards after moving on: ${document.querySelectorAll(".card").length}`);
+    // A link to a file must not move the window away from the app.
+    const link = document.createElement("a");
+    link.href = "elsewhere.html";
+    document.body.append(link);
+    const click = new MouseEvent("click", { bubbles: true, cancelable: true });
+    link.dispatchEvent(click);
+    link.remove();
+    if (!click.defaultPrevented) throw new Error("a link to a file was left to move the window");
+    lines.push("a link to a file stays in the app");
+
     await smokeReport(true, lines.join("\n"));
   } catch (reason) {
     lines.push(`failed: ${explain(reason)}`);

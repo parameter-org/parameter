@@ -8,6 +8,7 @@ mod settings;
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
         .manage(commands::Open::default())
         .manage(commands::AppModules::default())
         .register_uri_scheme_protocol("course", |context, request| {

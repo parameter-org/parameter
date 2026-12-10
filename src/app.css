@@ -539,6 +539,41 @@ button.primary kbd {
   border-radius: 4px;
 }
 
+.paper a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--faint);
+  text-underline-offset: 0.15em;
+  cursor: pointer;
+}
+.paper table {
+  border-collapse: collapse;
+  margin: 0.9rem 0;
+  font-family: var(--serif);
+  font-size: 1.05rem;
+  line-height: 1.4;
+}
+.paper th,
+.paper td {
+  border-bottom: 1px solid var(--line);
+  padding: 0.35rem 0.9rem 0.35rem 0;
+  text-align: left;
+  vertical-align: top;
+}
+.paper th {
+  font-family: var(--sans);
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.paper del {
+  color: var(--muted);
+}
+.paper li:has(> input[type="checkbox"]) {
+  list-style: none;
+  margin-left: -1.3rem;
+}
+
 .paper.answer p {
   white-space: pre-line;
 }

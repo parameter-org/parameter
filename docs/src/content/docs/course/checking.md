@@ -66,6 +66,7 @@ The app accepts these, and the author probably did not mean them.
 
 - a type error in a component, when the course has a `tsconfig.json`. Only `check:courses` finds this. The app removes types without checking them.
 - MDX or a component that does not compile. The message names the file and the line.
+- a [link](/course/topics-and-questions/#what-a-body-can-hold) in a lesson or a prompt that does not lead to a web address
 - a component that throws when it is rendered. Only `check:courses` finds this ahead of time. In the app it shows on the card that uses it.
 
 The build reaches every file any lesson can load, so a broken component is found when the course is opened and not when a learner reaches it. [Builder](/reference/builder/) says how.
