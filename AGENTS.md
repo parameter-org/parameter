@@ -29,7 +29,7 @@ Each rule is stated on one page. Read that page before changing the code behind 
 | --- | --- | --- |
 | Folder layout, names, numbering, `course.toml` | `course/layout.md` | `parse.rs`, `files.rs` |
 | Header fields, the four checks, how a typed answer is compared | `course/topics-and-questions.md` | `parse.rs`, `course.rs` |
-| Links, the `anneal` module, media | `course/components.md` | `files.rs`, `build.rs`, `src/anneal.ts`, `types/anneal.d.ts` |
+| Links, styling, the `anneal` module, media | `course/components.md` | `files.rs`, `build.rs`, `src/anneal.ts`, `types/anneal.d.ts` |
 | Every error and warning | `course/checking.md` | `validate.rs` |
 | Keys, labels, retention, where progress is kept | `app/using.md` | `src/Session.tsx`, `src-tauri/src/settings.rs`, `commands.rs` |
 | Replay, learned, due, the next question, and the reason for each | `reference/scheduling.md` | `scheduler.rs` |
@@ -70,6 +70,7 @@ npm --prefix docs run build                    the docs site
 - **Content is found by file name, the way a site builder finds pages.** A folder with `topic.mdx` is a topic and a folder below it with `question.mdx` is a question, at any depth. The only layout rules are: no topic inside a topic, no question or topic inside a question, and a question is inside a topic. Do not add a required folder or a second form.
 - **The newest stable Rust is fine.**
 - **The scheduler is deterministic, and memory is FSRS's alone.** Do not add a formula for memory or a random source.
+- **A course relies on the `--anneal-*` variables and on how plain elements look, and on no class name of the app.** Keep the variables. Do not use an app class in an example course.
 - **The course folder is only source.** The app writes nothing into it.
 
 ## Writing the docs

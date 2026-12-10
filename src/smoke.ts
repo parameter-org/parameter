@@ -4,6 +4,7 @@
 // window: the chooser, the build, the course scheme, and the session together.
 
 import { explain, smokeEnabled, smokeReport } from "./api";
+import { courseUrl } from "./course";
 
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
@@ -78,6 +79,12 @@ export async function smoke(): Promise<void> {
     press("Enter");
     await until(() => document.querySelectorAll(".card").length > before, "the next card");
     lines.push(`cards after moving on: ${document.querySelectorAll(".card").length}`);
+    // A component's stylesheet is on the page once the component is loaded.
+    await import(/* @vite-ignore */ courseUrl("components/NameIt.tsx"));
+    const sheet = document.querySelector<HTMLStyleElement>('style[data-course="components/NameIt.css"]');
+    if (!sheet?.textContent?.includes(".name-it")) throw new Error("the stylesheet of NameIt is not on the page");
+    lines.push("a course stylesheet is on the page");
+
     // A link to a file must not move the window away from the app.
     const link = document.createElement("a");
     link.href = "elsewhere.html";

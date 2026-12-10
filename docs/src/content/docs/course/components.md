@@ -1,6 +1,6 @@
 ---
 title: Components and media
-description: Linking to components, snippets, images, sound, and video, and the anneal module a component uses to report a rating and read the keyboard.
+description: Linking to components, snippets, images, sound, video, stylesheets, and data, how a component is styled, and the anneal module it uses to report a rating and read the keyboard.
 ---
 
 The body of a lesson or a question is MDX, so it can import a React component and use it beside the text. This page covers what a body can link to, and what the app gives a component.
@@ -30,7 +30,7 @@ A file links to another file the ordinary way.
 
 A link is a path on disk, with its numbers: `../../01-foundations/02-equality/Balance`. It is not a topic name. For something more than one topic uses, `@course/` keeps the link the same when a folder is renumbered.
 
-Two limits. A link stays inside the course folder and does not enter a hidden folder. And nothing else can be imported: there are no packages to install, so a course is only its own folder. A course that needs a library carries the library's code as its own files. A stylesheet or a JSON file [cannot be imported yet](/reference/limits/).
+Two limits. A link stays inside the course folder and does not enter a hidden folder. And nothing else can be imported: there are no packages to install, so a course is only its own folder. A course that needs a library carries the library's code as its own files.
 
 ## What a link can lead to
 
@@ -38,6 +38,8 @@ Two limits. A link stays inside the course folder and does not enter a hidden fo
 - **A snippet**: another `.mdx` file, used like a component. The extension is written. It can be called anything but `topic.mdx` and `question.mdx`, and it can sit anywhere.
 - **An image**: shown with Markdown's image syntax, `![description](file)`. Write a description between the square brackets. An image without one is a warning.
 - **A sound, a video, or any other media file**: imported, which gives its address. See [Sound and video](#sound-and-video).
+- **A stylesheet**: a `.css` file, imported for what it does: `import "./Chart.css"`. See [Styling](#styling).
+- **Data**: a `.json` file. Its default export is the value: `import points from "./points.json"`.
 
 ## Sound and video
 
@@ -56,6 +58,48 @@ The import gives the file's address, so the same works for an image a component 
 
 A path written straight into a tag, `<audio src="./fifth.mp3" />`, is an error. The app cannot follow a path it was not given through an import or a Markdown image. Markdown's image syntax is for images only, and a sound or a video there is an error too.
 
+## Styling
+
+A component is drawn on the app's page, inside a lesson or a prompt. It starts out looking like the app, and a course changes what it needs to.
+
+**Plain elements are already styled.** A `<button>`, a text `<input>`, a `<select>`, a `<textarea>`, a `<kbd>`, a `<table>`, an `<audio>`, and a `<video>` look like the app's own with no class on them. Text takes the lesson's font and colour.
+
+**The app's look is in these variables.** Use them so a component matches the app and keeps matching it.
+
+| Variable | What it is |
+| --- | --- |
+| `--anneal-ink` | The colour of text, and of a filled button. |
+| `--anneal-bg` | The page behind everything. |
+| `--anneal-muted` | Quieter text, such as a caption. |
+| `--anneal-faint` | The quietest text, such as a placeholder. |
+| `--anneal-line` | A border or a rule. |
+| `--anneal-wash` | A light fill, such as a picked option or a code span. |
+| `--anneal-serif`, `--anneal-sans`, `--anneal-mono` | The font of a lesson, of labels and buttons, and of code. |
+| `--anneal-radius` | The corner of a card-like box. |
+| `--anneal-gap` | The space between items in a list of options. |
+
+**A stylesheet is a `.css` file the component imports.** Its rules go on the page once, however many components import it.
+
+```tsx
+import "./Chart.css"
+
+export default function Chart() {
+  return <div className="chart">…</div>
+}
+```
+
+```css
+.chart {
+  border: 1px solid var(--anneal-line);
+  border-radius: var(--anneal-radius);
+  font-family: var(--anneal-mono);
+}
+```
+
+A stylesheet's rules apply to the whole page, so start a class name with the component's name, such as `chart` and `chart-axis`. The `style` prop works too, and is enough for a small component.
+
+The variables above and the look of plain elements are what a course can rely on. The app's own class names are not: they may change, so a course does not use them. A stylesheet cannot name another file, so a `url()` to a course file and an `@import` are errors.
+
 ## The `anneal` module
 
 A component imports three things from `anneal`.
@@ -66,7 +110,7 @@ A component imports three things from `anneal`.
 | `useAttempt()` | `submit(rating)` reports how the question went. It counts once, and only for the question on screen. `done` is true once the question has been answered, and always true in a lesson, where nothing is rated. |
 | `useKeys(handler)` | The handler gets each key press while this component's card is the current one, before the app's own shortcuts. Returning true takes the key. Typing in a text field is never passed on. |
 
-The one description of the module is `types/anneal.d.ts` in this repository.
+The one description of the module is `types/anneal.d.ts` in this repository. The same file tells an editor what importing a stylesheet or a media file gives.
 
 A component that reports a rating belongs in a question whose check is [`custom`](/course/topics-and-questions/#question-file):
 
@@ -120,6 +164,7 @@ A course can carry a `tsconfig.json`, which tells an editor what `@course/` mean
     "strict": true,
     "noEmit": true,
     "skipLibCheck": true,
+    "resolveJsonModule": true,
     "paths": { "@course/*": ["./*"] }
   },
   "include": ["**/*.ts", "**/*.tsx", "anneal.d.ts"]

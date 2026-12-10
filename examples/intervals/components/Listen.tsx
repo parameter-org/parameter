@@ -1,5 +1,6 @@
 import { useKeys } from "anneal";
 import { useRef, useState } from "react";
+import "./Listen.css";
 
 // Plays the notes one after another as sine tones. Frequencies are in hertz. The space
 // bar plays them too, while the card this is on is the current one.
@@ -41,7 +42,7 @@ export default function Listen({ notes, label = "Play" }: { notes: number[]; lab
 
   return (
     <p>
-      <button type="button" className="primary" onClick={play}>
+      <button type="button" className="listen-play" onClick={play}>
         {label} <kbd aria-hidden="true">space</kbd>
       </button>
       {failed ? " Audio did not start." : null}

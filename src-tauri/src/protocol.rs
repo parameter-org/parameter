@@ -1,8 +1,8 @@
 //! The `course` scheme: how the page loads the open course.
 //!
 //! Every file of the open course has an address, `course://localhost/<path>`.
-//! A lesson, a prompt, a snippet, and a component are served as JavaScript
-//! modules, built when the course was opened. An image, a sound, or a video
+//! A lesson, a prompt, a snippet, a component, a stylesheet, and a data file
+//! are served as JavaScript modules, built when the course was opened. An image, a sound, or a video
 //! is served as itself, in ranges when the page asks for a range, which is
 //! how a player seeks. The page loads all of them the way it loads anything:
 //! `import()` for a module, `src` for media.
@@ -76,7 +76,7 @@ fn course(app: &AppHandle, path: &str, request: &Request<Vec<u8>>) -> Result<Res
     let open = open.0.lock().map_err(|_| "the open course is not available")?;
     let session = open.as_ref().ok_or("no course is open")?;
     match kind_of(path) {
-        Some(FileKind::Mdx | FileKind::Script) => {
+        Some(FileKind::Mdx | FileKind::Script | FileKind::Style | FileKind::Data) => {
             let code = session
                 .modules
                 .get(path)

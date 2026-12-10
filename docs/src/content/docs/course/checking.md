@@ -45,7 +45,7 @@ A link:
 
 - a link to a file that is not there, or that leaves the course
 - a sound or a video in Markdown's image syntax, or a tag with a plain path in `src`. Both are [imported](/course/components/#sound-and-video) instead.
-- an import of anything but a file of the course, `anneal`, or `react`
+- an import of anything but a file of the course, `anneal`, or `react`. The build also refuses a file that is not a component, an `.mdx` file, media, a stylesheet, or JSON.
 
 The graph:
 
@@ -66,6 +66,7 @@ The app accepts these, and the author probably did not mean them.
 
 - a type error in a component, when the course has a `tsconfig.json`. Only `check:courses` finds this. The app removes types without checking them.
 - MDX or a component that does not compile. The message names the file and the line.
+- a JSON file that is not JSON, or a stylesheet with an `@import` or a `url()` to a course file
 - a [link](/course/topics-and-questions/#what-a-body-can-hold) in a lesson or a prompt that does not lead to a web address
 - a component that throws when it is rendered. Only `check:courses` finds this ahead of time. In the app it shows on the card that uses it.
 

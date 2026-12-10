@@ -21,3 +21,60 @@ declare module "anneal" {
   // biome-ignore lint/suspicious/noConfusingVoidType: a handler that returns nothing leaves the key to the app
   export function useKeys(handler: (event: KeyboardEvent) => boolean | void): void;
 }
+
+// What a component gets when it imports a file of the course that is not code.
+// A stylesheet is put on the page, and its text is the default export.
+declare module "*.css" {
+  const css: string;
+  export default css;
+}
+
+// A media file's default export is its address, for `src`.
+declare module "*.svg" {
+  const address: string;
+  export default address;
+}
+declare module "*.png" {
+  const address: string;
+  export default address;
+}
+declare module "*.jpg" {
+  const address: string;
+  export default address;
+}
+declare module "*.jpeg" {
+  const address: string;
+  export default address;
+}
+declare module "*.gif" {
+  const address: string;
+  export default address;
+}
+declare module "*.webp" {
+  const address: string;
+  export default address;
+}
+declare module "*.mp3" {
+  const address: string;
+  export default address;
+}
+declare module "*.wav" {
+  const address: string;
+  export default address;
+}
+declare module "*.ogg" {
+  const address: string;
+  export default address;
+}
+declare module "*.m4a" {
+  const address: string;
+  export default address;
+}
+declare module "*.mp4" {
+  const address: string;
+  export default address;
+}
+declare module "*.webm" {
+  const address: string;
+  export default address;
+}

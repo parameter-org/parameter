@@ -43,6 +43,8 @@ After a file is compiled, its imports still say what the author wrote: `./Balanc
 | --- | --- |
 | a link to a component or to another MDX file | the address of that file's module |
 | a link to an image, a sound, or a video | the address of a small module whose default export is the file's address |
+| a link to a stylesheet | the address of a module that puts the stylesheet's rules on the page when it is loaded |
+| a link to a JSON file | the address of a module whose default export is the value |
 | `anneal`, `react` | the address of a module that hands on the copy the page already has |
 | anything else, or a link that leads nowhere | nothing: it is an error that names the import |
 
@@ -63,7 +65,7 @@ The process answers one scheme, `course://localhost/<path>`, where the path is a
 
 | Asked for | Answered with |
 | --- | --- |
-| an `.mdx` file or a component | the module built for it |
+| an `.mdx` file, a component, a stylesheet, or a JSON file | the module built for it |
 | an image, a sound, or a video | the file. A request for a range of bytes reads only that range from disk, at most a megabyte at a time, which is how a player seeks and why a long video is never held in memory whole. |
 | a media file with `?module` | a module that exports the file's address |
 | `@app/react`, `@app/anneal`, `@app/react/jsx-runtime` | a module that exports what the page has under that name |

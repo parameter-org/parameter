@@ -47,6 +47,10 @@ pub enum FileKind {
     Script,
     /// An image, a sound, or a video, with its media type.
     Media(&'static str),
+    /// A stylesheet, `.css`.
+    Style,
+    /// Data, `.json`.
+    Data,
 }
 
 pub fn kind_of(path: &str) -> Option<FileKind> {
@@ -54,6 +58,8 @@ pub fn kind_of(path: &str) -> Option<FileKind> {
     match extension.as_str() {
         "mdx" => Some(FileKind::Mdx),
         "tsx" | "ts" | "jsx" | "js" => Some(FileKind::Script),
+        "css" => Some(FileKind::Style),
+        "json" => Some(FileKind::Data),
         _ => {
             let media = mime_guess::from_ext(&extension).first_raw()?;
             ["image/", "audio/", "video/"]
@@ -145,8 +151,8 @@ pub struct CompiledMdx {
 /// A built course.
 #[derive(Debug, Default)]
 pub struct Built {
-    /// Every lesson, prompt, snippet, and component, compiled and linked, by
-    /// course path.
+    /// Every lesson, prompt, snippet, component, stylesheet, and data file,
+    /// as a linked module, by course path.
     pub modules: BTreeMap<String, String>,
     /// The images, sounds, and videos that a module imports.
     pub media: BTreeSet<String>,
@@ -209,10 +215,63 @@ pub fn build_course(root: &Path, compiled: Vec<CompiledMdx>, addresses: &dyn Add
             Some(FileKind::Media(_)) => {
                 built.media.insert(path);
             }
+            Some(kind @ (FileKind::Style | FileKind::Data)) => {
+                let module = fs::read_to_string(root.join(&path))
+                    .map_err(|error| err(format!("`{path}` could not be read: {error}")))
+                    .and_then(|text| match kind {
+                        FileKind::Style => style_module(&path, &text),
+                        _ => data_module(&text),
+                    });
+                match module {
+                    Ok(code) => {
+                        built.modules.insert(path, code);
+                    }
+                    Err(error) => {
+                        fail(&mut built, &path, error.message);
+                        failed.insert(path);
+                    }
+                }
+            }
             None => {}
         }
     }
     built
+}
+
+/// A stylesheet as a module. Importing it puts its rules on the page, once,
+/// however many components import it. Where there is no page, as in the
+/// check that renders in Node, it does nothing.
+///
+/// A stylesheet is on the page and not at its own address, so it cannot name
+/// another file: a `url()` to a course file or an `@import` would lead
+/// nowhere.
+fn style_module(path: &str, css: &str) -> Result<String, Error> {
+    if css.contains("@import") {
+        return Err(err(
+            "`@import` cannot be followed. Import the other stylesheet from the component instead",
+        ));
+    }
+    for (at, _) in css.match_indices("url(") {
+        let inside = css[at + 4..].split(')').next().unwrap_or("");
+        let address = inside.trim().trim_matches(|c| c == '"' || c == '\'');
+        let elsewhere = address.starts_with("data:") || address.starts_with('#') || address.contains("://");
+        if !elsewhere {
+            return Err(err(format!(
+                "`url({inside})` cannot be followed. A stylesheet cannot name a file of the course. Import the file in the component and set it with the `style` prop"
+            )));
+        }
+    }
+    let text = serde_json::to_string(css).map_err(|error| err(error.to_string()))?;
+    Ok(format!(
+        "const css = {text};\nif (typeof document !== \"undefined\") {{\n  const style = document.createElement(\"style\");\n  style.dataset.course = {path:?};\n  style.textContent = css;\n  document.head.append(style);\n}}\nexport default css;\n"
+    ))
+}
+
+/// A JSON file as a module whose default export is the value.
+fn data_module(json: &str) -> Result<String, Error> {
+    let value: serde_json::Value =
+        serde_json::from_str(json).map_err(|error| err(format!("this is not JSON: {error}")))?;
+    Ok(format!("export default {value};\n"))
 }
 
 /// A module, and the course files it imports.
@@ -468,7 +527,9 @@ mod tests {
         assert_eq!(kind_of("a/scale.svg"), Some(FileKind::Media("image/svg+xml")));
         assert!(matches!(kind_of("a/note.mp3"), Some(FileKind::Media(media)) if media.starts_with("audio/")));
         assert!(matches!(kind_of("a/clip.mp4"), Some(FileKind::Media("video/mp4"))));
-        assert_eq!(kind_of("a/data.json"), None);
+        assert_eq!(kind_of("a/data.json"), Some(FileKind::Data));
+        assert_eq!(kind_of("a/Chart.css"), Some(FileKind::Style));
+        assert_eq!(kind_of("a/notes.txt"), None);
         assert_eq!(kind_of("a/plain"), None);
     }
 
@@ -489,5 +550,54 @@ mod tests {
         assert!(bad("import x from \"./Gone\"\nexport default x").contains("import `./Gone` is missing"));
         assert!(link(&root, "topics/x/topic.mdx", "import a from \"../../../up\"", &Marked).is_err());
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_stylesheet_and_a_data_file_are_modules() {
+        let root = std::env::temp_dir().join(format!("anneal-build-kinds-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(root.join("components")).unwrap();
+        fs::write(
+            root.join("components/Chart.tsx"),
+            "import \"./Chart.css\"\nimport points from \"./points.json\"\nexport default function Chart() { return <p className=\"chart\">{points.length}</p> }\n",
+        )
+        .unwrap();
+        fs::write(
+            root.join("components/Chart.css"),
+            ".chart { color: var(--anneal-ink); }\n",
+        )
+        .unwrap();
+        fs::write(root.join("components/points.json"), "[1, 2, 3]\n").unwrap();
+        let lesson = CompiledMdx {
+            path: "topics/a/topic.mdx".into(),
+            code: "import Chart from \"@course/components/Chart\";\nexport default Chart;\n".into(),
+        };
+        let built = build_course(&root, vec![lesson.clone()], &Marked);
+        assert!(built.failures.is_empty(), "{:?}", built.failures);
+        let chart = &built.modules["components/Chart.tsx"];
+        assert!(chart.contains("\"course:components/Chart.css\""), "{chart}");
+        assert!(chart.contains("from \"course:components/points.json\""), "{chart}");
+        let style = &built.modules["components/Chart.css"];
+        assert!(style.contains(".chart { color: var(--anneal-ink); }"), "{style}");
+        assert!(style.contains("document.head.append(style)"), "{style}");
+        assert_eq!(built.modules["components/points.json"], "export default [1,2,3];\n");
+
+        // A stylesheet cannot name a file, and data has to be JSON.
+        fs::write(
+            root.join("components/Chart.css"),
+            ".chart { background: url(grid.png); }\n",
+        )
+        .unwrap();
+        fs::write(root.join("components/points.json"), "[1, 2,\n").unwrap();
+        let built = build_course(&root, vec![lesson], &Marked);
+        let messages: Vec<&str> = built.failures.iter().map(|f| f.message.as_str()).collect();
+        assert!(
+            messages
+                .iter()
+                .any(|m| m.contains("`url(grid.png)` cannot be followed")),
+            "{messages:?}"
+        );
+        assert!(messages.iter().any(|m| m.contains("this is not JSON")), "{messages:?}");
+        let _ = fs::remove_dir_all(&root);
     }
 }

@@ -1,5 +1,6 @@
 import { Rating, useAttempt, useKeys } from "anneal";
 import Listen from "./Listen";
+import "./NameIt.css";
 
 // A listening question: play the notes, then pick what was heard. Picking the answer is
 // a recall, and picking anything else is a miss. A digit picks the option in that place.
@@ -17,7 +18,7 @@ export default function NameIt({ notes, options, answer }: { notes: number[]; op
   return (
     <div>
       <Listen notes={notes} />
-      <div className="choices" role="group" aria-label="Choices">
+      <div className="name-it" role="group" aria-label="Choices">
         {options.map((option, n) => (
           <button key={option} type="button" disabled={done} onClick={() => pick(option)}>
             <kbd aria-hidden="true">{n + 1}</kbd>

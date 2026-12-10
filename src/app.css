@@ -10,6 +10,21 @@
   --sans: "Avenir Next", "Segoe UI", sans-serif;
   --serif: "Iowan Old Style", Palatino, "Palatino Linotype", Georgia, serif;
   --mono: ui-monospace, "SF Mono", monospace;
+
+  /* What a course may use. These names are kept. Everything else in this file,
+     every class name included, is the app's own and may change. */
+  --anneal-bg: var(--bg);
+  --anneal-ink: var(--ink);
+  --anneal-muted: var(--muted);
+  --anneal-faint: var(--faint);
+  --anneal-line: var(--line);
+  --anneal-wash: var(--wash);
+  --anneal-sans: var(--sans);
+  --anneal-serif: var(--serif);
+  --anneal-mono: var(--mono);
+  --anneal-radius: 12px;
+  --anneal-gap: 0.6rem;
+
   font-family: var(--sans);
   font-size: 17px;
   line-height: 1.45;
@@ -486,6 +501,24 @@ button.primary kbd {
 
 .ask-rate {
   margin: 1.1rem 0 0;
+}
+
+/* What a course draws. A plain element in a lesson or a prompt looks like the app's,
+   with no class. `:where` keeps these weak, so a course's own stylesheet wins. */
+
+:where(.paper, div.prompt) :where(input:not([type]), input[type="text"], input[type="number"], textarea, select) {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: transparent;
+  padding: 0.5rem 0.7rem;
+}
+:where(.paper, div.prompt) :where(input[type="range"], input[type="checkbox"], input[type="radio"]) {
+  accent-color: var(--ink);
+}
+:where(.paper, div.prompt) :where(audio, video) {
+  display: block;
+  max-width: 100%;
+  margin: 0.7rem 0;
 }
 
 /* Prose */
