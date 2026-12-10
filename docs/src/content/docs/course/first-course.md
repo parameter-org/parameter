@@ -3,7 +3,7 @@ title: Your first course
 description: Write a two-topic course, check it, and open it in the app.
 ---
 
-This page builds a small course about percentages. It has two topics, four questions, and one component. It takes about ten minutes. The commands are run from the root of this repository, after `npm install`.
+This page builds a small course about percentages. It has two topics, four questions, and one component. It takes about ten minutes. The commands are run from the root of this repository, after `npm install` and [installing the `parameter` command](/course/checking/#getting-the-parameter-command).
 
 A finished course to read alongside is `examples/intervals`.
 
@@ -119,7 +119,7 @@ In one sentence, how do you work out a price after a discount?
 ## 5. Check it
 
 ```
-cargo run -p parameter-cli -- check path/to/percent
+parameter check path/to/percent
 npm run check:courses -- path/to/percent
 ```
 

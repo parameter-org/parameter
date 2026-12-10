@@ -3,12 +3,26 @@ title: Checking a course
 description: The two commands that check a course, and every error and warning they report.
 ---
 
-There are two checks, because there are two kinds of content. Both are run from the root of this repository. Both take one or more course folders, print `ok:` for a clean course, and exit 1 on any error.
+There are two checks, because there are two kinds of content. Both take one or more course folders, print `ok:` for a clean course, and exit 1 on any error.
 
 ```
-cargo run -p parameter-cli -- check examples/equations
+parameter check examples/equations
 npm run check:courses -- examples/equations
 ```
+
+## Getting the `parameter` command
+
+`parameter` is built from the `parameter-cli` crate. Install it from the root of this repository, once:
+
+```
+cargo install --path crates/parameter-cli
+```
+
+That puts `parameter` in `~/.cargo/bin`, which `rustup` adds to the `PATH`. Install it again after pulling changes. Without installing, the same command runs from the root of the repository as `cargo run -p parameter-cli -- check <course>`.
+
+`npm run check:courses` runs from the root of this repository, after `npm install`. It builds the command itself, so it does not need `parameter` installed.
+
+## The two checks
 
 | Command | What it checks | How |
 | --- | --- | --- |

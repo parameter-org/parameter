@@ -47,7 +47,8 @@ A note is 440 Hz. What frequency is a perfect fifth higher?
 [Your first course](docs/src/content/docs/course/first-course.md) writes one from nothing. The layout is described once, in [Layout and names](docs/src/content/docs/course/layout.md). The app builds a course when it opens it, and [the builder](docs/src/content/docs/course/builder.md) says how. Check a course with both of these. The first reads the headers and the graph. The second builds and renders every lesson and question.
 
 ```
-cargo run -p parameter-cli -- check examples/intervals
+cargo install --path crates/parameter-cli    once: installs the `parameter` command
+parameter check examples/intervals
 npm run check:courses -- examples/intervals
 ```
 

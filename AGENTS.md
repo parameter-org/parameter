@@ -23,7 +23,7 @@ The study side depends on the course side, never the reverse. The one value betw
 | `crates/parameter-course/src/course.rs` | `Course::load`: the loaded course handed to the study side. |
 | `crates/parameter-course/src/check.rs`, `rating.rs` | What each check means, and the four ratings an answer ends in. |
 | `crates/parameter-compiler` | Compiling components with oxc and linking every import. The only crate that depends on oxc. |
-| `crates/parameter-cli` | The `parameter` command: `parameter check <course>`. Run it with `cargo run -p parameter-cli -- check <course>`. |
+| `crates/parameter-cli` | The `parameter` binary: `parameter check <course>`. The package is `parameter-cli` and the binary is `parameter`. Install it with `cargo install --path crates/parameter-cli`, or run it without installing as `cargo run -p parameter-cli -- check <course>`. |
 | `packages/course/mdx.ts` | The MDX setup: front matter, GitHub Markdown, and the link rule. The app imports it. |
 | `packages/course/check.tsx` | `npm run check:courses`: type-check, build, and render every lesson and question. |
 | `packages/course/parameter.d.ts` | The one description of the `parameter` module a course imports. |
