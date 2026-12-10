@@ -89,7 +89,7 @@ mod tests {
     fn a_path_stays_inside_the_course() {
         assert_eq!(clean("topics/./fifth/Tuner").as_deref(), Some("topics/fifth/Tuner"));
         assert_eq!(
-            clean("topics/fifth/questions/../Tuner").as_deref(),
+            clean("topics/fifth/by-ear/../Tuner").as_deref(),
             Some("topics/fifth/Tuner")
         );
         assert_eq!(clean("topics/../../secret"), None);
@@ -101,23 +101,23 @@ mod tests {
 
     #[test]
     fn a_link_is_relative_or_from_the_course_root() {
-        let questions = "topics/fifth/questions";
-        assert_eq!(import_target(questions, "anneal"), Ok(None));
-        assert_eq!(import_target(questions, "react"), Ok(None));
+        let question = "topics/fifth/by-ear";
+        assert_eq!(import_target(question, "anneal"), Ok(None));
+        assert_eq!(import_target(question, "react"), Ok(None));
         assert_eq!(
-            import_target(questions, "./Ear"),
-            Ok(Some("topics/fifth/questions/Ear".to_string()))
+            import_target(question, "./Ear"),
+            Ok(Some("topics/fifth/by-ear/Ear".to_string()))
         );
         assert_eq!(
-            import_target(questions, "../Tuner"),
+            import_target(question, "../Tuner"),
             Ok(Some("topics/fifth/Tuner".to_string()))
         );
         assert_eq!(
-            import_target(questions, "@course/components/Listen"),
+            import_target(question, "@course/components/Listen"),
             Ok(Some("components/Listen".to_string()))
         );
-        assert!(import_target(questions, "lodash").is_err());
-        assert!(import_target(questions, "../../../../outside").is_err());
+        assert!(import_target(question, "lodash").is_err());
+        assert!(import_target(question, "../../../../outside").is_err());
         assert_eq!(
             link_target("topics/fifth", "string.svg").as_deref(),
             Some("topics/fifth/string.svg")

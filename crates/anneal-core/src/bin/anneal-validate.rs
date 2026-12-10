@@ -179,8 +179,8 @@ mod tests {
     fn a_relative_import_is_from_the_importing_file() {
         assert_eq!(relative("topics/a/topic.mdx", "topics/a/Balance.tsx"), "./Balance.tsx");
         assert_eq!(
-            relative("topics/a/questions/q/question.mdx", "topics/a/Balance.tsx"),
-            "../../Balance.tsx"
+            relative("topics/a/q/question.mdx", "topics/a/Balance.tsx"),
+            "../Balance.tsx"
         );
         assert_eq!(
             relative("topics/a/topic.mdx", "components/Listen.tsx"),

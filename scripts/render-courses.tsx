@@ -13,7 +13,7 @@
 
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import * as React from "react";
 import { renderToString } from "react-dom/server";
@@ -55,7 +55,9 @@ function typeProblems(course: string): Problem[] {
       .filter((line) => line.includes("): error "))
       .map((line) => {
         const [where, ...rest] = line.split(": error ");
-        return { path: where.replace(/^.*?(?=topics\/|components\/|snippets\/)/, ""), message: rest.join(": error ") };
+        // tsc names a file from where it was run, with the place in brackets after it.
+        const [file, place = ""] = where.split(/(?=\(\d+,\d+\)$)/);
+        return { path: relative(course, resolve(file)) + place, message: rest.join(": error ") };
       });
   }
 }
