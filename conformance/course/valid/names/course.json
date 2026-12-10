@@ -1,0 +1,110 @@
+{
+  "format": 6,
+  "name": "conformance/names",
+  "title": "Names",
+  "description": "",
+  "authors": [],
+  "license": null,
+  "repository": null,
+  "topics": [
+    {
+      "name": "a",
+      "title": "a",
+      "requires": [],
+      "order": [
+        1
+      ],
+      "lesson": "src/01-a/topic.mdx.js",
+      "questions": [
+        {
+          "name": "a/2",
+          "prompt": "src/01-a/2/question.mdx.js",
+          "check": {
+            "kind": "exact",
+            "accept": [
+              "5"
+            ],
+            "pass": 1.0
+          }
+        },
+        {
+          "name": "a/b",
+          "prompt": "src/01-a/02-b/question.mdx.js",
+          "check": {
+            "kind": "exact",
+            "accept": [
+              "5"
+            ],
+            "pass": 1.0
+          }
+        },
+        {
+          "name": "a/10",
+          "prompt": "src/01-a/10/question.mdx.js",
+          "check": {
+            "kind": "exact",
+            "accept": [
+              "5"
+            ],
+            "pass": 1.0
+          }
+        },
+        {
+          "name": "a/c",
+          "prompt": "src/01-a/c/question.mdx.js",
+          "check": {
+            "kind": "exact",
+            "accept": [
+              "5"
+            ],
+            "pass": 1.0
+          }
+        }
+      ]
+    },
+    {
+      "name": "earlier",
+      "title": "earlier",
+      "requires": [],
+      "order": [
+        9
+      ],
+      "lesson": "src/9-earlier/topic.mdx.js",
+      "questions": [
+        {
+          "name": "earlier/q",
+          "prompt": "src/9-earlier/q/question.mdx.js",
+          "check": {
+            "kind": "exact",
+            "accept": [
+              "5"
+            ],
+            "pass": 1.0
+          }
+        }
+      ]
+    },
+    {
+      "name": "later",
+      "title": "later",
+      "requires": [],
+      "order": [
+        10
+      ],
+      "lesson": "src/10-later/topic.mdx.js",
+      "questions": [
+        {
+          "name": "later/q",
+          "prompt": "src/10-later/q/question.mdx.js",
+          "check": {
+            "kind": "exact",
+            "accept": [
+              "5"
+            ],
+            "pass": 1.0
+          }
+        }
+      ]
+    }
+  ]
+}

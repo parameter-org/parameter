@@ -7,7 +7,7 @@
 
 use std::time::Instant;
 
-use parameter_study::{Attempt, Grade, Graph, Kind, Next, PASSES, PracticeSpec, TopicSpec, next_question, progress};
+use parameter_study::{Attempt, Grade, Graph, Kind, Next, PASSES, TopicSpec, next_question, progress};
 
 fn topic(id: &str, requires: &[&str], questions: &[&str]) -> TopicSpec {
     TopicSpec {
@@ -97,13 +97,9 @@ fn graph_and_log_order_do_not_change_the_next_question() {
         topic("a", &[], &["a0", "a1"]),
         topic("c", &["a", "b"], &["c0"]),
     ];
-    let practice = vec![PracticeSpec {
-        topic: "c".into(),
-        earlier: "a".into(),
-    }];
-    let forward = Graph::new(specs.clone(), practice.clone()).unwrap();
+    let forward = Graph::new(specs.clone()).unwrap();
     specs.reverse();
-    let backward = Graph::new(specs, practice.into_iter().rev().collect()).unwrap();
+    let backward = Graph::new(specs).unwrap();
     let mut log = master("a0", 0);
     log.extend(master("b0", 10));
     log.push(pass("a1", 20));
@@ -143,16 +139,7 @@ fn every_teach_has_mastered_prerequisites() {
                 order: Vec::new(),
             });
         }
-        let mut practice = Vec::new();
-        for i in 1..n {
-            if rng.unit() < 0.4 {
-                practice.push(PracticeSpec {
-                    topic: format!("n{i}"),
-                    earlier: format!("n{}", (rng.next() as usize) % i),
-                });
-            }
-        }
-        let graph = Graph::new(specs, practice).unwrap();
+        let graph = Graph::new(specs).unwrap();
         let mut log = Vec::new();
         let mut now = 1_000_u64;
         for _ in 0..40 {
@@ -181,52 +168,9 @@ fn every_teach_has_mastered_prerequisites() {
 }
 
 #[test]
-fn a_refresh_prediction_matches_the_update() {
-    let graph = Graph::new(
-        vec![
-            topic("base", &[], &["base-q"]),
-            topic("later", &["base"], &["later-q"]),
-            topic("other", &[], &["other-q"]),
-        ],
-        vec![PracticeSpec {
-            topic: "later".into(),
-            earlier: "base".into(),
-        }],
-    )
-    .unwrap();
-    let mut log = master("base-q", 0);
-    log.extend(master("later-q", 10));
-    let now = jump_to_next_due(&graph, &log, 12) + 86_400;
-    // `later` is the newest attempt, so interleave drops the review that would
-    // retire both due topics and keeps the review that refreshes only one.
-    let skipped = next_question(&graph, &log, now, 0.9).unwrap().unwrap();
-    assert_eq!(skipped.task.topic, "base");
-    assert_eq!(skipped.refreshes, vec!["base".to_string()]);
-    log.push(pass("other-q", now - 80));
-    let chosen = next_question(&graph, &log, now, 0.9).unwrap().unwrap();
-    assert!(chosen.continuing);
-    log.extend([pass("other-q", now - 70), pass("other-q", now - 60)]);
-    let chosen = next_question(&graph, &log, now, 0.9).unwrap().unwrap();
-    assert_eq!(chosen.task.topic, "later");
-    assert!(chosen.refreshes.iter().any(|id| id == "base"));
-    assert!(chosen.refreshes.iter().any(|id| id == "later"));
-    log.push(pass(&chosen.task.question, now));
-    let after = progress(&graph, &log, now, 0.9).unwrap();
-    for id in &chosen.refreshes {
-        assert!(
-            !after.topics[id].due,
-            "{id} stayed due after a success that claimed to cover it"
-        );
-    }
-    // The edge is a whole review, so the clock is at the attempt.
-    assert_eq!(after.topics["base"].memory.unwrap().last, now);
-}
-
-#[test]
 fn replaying_a_long_chain_stays_interactive() {
     let n = 600;
     let mut specs = Vec::with_capacity(n);
-    let mut practice = Vec::new();
     for i in 0..n {
         let id = format!("c{i:04}");
         let requires = if i == 0 { vec![] } else { vec![format!("c{:04}", i - 1)] };
@@ -236,14 +180,8 @@ fn replaying_a_long_chain_stays_interactive() {
             questions: vec![format!("q{i:04}")],
             order: Vec::new(),
         });
-        if i > 0 {
-            practice.push(PracticeSpec {
-                topic: id,
-                earlier: format!("c{:04}", i - 1),
-            });
-        }
     }
-    let graph = Graph::new(specs, practice).unwrap();
+    let graph = Graph::new(specs).unwrap();
     let mut log = Vec::new();
     let mut t = 0_u64;
     for i in 0..n {
@@ -274,7 +212,7 @@ fn replaying_a_long_chain_stays_interactive() {
 fn a_mixed_question_pool_can_master_a_skill_it_never_tested() {
     // q0, q1, q2 probe latent A. q3 probes latent B. The scheduler treats them
     // as one topic, so three successes on A write a memory for both.
-    let graph = Graph::new(vec![topic("skill", &[], &["q0", "q1", "q2", "q3"])], vec![]).unwrap();
+    let graph = Graph::new(vec![topic("skill", &[], &["q0", "q1", "q2", "q3"])]).unwrap();
     let mut log = Vec::new();
     let mut now = 10_u64;
     let mut latent_a = Latent {
@@ -318,11 +256,7 @@ fn a_mixed_question_pool_can_master_a_skill_it_never_tested() {
 
 #[test]
 fn our_schedule_reviews_a_foreign_learner_late() {
-    let graph = Graph::new(
-        vec![topic("a", &[], &["a0", "a1"]), topic("b", &["a"], &["b0", "b1"])],
-        vec![],
-    )
-    .unwrap();
+    let graph = Graph::new(vec![topic("a", &[], &["a0", "a1"]), topic("b", &["a"], &["b0", "b1"])]).unwrap();
     let mut true_p_at_review = Vec::new();
     let mut our_p_at_review = Vec::new();
     let mut hits = 0_u32;
@@ -404,18 +338,15 @@ fn a_false_order_is_invisible_until_a_probe_bypasses_the_gate() {
     // counterexample. The flat graph records the failures.
     // `a_late` sorts ahead of `z_early`, so a graph with no requires edge
     // teaches the dependent first and then blocks on it.
-    let gated = Graph::new(
-        vec![
-            topic("z_early", &[], &["early-q"]),
-            topic("a_late", &["z_early"], &["late-q"]),
-        ],
-        vec![],
-    )
+    let gated = Graph::new(vec![
+        topic("z_early", &[], &["early-q"]),
+        topic("a_late", &["z_early"], &["late-q"]),
+    ])
     .unwrap();
-    let flat = Graph::new(
-        vec![topic("z_early", &[], &["early-q"]), topic("a_late", &[], &["late-q"])],
-        vec![],
-    )
+    let flat = Graph::new(vec![
+        topic("z_early", &[], &["early-q"]),
+        topic("a_late", &[], &["late-q"]),
+    ])
     .unwrap();
     let gated_failures = failures_before_both_latents(&gated, 0x6100);
     let flat_failures = failures_before_both_latents(&flat, 0x6100);
@@ -491,7 +422,7 @@ fn failures_before_both_latents(graph: &Graph, seed: u64) -> GateRun {
 
 #[test]
 fn the_same_next_question_twice_is_the_same_value() {
-    let graph = Graph::new(vec![topic("a", &[], &["a0", "a1"]), topic("b", &[], &["b0"])], vec![]).unwrap();
+    let graph = Graph::new(vec![topic("a", &[], &["a0", "a1"]), topic("b", &[], &["b0"])]).unwrap();
     let log = vec![pass("a0", 1), pass("b0", 2)];
     let first: Option<Next> = next_question(&graph, &log, 50, 0.9).unwrap();
     let second = next_question(&graph, &log, 50, 0.9).unwrap();

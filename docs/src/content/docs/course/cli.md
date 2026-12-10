@@ -10,7 +10,7 @@ parameter new <path>      create a course in a new folder
 parameter init [path]     make an existing folder a course
 parameter check [path]    check courses
 parameter build [path]    build courses into dist/
-parameter list [path]     list the courses in a workspace
+parameter list [path]     list the courses below a folder
 ```
 
 `parameter help <command>` describes each one.
@@ -36,9 +36,9 @@ Every command finds `parameter.toml` by walking up from the folder it is given, 
 | You are | A command works on |
 | --- | --- |
 | Inside a course | that course |
-| At the root of a [workspace](/course/workspaces/) | every course in it |
-| Inside a course in a workspace, with `--workspace` | every course in the workspace |
-| Anywhere in a workspace, with `--course <name>` | that course. Give it more than once for several. |
+| In a folder that is not in a course | every course below it. A course's own folder, hidden folders, and `node_modules` are not searched for more. |
+
+`--course <name>` keeps only the courses with that name, among the ones found. Give it more than once for several. So in a repository with a `courses/` folder, `parameter check --course intervals` from the root checks one of them.
 
 A course is named by its `name` or by its short name, the part after the `/`: `--course intervals` finds `parameter/intervals`.
 
@@ -61,7 +61,6 @@ parameter.d.ts        the description of the parameter module
 src/                  the course
 ```
 
-Inside a workspace, it says whether the workspace's `members` take in the new folder.
 
 ## `parameter init`
 
@@ -109,7 +108,7 @@ parameter list
 parameter list --format json
 ```
 
-Lists the courses of the workspace you are in, or the course: each one's name, title, folder, and how many topics and questions it has.
+Lists the course you are in, or every course below the folder: each one's name, title, folder, and how many topics and questions it has.
 
 ## Output
 
@@ -141,4 +140,4 @@ What a person reads goes to stderr. It is in colour when stderr is a terminal, u
 | --- | --- |
 | `0` | Every course is fine. Warnings do not change this. |
 | `1` | A course has an error. |
-| `2` | The command could not do its work: no `parameter.toml` above the folder, no Node for a build, a course name that is not in the workspace, or a mistake in the command itself. |
+| `2` | The command could not do its work: no `parameter.toml` above or below the folder, no Node for a build, a `--course` name that matches no course, or a mistake in the command itself. |

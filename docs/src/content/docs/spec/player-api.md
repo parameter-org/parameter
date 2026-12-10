@@ -1,9 +1,9 @@
 ---
-title: Player API 2
+title: Player API 3
 description: The specification of what a player gives a course - the parameter module, React, how a body is shown and styled - and of a built course, which a player loads.
 ---
 
-A **player** is a program that shows a course to a learner: the Parameter app, or any other. This is the specification of what a player gives a course, version 2. A component written against it works in any player that provides it. [Course format 5](/spec/course-format/) courses are written against Player API 2.
+A **player** is a program that shows a course to a learner: the Parameter app, or any other. This is the specification of what a player gives a course, version 3. A component written against it works in any player that provides it. [Course format 6](/spec/course-format/) courses are written against Player API 3.
 
 ## What a player provides
 
@@ -110,7 +110,7 @@ A JSON object:
 
 | Field | Is |
 | --- | --- |
-| `format` | `5`. |
+| `format` | `6`. |
 | `name`, `title`, `description`, `authors` | From the manifest, with shared values filled in. |
 | `license`, `repository` | From the manifest, or `null`. |
 | `topics` | Every topic, in name order. |
@@ -119,7 +119,7 @@ Each topic:
 
 | Field | Is |
 | --- | --- |
-| `name`, `title`, `requires`, `practice`, `aliases` | As in the course. |
+| `name`, `title`, `requires` | As in the course. |
 | `order` | The topic's [order](/spec/course-format/#order): a list of integers, outermost first, empty when the author numbered nothing. A folder with no number is `4294967295`. |
 | `lesson` | The path of the lesson's module, or `null` when the lesson is empty. |
 | `questions` | The topic's questions, in order. |
@@ -130,11 +130,15 @@ Each question:
 | --- | --- |
 | `name` | The question's name. |
 | `prompt` | The path of the prompt's module. |
-| `practice` | The topics this question exercises besides its topic's, as in its header. Empty when it names none. |
 | `check` | An object with `kind`: `exact` with `accept`, `choice` with `choices` and `answer`, `self` with `criterion`, or `custom` alone. Every check also has `pass`, the pass mark, which is `1` when the header does not set it. |
 
 The answer keys are in `course.json`, because a player grades with them. A built course is the author's whole course, and nothing in it is hidden from whoever has the folder.
 
 ## Versions
 
-This is Player API 2. Version 1 had `submit(rating)`, with a `Rating` of four grades. Version 2 has `submit(result)`, with a score. Adding an export, a variable, or a field is a change within version 2. Removing or changing one is version 3, and a course format that needs it says so.
+This is Player API 3. Adding an export, a variable, or a field is a change within version 3. Removing or changing one is version 4, and a course format that needs it says so.
+
+| Version | Changed |
+| --- | --- |
+| 3 | `course.json` has no `practice` and no `aliases`, which format 6 dropped. The `parameter` module is unchanged. |
+| 2 | `submit(result)`, with a score, in place of version 1's `submit(rating)` and its four grades. |

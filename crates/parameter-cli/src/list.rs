@@ -1,8 +1,8 @@
-//! `parameter list`: the courses of the workspace you are in, or the course.
+//! `parameter list`: the course you are in, or every course below a folder.
 
 use std::path::{Path, PathBuf};
 
-use parameter_course::{Course, Project, Severity, load_course};
+use parameter_course::{Course, Severity, find_course, find_courses, load_course};
 use serde::Serialize;
 
 use crate::report::{Out, plural, shown};
@@ -20,11 +20,9 @@ struct Entry {
 }
 
 pub fn run(out: &Out, path: &Path, format: Format) -> Result<bool, Failure> {
-    let project = Project::discover(path)?;
-    let dirs = match (project.workspace, project.course) {
-        (Some(workspace), _) => workspace.members,
-        (None, Some(course)) => vec![course],
-        (None, None) => Vec::new(),
+    let dirs = match find_course(path) {
+        Some(course) => vec![course],
+        None => find_courses(path),
     };
     let entries: Vec<Entry> = dirs
         .iter()

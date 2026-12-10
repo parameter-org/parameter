@@ -72,21 +72,17 @@ pub struct Built {
     pub failures: Vec<Diagnostic>,
 }
 
-/// Where a course's files are: its folder, and its source folder inside it.
+/// Where a course's files are: its folder.
 #[derive(Clone, Copy)]
 struct Source<'a> {
     root: &'a Path,
-    src: &'a str,
 }
 
 /// Build a course from its compiled MDX. Each compiled file is linked, and
 /// every component any of them imports is compiled and linked too, so a
 /// course that builds has every module it will ever ask for.
 pub fn build_course(course: &Course, compiled: Vec<CompiledMdx>, addresses: &dyn Addresses) -> Built {
-    let source = Source {
-        root: &course.root,
-        src: &course.manifest.src,
-    };
+    let source = Source { root: &course.root };
     build(source, compiled, addresses)
 }
 
@@ -273,7 +269,7 @@ fn link(source: Source<'_>, path: &str, script: &str, addresses: &dyn Addresses)
     let mut imports = Vec::new();
     // From the end, so the earlier positions stay where they were.
     for (span, specifier) in sources.into_iter().rev() {
-        let address = match resolve_import(source.root, source.src, path, &specifier).map_err(err)? {
+        let address = match resolve_import(source.root, path, &specifier).map_err(err)? {
             Import::App(module) => addresses.app(path, &module),
             Import::File(found) => {
                 let kind = kind_of(&found)
@@ -330,7 +326,7 @@ mod tests {
     }
 
     fn at(root: &Path) -> Source<'_> {
-        Source { root, src: "src" }
+        Source { root }
     }
 
     #[test]

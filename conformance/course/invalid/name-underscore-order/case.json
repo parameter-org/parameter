@@ -1,0 +1,7 @@
+{
+  "about": "An order number is followed by a hyphen. 02_b is not one, and an underscore is not in a name.",
+  "course": "course",
+  "error_in": [
+    "src/02_b"
+  ]
+}

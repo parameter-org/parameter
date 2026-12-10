@@ -1,5 +1,5 @@
 {
-  "format": 5,
+  "format": 6,
   "name": "conformance/layout",
   "title": "Layout",
   "description": "",
@@ -11,8 +11,6 @@
       "name": "numbers/negatives",
       "title": "Negative numbers",
       "requires": [],
-      "practice": [],
-      "aliases": [],
       "order": [
         1,
         2
@@ -22,7 +20,6 @@
         {
           "name": "numbers/negatives/first",
           "prompt": "src/01-numbers/02-negatives/01-first/question.mdx.js",
-          "practice": [],
           "check": {
             "kind": "exact",
             "accept": [
@@ -34,7 +31,6 @@
         {
           "name": "numbers/negatives/second",
           "prompt": "src/01-numbers/02-negatives/02-second/question.mdx.js",
-          "practice": [],
           "check": {
             "kind": "exact",
             "accept": [
@@ -46,7 +42,6 @@
         {
           "name": "numbers/negatives/harder/carry",
           "prompt": "src/01-numbers/02-negatives/03-harder/01-carry/question.mdx.js",
-          "practice": [],
           "check": {
             "kind": "exact",
             "accept": [
@@ -58,7 +53,6 @@
         {
           "name": "numbers/negatives/unnumbered",
           "prompt": "src/01-numbers/02-negatives/unnumbered/question.mdx.js",
-          "practice": [],
           "check": {
             "kind": "exact",
             "accept": [
@@ -73,8 +67,6 @@
       "name": "numbers/positives",
       "title": "numbers/positives",
       "requires": [],
-      "practice": [],
-      "aliases": [],
       "order": [
         1,
         4294967295
@@ -84,7 +76,6 @@
         {
           "name": "numbers/positives/q",
           "prompt": "src/01-numbers/positives/q/question.mdx.js",
-          "practice": [],
           "check": {
             "kind": "exact",
             "accept": [

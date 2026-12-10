@@ -97,9 +97,8 @@ fn a_course_with_a_mistake_fails_and_says_where() {
 }
 
 #[test]
-fn a_workspace_checks_its_members_and_picks_one_by_name() {
-    let dir = scratch("workspace");
-    fs::write(dir.join("parameter.toml"), "[workspace]\nmembers = [\"courses/*\"]\n").unwrap();
+fn a_folder_of_courses_checks_each_and_picks_one_by_name() {
+    let dir = scratch("folder");
     assert!(
         parameter(&dir, &["new", "courses/alpha", "--name", "team/alpha"])
             .status
@@ -119,11 +118,9 @@ fn a_workspace_checks_its_members_and_picks_one_by_name() {
     assert!(one.status.success(), "{}", text(&one));
     assert!(!text(&one).contains("team/alpha"), "{}", text(&one));
 
-    // Inside a member, a command works on that member, or on all with --workspace.
+    // Inside a course, a command works on that course.
     let inside = parameter(&dir.join("courses/alpha/src"), &["check", "--quick"]);
     assert!(!text(&inside).contains("team/beta"), "{}", text(&inside));
-    let everything = parameter(&dir.join("courses/alpha"), &["check", "--quick", "--workspace"]);
-    assert!(text(&everything).contains("team/beta"), "{}", text(&everything));
 
     let missing = parameter(&dir, &["check", "--quick", "--course", "gamma"]);
     assert_eq!(missing.status.code(), Some(2), "{}", text(&missing));

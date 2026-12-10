@@ -38,7 +38,6 @@
       "icons/icon.ico"
     ],
     "resources": {
-      "../examples/parameter.toml": "examples/parameter.toml",
       "../examples/intervals": "examples/intervals",
       "../examples/equations": "examples/equations"
     }

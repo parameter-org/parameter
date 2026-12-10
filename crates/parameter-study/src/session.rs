@@ -8,7 +8,7 @@ use parameter_course::{Answer, Check, Course, Effort, Error, Question, Topic};
 
 use crate::err;
 use crate::log::{append_log, read_log};
-use crate::scheduler::{self, Attempt, Graph, Kind, PASSES, PracticeSpec, Replay, TopicSpec};
+use crate::scheduler::{self, Attempt, Graph, Kind, PASSES, Replay, TopicSpec};
 
 /// Where a topic stands for the learner.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
@@ -65,7 +65,6 @@ pub struct Step {
     /// The course path of the question file.
     pub prompt_path: String,
     pub check: CheckView,
-    pub refreshes: Vec<String>,
     pub successes: u32,
     pub attempts: u32,
     /// Counted successes a topic needs before it is learned.
@@ -129,8 +128,6 @@ pub struct Outcome {
 pub struct Session {
     course: Course,
     retention: f32,
-    /// A name a topic used to have, to the name it has now.
-    renamed: BTreeMap<String, String>,
     graph: Graph,
     /// Where attempts are appended.
     log_path: PathBuf,
@@ -147,17 +144,10 @@ impl Session {
     /// to. `retention` is the learner's target, from 0.5 through 0.99.
     pub fn open(course: Course, log_path: &Path, retention: f32) -> Result<Self, Error> {
         scheduler::check_target(retention)?;
-        let mut renamed = BTreeMap::new();
-        for (name, topic) in &course.topics {
-            for alias in &topic.aliases {
-                renamed.insert(alias.clone(), name.clone());
-            }
-        }
-        let graph = build_graph(&course.topics, &course.questions, &course.question_order)?;
+        let graph = build_graph(&course.topics, &course.question_order)?;
         let mut session = Self {
             course,
             retention,
-            renamed,
             log_path: log_path.to_path_buf(),
             log: Vec::new(),
             replay: Replay::new(&graph, &[])?,
@@ -182,11 +172,10 @@ impl Session {
     /// The log, with each line joined to a question in the current course.
     ///
     /// The logged string is the question's name: its topic's name, then its
-    /// path under the topic. A question that is still there is itself. A topic
-    /// that was renamed is found through its aliases. A question that is gone
-    /// still names its topic, so the line credits that topic through the
-    /// topic's first question. A line whose topic is gone stays in the file
-    /// and takes no part in replay.
+    /// path under the topic. A question that is still there is itself. A
+    /// question that is gone still names its topic, so the line credits that
+    /// topic through the topic's first question. A line whose topic is gone
+    /// stays in the file and takes no part in replay.
     fn joined_log(&self) -> Result<Vec<Attempt>, Error> {
         let mut attempts = read_log(&self.log_path)?;
         attempts.retain_mut(|attempt| match self.resolve_logged(&attempt.question) {
@@ -204,10 +193,9 @@ impl Session {
         if course.questions.contains_key(logged) {
             return Some(logged.to_string());
         }
-        // The longest start of the path that names a topic, now or once.
+        // The longest start of the path that names a topic.
         let (topic, rest) = logged.rmatch_indices('/').find_map(|(at, _)| {
-            let name = &logged[..at];
-            let topic = self.renamed.get(name).map(String::as_str).unwrap_or(name);
+            let topic = &logged[..at];
             course
                 .question_order
                 .contains_key(topic)
@@ -270,7 +258,6 @@ impl Session {
             question_id: question.id.clone(),
             prompt_path: question.file.clone(),
             check: check_view(question),
-            refreshes: chosen.refreshes,
             successes: view.successes,
             attempts: view.attempts,
             passes: PASSES,
@@ -342,11 +329,9 @@ impl Session {
 
 fn build_graph(
     topics: &BTreeMap<String, Topic>,
-    questions: &BTreeMap<String, Question>,
     question_order: &BTreeMap<String, Vec<String>>,
 ) -> Result<Graph, Error> {
     let mut specs = Vec::new();
-    let mut practice = Vec::new();
     for (id, topic) in topics {
         let questions = question_order.get(id).cloned().unwrap_or_default();
         if questions.is_empty() {
@@ -358,23 +343,8 @@ fn build_graph(
             questions,
             order: topic.order.clone(),
         });
-        for earlier in &topic.practice {
-            practice.push(PracticeSpec {
-                topic: id.clone(),
-                earlier: earlier.clone(),
-            });
-        }
     }
-    let by_question = questions
-        .values()
-        .flat_map(|question| {
-            question
-                .practice
-                .iter()
-                .map(|earlier| (question.id.clone(), earlier.clone()))
-        })
-        .collect();
-    Graph::new(specs, practice)?.with_question_practice(by_question)
+    Graph::new(specs)
 }
 
 fn check_view(question: &Question) -> CheckView {
@@ -464,7 +434,7 @@ mod tests {
         fs::create_dir_all(root.join("src/components")).unwrap();
         fs::write(
             root.join("parameter.toml"),
-            "[course]\nname = \"sums\"\ntitle = \"Sums\"\nformat = 5\n",
+            "[course]\nname = \"sums\"\ntitle = \"Sums\"\nformat = 6\n",
         )
         .unwrap();
         fs::write(
@@ -476,7 +446,7 @@ mod tests {
         topic(
             root,
             "late",
-            "requires = [\"early\"]\npractice = [\"early\"]\n",
+            "requires = [\"early\"]\n",
             "Use the sum inside a larger problem.",
         );
         question(
@@ -655,13 +625,9 @@ mod tests {
         assert_eq!(snap.topics.len(), 6);
         let session = open(&root).unwrap();
         let course = session.course();
-        assert_eq!(course.topics["solving/one-step"].practice, vec!["foundations/equality"]);
-        assert_eq!(course.topics["solving/both-sides"].practice, vec!["solving/two-step"]);
-        assert!(
-            course.topics["solving/two-step"]
-                .practice
-                .iter()
-                .all(|earlier| earlier != "solving/like-terms")
+        assert_eq!(
+            course.topics["solving/both-sides"].requires,
+            vec!["solving/two-step", "foundations/equality"]
         );
         // The folder is `02-solving/01-one-step`. The numbers order it and are not in its name.
         assert_eq!(course.topics["solving/one-step"].dir, "src/02-solving/01-one-step");
@@ -687,8 +653,7 @@ mod tests {
         let session = open(&root).unwrap();
         let course = session.course();
         assert!(course.question_order.values().all(|questions| questions.len() == 3));
-        assert_eq!(course.topics["frame"].practice, vec!["fifth", "octave"]);
-        assert!(course.topics["fifth"].practice.is_empty());
+        assert!(course.topics["frame"].requires.contains(&"fifth".to_string()));
         assert!(matches!(
             course.questions["higher/hear-the-higher"].check,
             Check::Custom
@@ -729,7 +694,7 @@ mod tests {
     }
 
     #[test]
-    fn a_renamed_topic_keeps_its_attempts_through_an_alias() {
+    fn a_renamed_topic_starts_over_and_a_line_for_a_gone_topic_is_left_out() {
         let root = std::env::temp_dir().join(format!("parameter-move-{}", std::process::id()));
         write_course(&root);
         let path = root.join(".parameter/attempts.jsonl");
@@ -740,21 +705,13 @@ mod tests {
         )
         .unwrap();
         fs::rename(root.join("src/early"), root.join("src/sums")).unwrap();
-        topic(&root, "sums", "aliases = [\"early\"]\n", "Add small numbers.");
-        topic(
-            &root,
-            "late",
-            "requires = [\"sums\"]\npractice = [\"sums\"]\n",
-            "Later.",
-        );
+        topic(&root, "late", "requires = [\"sums\"]\n", "Later.");
+        // A topic's name is its path, so a renamed topic is a new topic. The
+        // lines for names that are not in the course are left out, and the
+        // course still loads.
         let snap = snapshot(&root, 10).unwrap();
         let sums = snap.topics.iter().find(|card| card.id == "sums").unwrap();
-        // The line under the old name counts. The line for a topic that is
-        // not in the course is left out and does not stop the load.
-        assert_eq!(sums.attempts, 1);
-        assert_eq!(sums.successes, 1);
-        topic(&root, "late", "aliases = [\"early\"]\n", "Later.");
-        assert!(snapshot(&root, 10).unwrap_err().message.contains("is on both"));
+        assert_eq!(sums.attempts, 0);
         let _ = fs::remove_dir_all(&root);
     }
 
@@ -768,23 +725,16 @@ mod tests {
             "kind = \"exact\"\naccept = [\"12\"]\n",
             "What is 7 + 5?",
         );
-        fs::rename(root.join("src/early"), root.join("src/sums")).unwrap();
-        topic(&root, "sums", "aliases = [\"early\"]\n", "Add small numbers.");
-        topic(&root, "late", "requires = [\"sums\"]\n", "Later.");
         let course = open(&root).unwrap();
-        // Under the name it has now, under the topic's old name, and when the
-        // question itself is gone: the topic is the longest start that names one.
-        assert_eq!(
-            course.resolve_logged("sums/harder/carry").as_deref(),
-            Some("sums/harder/carry")
-        );
+        // The topic is the longest start of the name that is a topic. A
+        // question that is gone counts for its topic's first question.
         assert_eq!(
             course.resolve_logged("early/harder/carry").as_deref(),
-            Some("sums/harder/carry")
+            Some("early/harder/carry")
         );
         assert_eq!(
             course.resolve_logged("early/harder/gone"),
-            course.course().question_order["sums"].first().cloned()
+            course.course().question_order["early"].first().cloned()
         );
         assert_eq!(course.resolve_logged("nowhere/harder/carry"), None);
         let _ = fs::remove_dir_all(&root);

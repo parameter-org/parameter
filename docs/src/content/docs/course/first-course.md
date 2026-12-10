@@ -33,7 +33,7 @@ percent/
 name = "yourname/percent"
 title = "Percentages"
 description = ""
-format = 5
+format = 6
 ```
 
 The name is how tools and the app know the course, wherever its folder is. The app keeps the learner's progress under it.
@@ -109,7 +109,6 @@ What is 25% of 100?
 +++
 title = "A discount"
 requires = ["percent-of"]
-practice = ["percent-of"]
 +++
 
 A discount is a percent taken off. Work out the percent of the price, then subtract it.
@@ -117,12 +116,7 @@ A discount is a percent taken off. Work out the percent of the price, then subtr
 Worked example: 20% off 50 is 50 − 10, which is 40.
 ```
 
-The two keys are the two edges of the course graph.
-
-```
-percent-of ──── requires ───▶ discount        discount is not taught until percent-of is learned
-percent-of ◀─── practice ──── discount        a right answer on discount also reviews percent-of
-```
+`requires` is the one edge between topics: `discount` is not taught until `percent-of` is learned.
 
 `src/02-discount/explain/question.mdx` asks the learner to grade themself against a criterion:
 
@@ -213,7 +207,6 @@ This writes the course to `dist/`: a JavaScript module for every lesson, questio
 ## Next
 
 - [Writing a good course](/course/writing/): how to cut topics, how many questions to write, and when to use each edge.
-- [Course format 5](/spec/course-format/): every rule, header field, and error, and how a typed answer is compared.
+- [Course format 6](/spec/course-format/): every rule, header field, and error, and how a typed answer is compared.
 - [Components and media](/course/components/): images, sound, shared components, the keyboard, and editor setup.
 - [The parameter command](/course/cli/): every command and flag.
-- [Several courses in one repository](/course/workspaces/): workspaces.

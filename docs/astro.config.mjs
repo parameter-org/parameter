@@ -17,7 +17,6 @@ export default defineConfig({
 						{ slug: 'course/cli' },
 						{ slug: 'course/writing' },
 						{ slug: 'course/components' },
-						{ slug: 'course/workspaces' },
 						{ slug: 'course/checking' },
 						{ slug: 'course/builder' },
 					],

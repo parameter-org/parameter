@@ -1,16 +1,10 @@
 {
-  "about": "A line is joined through a topic's aliases, a question that is gone counts for its topic's first question, and a line for a topic that is gone is left out.",
+  "about": "A question inside a group is joined by its whole name, a question that is gone counts for its topic's first question, and a line whose topic is not in the course, under an old name or no name, is left out.",
   "course": "course",
   "log": "attempts.jsonl",
   "attempts": [
     {
       "at": 1,
-      "question": "sums/one",
-      "score": 1,
-      "passed": true
-    },
-    {
-      "at": 2,
       "question": "sums/one",
       "score": 1,
       "passed": true

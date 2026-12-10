@@ -21,12 +21,13 @@ Everything on this page is not built. Other pages link here instead of saying "n
 
 | Not built | What there is now | What it would take |
 | --- | --- | --- |
-| **Dependencies between courses** | A link stays inside its course. Two courses in a [workspace](/course/workspaces/) cannot share a component, so each carries its own copy. | A `[dependencies]` table, as in Cargo: `shared = { path = "../shared" }`, imported as `@shared/components/Listen`. Path dependencies first, then versioned ones and a lockfile. |
+| **Dependencies between courses** | A link stays inside its course. Two courses in one repository cannot share a component, so each carries its own copy. | A `[dependencies]` table, as in Cargo: `shared = { path = "../shared" }`, imported as `@shared/components/Listen`. Path dependencies first, then versioned ones and a lockfile. |
 | **Versions and publishing** | A course has a name and no version, and is shared as a folder or a repository. | A `version` in `[course]`, a `parameter package` command with `include` and `exclude`, and a registry. |
 | **A minimum version of the tool** | A course says its `format`, and a tool refuses any other. | A key that says which `parameter` a course needs, like Cargo's `rust-version`. |
 | **Installing the command from a registry** | `cargo install --path crates/parameter-cli`, from this repository. | Publishing the crates, so that `cargo install parameter-cli` works anywhere, and prebuilt binaries. |
 | **Bringing `parameter.d.ts` up to date** | `parameter new` and `parameter init` write it once. An older course keeps the copy it was given. | A command that writes the current one, or `parameter check` noticing that it is old. |
-| **Adding a new course to a workspace's members** | `parameter new` inside a workspace says when the workspace's `members` do not take in the new folder. | Writing the folder into `members`, as `cargo new` does. |
+| **Workspaces** | A folder of courses is checked and built together, by `parameter` finding them. Courses share nothing else. | A `[workspace]` table, as in Cargo, when there are dependencies and shared settings to share. Format 5 had one, and it was dropped until it earns its place. |
+| **Keeping progress when a topic is renamed** | A topic's name is its path, so renaming it starts learners over. | A table of redirects, old name to new, in `parameter.toml`. Format 5 had `aliases` on each topic, dropped for being rarely needed. |
 | **A formatter** | Headers and MDX are written by hand, and nothing makes them consistent. | `parameter fmt`. |
 | **Watching a course while it is written** | `parameter check` is run by hand. | `parameter check --watch`, and a server that shows a lesson as it is saved. |
 
@@ -36,6 +37,7 @@ Everything on this page is not built. Other pages link here instead of saying "n
 | --- | --- | --- |
 | **Fitting FSRS to the learner** | FSRS's default parameters, an average over many people. A stress test shows a learner who differs from them is [reviewed late](/study/scheduling/#what-the-scheduler-cannot-see). | Running the FSRS optimizer over the attempt log, which is already in the form it reads, and keeping the result beside the log. |
 | **A probe that does not write an attempt** | Every line in the log updates a memory. A locked topic is never shown, so a `requires` edge that is not needed cannot be found from the log. | A rated record that is kept apart from the log, so an edge can be tested without teaching the topic. |
+| **Review credit between topics** | A topic is reviewed by its own questions only, however much later topics use it. | A study tool working it out from `requires`, or an edge that says a topic exercises another. Format 5 had `practice` edges, dropped because they made courses harder to write. |
 | **Using all of a result** | This scheduler grades a result by whether it passed, and by effort when there is one. The score beyond passing and the duration are kept in the log and not used. A `choice` question that can be guessed counts as much as a typed answer. | Grading from the score and the duration, discounting a guessable question, and checking against learners' logs that it predicts recall better. |
 | **Asking the learner how hard an answer felt** | The app never asks, so effort comes only from a component. | An optional Hard and Easy after a verdict, if learners find it worth the extra key. |
 | **A cap on new topics in a session** | A due review that covers more than one topic comes before a new topic, and that is the only brake. | A limit the person sets, next to the retention target. |

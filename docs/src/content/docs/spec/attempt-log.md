@@ -47,11 +47,11 @@ Attempts are in the order of `(at, position in the file)`: by time, and lines wi
 A log is read against the course as it is now, which may have changed since the line was written. Each line's `question` is joined to a question of the current course:
 
 1. A question with that name is that question.
-2. Otherwise, the line's **topic** is the longest start of the name, ending just before a `/`, that is the name of a topic or one of a topic's `aliases`. If that topic has a question whose name is the topic's current name, `/`, and the rest of the line's name, the line is that question.
-3. Otherwise, if a topic was found, the line is joined to that topic's first question, in [question order](/spec/course-format/#order). The question is gone, and the answer still counts for the topic it was about.
+2. Otherwise, the line's **topic** is the longest start of the name, ending just before a `/`, that is the name of a topic.
+3. If a topic was found, the line is joined to that topic's first question, in [question order](/spec/course-format/#order). The question is gone, and the answer still counts for the topic it was about.
 4. Otherwise the line is not joined, and takes no part in what the tool works out. It stays in the file. A course that dropped a topic still loads.
 
-Nothing beside the log records how a line was joined. The name and the course's `aliases` are enough.
+Nothing beside the log records how a line was joined: the name is enough. Since a name is a path, a line for a topic that has since been renamed is left out, and the renamed topic starts over.
 
 ## For a memory model
 
@@ -59,4 +59,4 @@ A line is one review of one card, in the sense memory models use: the card is th
 
 ## Versions
 
-This is Attempt log 2. Version 1 recorded a `rating` from 1 to 4, which was a memory model's grade. Version 2 records the result, and leaves grading to the reader. Adding an optional field is a change within version 2, since readers ignore fields they do not know. Changing or removing a field is version 3.
+This is Attempt log 2. Version 1 recorded a `rating` from 1 to 4, which was a memory model's grade. Version 2 records the result, and leaves grading to the reader. With Course format 6, a line is no longer joined through a topic's `aliases`, which format 6 does not have. Adding an optional field is a change within version 2, since readers ignore fields they do not know. Changing or removing a field is version 3.

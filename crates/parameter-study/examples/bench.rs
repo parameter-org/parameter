@@ -46,14 +46,14 @@ export default function Widget({ left, right, options = [] }: Props) {
 "#;
 
 /// A course of `topics` topics in groups of 20, each with three questions
-/// and a component of its own, and each requiring and practicing the one
+/// and a component of its own, and each requiring the one
 /// before it.
 fn write_course(root: &Path, topics: usize) {
     let _ = fs::remove_dir_all(root);
     fs::create_dir_all(root).unwrap();
     fs::write(
         root.join("parameter.toml"),
-        "[course]\nname = \"bench\"\ntitle = \"Bench\"\nformat = 5\n",
+        "[course]\nname = \"bench\"\ntitle = \"Bench\"\nformat = 6\n",
     )
     .unwrap();
     for index in 0..topics {
@@ -63,7 +63,7 @@ fn write_course(root: &Path, topics: usize) {
         let header = if index == 0 {
             String::new()
         } else {
-            format!("requires = [\"{0}\"]\npractice = [\"{0}\"]\n", name(index - 1))
+            format!("requires = [\"{0}\"]\n", name(index - 1))
         };
         let lesson = format!(
             "+++\ntitle = \"Topic {index}\"\n{header}+++\n\nimport Widget from \"./Widget\"\n\n# Topic {index}\n\nA paragraph with *emphasis*, `code`, and a [link](https://example.com).\n\n- one\n- two\n- three\n\n<Widget left=\"x + {index}\" right=\"{index}\" />\n"

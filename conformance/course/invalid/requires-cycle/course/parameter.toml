@@ -1,4 +1,4 @@
 [course]
 name = "conformance/requires-cycle"
 title = "Requires cycle"
-format = 5
+format = 6

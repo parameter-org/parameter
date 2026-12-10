@@ -2,7 +2,7 @@
 name = "{{name}}"
 title = "{{title}}"
 description = ""
-format = 5
+format = 6
 # authors = ["Your name"]
 # license = "CC-BY-4.0"
 # repository = "https://…"

@@ -38,7 +38,10 @@ pub(crate) fn read_log(path: &Path) -> Result<Vec<Attempt>, Error> {
                 attempt.score
             )));
         }
-        if attempt.duration.is_some_and(|seconds| seconds.is_nan() || seconds < 0.0) {
+        if attempt
+            .duration
+            .is_some_and(|seconds| seconds.is_nan() || seconds < 0.0)
+        {
             return Err(err(format!("attempt log line {} has a negative duration", index + 1)));
         }
         attempts.push(attempt);

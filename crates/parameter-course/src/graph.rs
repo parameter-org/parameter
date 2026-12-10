@@ -1,15 +1,14 @@
-//! The edges between topics, checked: Course format 4, section 5. A course
-//! whose prerequisites or practice edges name a topic that is not there, name
-//! the topic itself, or go round in a circle is refused. This is a rule of the
+//! The edges between topics, checked: Course format 6, section 5. A course
+//! whose `requires` name a topic that is not there, name the topic itself, or
+//! go round in a circle is refused. This is a rule of the
 //! course, so it is checked here, with no scheduler.
 
 use std::collections::BTreeMap;
 
-/// One topic's edges: its name, what it requires, and what it practices.
+/// One topic's edges: its name, and what it requires.
 pub(crate) struct Edges<'a> {
     pub name: &'a str,
     pub requires: &'a [String],
-    pub practice: &'a [String],
 }
 
 /// A problem with an edge, and the topic whose header has the edge.
@@ -23,35 +22,25 @@ pub(crate) fn check_edges(topics: &[Edges<'_>]) -> Vec<Problem> {
     let known: Vec<&str> = topics.iter().map(|topic| topic.name).collect();
     let mut problems = Vec::new();
     let mut requires: BTreeMap<String, Vec<String>> = BTreeMap::new();
-    let mut practice: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for topic in topics {
-        let mut problem = |message: String| {
+        let mut present = Vec::new();
+        for name in topic.requires {
+            let message = if name == topic.name {
+                format!("`{}` names itself in `requires`", topic.name)
+            } else if !known.contains(&name.as_str()) {
+                format!("`requires` names `{name}`, which is not a topic of this course")
+            } else {
+                present.push(name.clone());
+                continue;
+            };
             problems.push(Problem {
                 topic: topic.name.to_string(),
                 message,
             });
-        };
-        for (key, names) in [("requires", topic.requires), ("practice", topic.practice)] {
-            for name in names {
-                if name == topic.name {
-                    problem(format!("`{}` names itself in `{key}`", topic.name));
-                } else if !known.contains(&name.as_str()) {
-                    problem(format!("`{key}` names `{name}`, which is not a topic of this course"));
-                }
-            }
         }
-        let present = |names: &[String]| {
-            names
-                .iter()
-                .filter(|name| known.contains(&name.as_str()) && name.as_str() != topic.name)
-                .cloned()
-                .collect()
-        };
-        requires.insert(topic.name.to_string(), present(topic.requires));
-        practice.insert(topic.name.to_string(), present(topic.practice));
+        requires.insert(topic.name.to_string(), present);
     }
     problems.extend(cycle(&requires, "requires"));
-    problems.extend(cycle(&practice, "practice"));
     problems
 }
 
@@ -98,20 +87,20 @@ fn cycle(edges: &BTreeMap<String, Vec<String>>, key: &str) -> Option<Problem> {
 mod tests {
     use super::*;
 
-    fn topic<'a>(name: &'a str, requires: &'a [String], practice: &'a [String]) -> Edges<'a> {
-        Edges {
-            name,
-            requires,
-            practice,
-        }
-    }
-
     #[test]
     fn each_problem_names_the_topic_whose_edge_it_is() {
         let a_needs = vec!["b".to_string()];
         let b_needs = vec!["a".to_string(), "gone".to_string()];
-        let none: Vec<String> = Vec::new();
-        let problems = check_edges(&[topic("a", &a_needs, &none), topic("b", &b_needs, &none)]);
+        let problems = check_edges(&[
+            Edges {
+                name: "a",
+                requires: &a_needs,
+            },
+            Edges {
+                name: "b",
+                requires: &b_needs,
+            },
+        ]);
         let found: Vec<(String, String)> = problems.into_iter().map(|p| (p.topic, p.message)).collect();
         assert!(
             found

@@ -1,42 +1,30 @@
-//! `parameter.toml`: the manifest of a course, and of a workspace that holds
-//! several courses.
-//!
-//! A folder with a `parameter.toml` that has a `[course]` table is a course.
-//! One with a `[workspace]` table is a workspace, and its `members` say which
-//! folders below it are its courses. One file can have both: a workspace
-//! whose root is also a course. This is the shape of `Cargo.toml`, on purpose.
+//! `parameter.toml`: the manifest of a course. A folder with one is a course,
+//! and its source is in `src/` beside it.
 
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use toml::{Table, Value};
+use serde::Deserialize;
 
 use crate::error::{Error, err};
-use crate::files::clean;
 
-/// The file that makes a folder a course or a workspace.
+/// The file that makes a folder a course.
 pub const MANIFEST: &str = "parameter.toml";
 /// The version of the course format this crate reads.
-pub const FORMAT: u64 = 5;
-/// Where a course's source is when its manifest does not say.
-pub const DEFAULT_SRC: &str = "src";
+pub const FORMAT: u64 = 6;
+/// The folder, beside the manifest, that holds the course's source.
+pub const SRC: &str = "src";
 
-/// The keys a course can take from its workspace with `key.workspace = true`.
-const SHARED: [&str; 4] = ["format", "authors", "license", "repository"];
-
-/// The `[course]` table of a course's manifest, with every value a member
-/// takes from its workspace already filled in.
+/// The `[course]` table of a course's manifest.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CourseManifest {
-    /// The course's name: `course`, or `owner/course`. Tools and workspaces
-    /// refer to a course by it, and it stays the same wherever the folder is.
+    /// The course's name: `course`, or `owner/course`. Tools refer to a
+    /// course by it, and it stays the same wherever the folder is.
     pub name: String,
     pub title: String,
     pub description: String,
     /// The version of the course format the course is written in.
     pub format: u64,
-    /// The folder, relative to the course, that holds the course's source.
-    pub src: String,
     pub authors: Vec<String>,
     /// The licence of the course's content, ideally an SPDX identifier.
     pub license: Option<String>,
@@ -51,486 +39,123 @@ impl CourseManifest {
     }
 }
 
-/// A workspace: a folder whose manifest has a `[workspace]` table, and the
-/// courses its `members` name.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Workspace {
-    pub root: PathBuf,
-    /// Each member course's folder, in path order. The root is one when its
-    /// manifest also has a `[course]` table.
-    pub members: Vec<PathBuf>,
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ManifestToml {
+    course: CourseToml,
 }
 
-/// Where the manifests are, from some folder inside a course or a workspace.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Project {
-    /// The course the folder is in, if it is in one.
-    pub course: Option<PathBuf>,
-    /// The workspace the folder is in, if it is in one.
-    pub workspace: Option<Workspace>,
-}
-
-impl Project {
-    /// Find the course and the workspace that `start` is in, by walking up
-    /// from it to the nearest `parameter.toml`, the way Cargo finds
-    /// `Cargo.toml`.
-    pub fn discover(start: &Path) -> Result<Self, Error> {
-        let start = fs::canonicalize(start).map_err(|error| err(format!("{}: {error}", start.display())))?;
-        let nearest = start
-            .ancestors()
-            .find(|dir| dir.join(MANIFEST).is_file())
-            .ok_or_else(|| {
-                err(format!(
-                    "there is no {MANIFEST} in {} or any folder above it. Run `parameter new <name>` to start a course, or `parameter init` to make this folder one",
-                    start.display()
-                ))
-            })?;
-        let parsed = read(nearest)?;
-        let course = parsed.course.is_some().then(|| nearest.to_path_buf());
-        let workspace = if parsed.workspace.is_some() {
-            Some(Workspace::load(nearest)?)
-        } else {
-            enclosing_workspace(nearest)?
-        };
-        Ok(Self { course, workspace })
-    }
-}
-
-impl Workspace {
-    /// Read the workspace whose root is `root`, and find its members.
-    pub fn load(root: &Path) -> Result<Self, Error> {
-        let root = fs::canonicalize(root).map_err(|error| err(format!("{}: {error}", root.display())))?;
-        let parsed = read(&root)?;
-        let workspace = parsed
-            .workspace
-            .ok_or_else(|| err(format!("{} has no [workspace] table", root.join(MANIFEST).display())))?;
-        let mut members = Vec::new();
-        if parsed.course.is_some() {
-            members.push(root.clone());
-        }
-        for pattern in &workspace.members {
-            let found = expand(&root, pattern)?;
-            if !pattern.contains('*') && found.is_empty() {
-                return Err(err(format!(
-                    "workspace member `{pattern}` has no {MANIFEST} with a [course] table"
-                )));
-            }
-            members.extend(found);
-        }
-        members.sort();
-        members.dedup();
-        Ok(Self { root, members })
-    }
-}
-
-/// Read the manifest of the course in `root`, filling in what it takes from
-/// its workspace.
-pub fn load_course(root: &Path) -> Result<CourseManifest, Error> {
-    let parsed = read(root)?;
-    let course = parsed.course.ok_or_else(|| match parsed.workspace {
-        Some(_) => err(format!(
-            "{MANIFEST} has a [workspace] table and no [course] table: this folder is a workspace. Name a member course, or add a [course] table"
-        )),
-        None => err(format!("{MANIFEST} has no [course] table")),
-    })?;
-    let shared = if course.inherits() {
-        let from_here = parsed.workspace.map(|workspace| workspace.shared);
-        match from_here {
-            Some(shared) => shared,
-            None => {
-                let workspace = enclosing_workspace(root)?.ok_or_else(|| {
-                    err(format!(
-                        "{MANIFEST} takes `{}` from its workspace, and no workspace above this folder lists it as a member",
-                        course.first_inherited()
-                    ))
-                })?;
-                read(&workspace.root)?
-                    .workspace
-                    .map(|workspace| workspace.shared)
-                    .unwrap_or_default()
-            }
-        }
-    } else {
-        Shared::default()
-    };
-    course.resolve(&shared)
-}
-
-/// The workspace above `course_dir` that lists it as a member, if any.
-fn enclosing_workspace(course_dir: &Path) -> Result<Option<Workspace>, Error> {
-    let course_dir = fs::canonicalize(course_dir).map_err(|error| err(error.to_string()))?;
-    for dir in course_dir.ancestors().skip(1) {
-        if !dir.join(MANIFEST).is_file() {
-            continue;
-        }
-        if read(dir)?.workspace.is_none() {
-            continue;
-        }
-        let workspace = Workspace::load(dir)?;
-        if workspace.members.contains(&course_dir) {
-            return Ok(Some(workspace));
-        }
-    }
-    Ok(None)
-}
-
-/// The folders below `root` that `pattern` names and that hold a course. A
-/// part of the pattern may use `*` for any run of characters, as in
-/// `courses/*`. A folder that matches and holds no course is passed over.
-fn expand(root: &Path, pattern: &str) -> Result<Vec<PathBuf>, Error> {
-    let cleaned = clean(pattern).ok_or_else(|| {
-        err(format!(
-            "workspace member `{pattern}` is not a folder inside the workspace"
-        ))
-    })?;
-    let mut found = vec![root.to_path_buf()];
-    for part in cleaned.split('/') {
-        let mut next = Vec::new();
-        for dir in &found {
-            if !part.contains('*') {
-                let child = dir.join(part);
-                if child.is_dir() {
-                    next.push(child);
-                }
-                continue;
-            }
-            let Ok(entries) = fs::read_dir(dir) else {
-                continue;
-            };
-            for entry in entries.flatten() {
-                let name = entry.file_name();
-                let Some(name) = name.to_str() else {
-                    continue;
-                };
-                if !name.starts_with('.') && entry.path().is_dir() && wildcard(part, name) {
-                    next.push(entry.path());
-                }
-            }
-        }
-        found = next;
-    }
-    Ok(found
-        .into_iter()
-        .filter(|dir| read(dir).is_ok_and(|parsed| parsed.course.is_some()))
-        .collect())
-}
-
-/// Whether `name` matches `pattern`, where `*` is any run of characters.
-fn wildcard(pattern: &str, name: &str) -> bool {
-    let parts: Vec<&str> = pattern.split('*').collect();
-    let (first, last) = (parts[0], parts[parts.len() - 1]);
-    if !name.starts_with(first) || name.len() < first.len() + last.len() || !name.ends_with(last) {
-        return false;
-    }
-    let mut rest = &name[first.len()..name.len() - last.len()];
-    for middle in &parts[1..parts.len() - 1] {
-        match rest.find(middle) {
-            Some(at) => rest = &rest[at + middle.len()..],
-            None => return false,
-        }
-    }
-    true
-}
-
-// What a manifest says, before a course's values are taken from its workspace.
-
-/// A value a course gives, or takes from its workspace.
-#[derive(Debug, Clone)]
-enum Field<T> {
-    Given(T),
-    Inherited,
-}
-
-#[derive(Debug, Default)]
-struct Parsed {
-    course: Option<RawCourse>,
-    workspace: Option<RawWorkspace>,
-}
-
-#[derive(Debug)]
-struct RawCourse {
-    name: Option<String>,
-    title: Option<String>,
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CourseToml {
+    name: String,
+    title: String,
+    format: u64,
+    #[serde(default)]
     description: Option<String>,
-    src: Option<String>,
-    format: Option<Field<u64>>,
-    authors: Option<Field<Vec<String>>>,
-    license: Option<Field<String>>,
-    repository: Option<Field<String>>,
-}
-
-#[derive(Debug)]
-struct RawWorkspace {
-    members: Vec<String>,
-    shared: Shared,
-}
-
-/// The values in `[workspace.course]`, which members can take.
-#[derive(Debug, Clone, Default)]
-struct Shared {
-    format: Option<u64>,
-    authors: Option<Vec<String>>,
+    #[serde(default)]
+    authors: Vec<String>,
+    #[serde(default)]
     license: Option<String>,
+    #[serde(default)]
     repository: Option<String>,
 }
 
-fn read(dir: &Path) -> Result<Parsed, Error> {
-    let path = dir.join(MANIFEST);
+/// Read the manifest of the course in `root`.
+pub fn load_course(root: &Path) -> Result<CourseManifest, Error> {
+    let path = root.join(MANIFEST);
     if !path.is_file() {
         return Err(err(format!("{MANIFEST} is missing")));
     }
     let text = fs::read_to_string(&path).map_err(|error| err(format!("{MANIFEST} could not be read: {error}")))?;
-    parse(&text)
-}
-
-fn parse(text: &str) -> Result<Parsed, Error> {
-    let mut table: Table = text
-        .parse()
-        .map_err(|error: toml::de::Error| err(format!("{MANIFEST} is not TOML: {}", error.message())))?;
-    let course = match table.remove("course") {
-        Some(value) => Some(parse_course(into_table(value, "[course]")?)?),
-        None => None,
-    };
-    let workspace = match table.remove("workspace") {
-        Some(value) => Some(parse_workspace(into_table(value, "[workspace]")?)?),
-        None => None,
-    };
-    if let Some(key) = table.keys().next() {
+    let parsed: ManifestToml = toml::from_str(&text)
+        .map_err(|error| err(format!("{MANIFEST} is not a course manifest: {}", error.message())))?;
+    let course = parsed.course;
+    if !valid_name(&course.name) {
         return Err(err(format!(
-            "{MANIFEST} has `{key}`, which is not a table a manifest can have. It can have [course] and [workspace]"
+            "`name` is `{}`. A name is lowercase letters, digits, and `-`, with an optional owner and a `/` in front, as in `someone/intervals`",
+            course.name
         )));
     }
-    if course.is_none() && workspace.is_none() {
+    let title = course.title.trim().to_string();
+    if title.is_empty() {
+        return Err(err("`title` is blank"));
+    }
+    if course.format != FORMAT {
         return Err(err(format!(
-            "{MANIFEST} has neither a [course] nor a [workspace] table"
+            "the course is in format {}, and this version of Parameter reads format {FORMAT}",
+            course.format
         )));
     }
-    Ok(Parsed { course, workspace })
-}
-
-fn parse_course(mut table: Table) -> Result<RawCourse, Error> {
-    let course = RawCourse {
-        name: take_string(&mut table, "course", "name")?,
-        title: take_string(&mut table, "course", "title")?,
-        description: take_string(&mut table, "course", "description")?,
-        src: take_string(&mut table, "course", "src")?,
-        format: take_field(&mut table, "format", |value| {
-            value.as_integer().and_then(|n| u64::try_from(n).ok())
-        })?,
-        authors: take_field(&mut table, "authors", strings)?,
-        license: take_field(&mut table, "license", |value| value.as_str().map(str::to_string))?,
-        repository: take_field(&mut table, "repository", |value| value.as_str().map(str::to_string))?,
+    let optional = |value: Option<String>| {
+        value
+            .map(|text| text.trim().to_string())
+            .filter(|text| !text.is_empty())
     };
-    no_more(
-        &table,
-        "[course]",
-        &[
-            "name",
-            "title",
-            "description",
-            "format",
-            "src",
-            "authors",
-            "license",
-            "repository",
-        ],
-    )?;
-    Ok(course)
+    Ok(CourseManifest {
+        name: course.name,
+        title,
+        description: course.description.unwrap_or_default().trim().to_string(),
+        format: course.format,
+        authors: course.authors,
+        license: optional(course.license),
+        repository: optional(course.repository),
+    })
 }
 
-fn parse_workspace(mut table: Table) -> Result<RawWorkspace, Error> {
-    let members = match table.remove("members") {
-        Some(value) => strings(&value).ok_or_else(|| err("`members` in [workspace] is not a list of folders"))?,
-        None => Vec::new(),
+/// The course that `start` is in: the nearest folder at or above it with a
+/// `parameter.toml`, the way Cargo finds `Cargo.toml`.
+pub fn find_course(start: &Path) -> Option<PathBuf> {
+    let start = fs::canonicalize(start).ok()?;
+    start
+        .ancestors()
+        .find(|dir| dir.join(MANIFEST).is_file())
+        .map(Path::to_path_buf)
+}
+
+/// Every course in or below `dir`, in path order. A course's own folder is
+/// not searched for more, and neither is a hidden folder or `node_modules`.
+pub fn find_courses(dir: &Path) -> Vec<PathBuf> {
+    let mut found = Vec::new();
+    let Ok(dir) = fs::canonicalize(dir) else {
+        return found;
     };
-    let shared = match table.remove("course") {
-        Some(value) => {
-            let mut shared = into_table(value, "[workspace.course]")?;
-            let parsed = Shared {
-                format: take_value(&mut shared, "workspace.course", "format", |value| {
-                    value.as_integer().and_then(|n| u64::try_from(n).ok())
-                })?,
-                authors: take_value(&mut shared, "workspace.course", "authors", strings)?,
-                license: take_string(&mut shared, "workspace.course", "license")?,
-                repository: take_string(&mut shared, "workspace.course", "repository")?,
-            };
-            no_more(&shared, "[workspace.course]", &SHARED)?;
-            parsed
+    let mut pending = vec![dir];
+    while let Some(dir) = pending.pop() {
+        if dir.join(MANIFEST).is_file() {
+            found.push(dir);
+            continue;
         }
-        None => Shared::default(),
-    };
-    no_more(&table, "[workspace]", &["members", "course"])?;
-    Ok(RawWorkspace { members, shared })
-}
-
-fn into_table(value: Value, name: &str) -> Result<Table, Error> {
-    match value {
-        Value::Table(table) => Ok(table),
-        _ => Err(err(format!("{name} in {MANIFEST} is not a table"))),
-    }
-}
-
-fn strings(value: &Value) -> Option<Vec<String>> {
-    value
-        .as_array()?
-        .iter()
-        .map(|item| item.as_str().map(str::to_string))
-        .collect()
-}
-
-fn take_string(table: &mut Table, section: &str, key: &str) -> Result<Option<String>, Error> {
-    take_value(table, section, key, |value| value.as_str().map(str::to_string))
-}
-
-fn take_value<T>(
-    table: &mut Table,
-    section: &str,
-    key: &str,
-    read: impl Fn(&Value) -> Option<T>,
-) -> Result<Option<T>, Error> {
-    match table.remove(key) {
-        None => Ok(None),
-        Some(value) => read(&value)
-            .map(Some)
-            .ok_or_else(|| err(format!("`{key}` in [{section}] is not {}", expected(key)))),
-    }
-}
-
-/// A key of `[course]` that may be `key.workspace = true` instead of a value.
-fn take_field<T>(table: &mut Table, key: &str, read: impl Fn(&Value) -> Option<T>) -> Result<Option<Field<T>>, Error> {
-    let Some(value) = table.remove(key) else {
-        return Ok(None);
-    };
-    if let Value::Table(inner) = &value {
-        if inner.len() == 1 && inner.get("workspace").and_then(Value::as_bool) == Some(true) {
-            return Ok(Some(Field::Inherited));
-        }
-        return Err(err(format!(
-            "`{key}` in [course] is a table. Write a value, or `{key}.workspace = true` to take it from the workspace"
-        )));
-    }
-    read(&value)
-        .map(|found| Some(Field::Given(found)))
-        .ok_or_else(|| err(format!("`{key}` in [course] is not {}", expected(key))))
-}
-
-fn expected(key: &str) -> &'static str {
-    match key {
-        "format" => "a whole number",
-        "authors" | "members" => "a list of strings",
-        _ => "a string",
-    }
-}
-
-fn no_more(table: &Table, name: &str, known: &[&str]) -> Result<(), Error> {
-    match table.keys().next() {
-        None => Ok(()),
-        Some(key) => {
-            let hint = if name == "[course]" && SHARED.contains(&key.as_str()) {
-                String::new()
-            } else {
-                format!(
-                    " It can have {}",
-                    known.iter().map(|k| format!("`{k}`")).collect::<Vec<_>>().join(", ")
-                )
-            };
-            Err(err(format!(
-                "{name} in {MANIFEST} has `{key}`, which is not a key it can have.{hint}"
-            )))
-        }
-    }
-}
-
-impl RawCourse {
-    fn inherits(&self) -> bool {
-        matches!(self.format, Some(Field::Inherited))
-            || matches!(self.authors, Some(Field::Inherited))
-            || matches!(self.license, Some(Field::Inherited))
-            || matches!(self.repository, Some(Field::Inherited))
-    }
-
-    fn first_inherited(&self) -> &'static str {
-        if matches!(self.format, Some(Field::Inherited)) {
-            "format"
-        } else if matches!(self.authors, Some(Field::Inherited)) {
-            "authors"
-        } else if matches!(self.license, Some(Field::Inherited)) {
-            "license"
-        } else {
-            "repository"
-        }
-    }
-
-    fn resolve(self, shared: &Shared) -> Result<CourseManifest, Error> {
-        fn take<T: Clone>(field: Option<Field<T>>, shared: &Option<T>, key: &str) -> Result<Option<T>, Error> {
-            match field {
-                None => Ok(None),
-                Some(Field::Given(value)) => Ok(Some(value)),
-                Some(Field::Inherited) => shared.clone().map(Some).ok_or_else(|| {
-                    err(format!(
-                        "`{key}.workspace = true`, and the workspace's [workspace.course] does not set `{key}`"
-                    ))
-                }),
+        let Ok(entries) = fs::read_dir(&dir) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let name = entry.file_name();
+            let name = name.to_string_lossy();
+            if entry.path().is_dir() && !name.starts_with('.') && name != "node_modules" {
+                pending.push(entry.path());
             }
         }
-        let name = self
-            .name
-            .ok_or_else(|| err("[course] has no `name`. Give it one, such as `name = \"someone/intervals\"`"))?;
-        if !valid_name(&name) {
-            return Err(err(format!(
-                "`name` is `{name}`. A name is lowercase letters, digits, and `-`, with an optional owner and a `/` in front, as in `someone/intervals`"
-            )));
-        }
-        let title = self.title.map(|title| title.trim().to_string()).unwrap_or_default();
-        if title.is_empty() {
-            return Err(err("[course] has no `title`, or it is blank"));
-        }
-        let format = take(self.format, &shared.format, "format")?.ok_or_else(|| {
-            err(format!(
-                "[course] has no `format`. This version of Parameter reads `format = {FORMAT}`"
-            ))
-        })?;
-        if format != FORMAT {
-            return Err(err(format!(
-                "the course is in format {format}, and this version of Parameter reads format {FORMAT}"
-            )));
-        }
-        let src = self.src.unwrap_or_else(|| DEFAULT_SRC.to_string());
-        let src = clean(&src).filter(|clean| !clean.is_empty()).ok_or_else(|| {
-            err(format!(
-                "`src` is `{src}`. It is a folder inside the course, such as `src`"
-            ))
-        })?;
-        let optional = |value: Option<String>| {
-            value
-                .map(|text| text.trim().to_string())
-                .filter(|text| !text.is_empty())
-        };
-        Ok(CourseManifest {
-            name,
-            title,
-            description: self.description.unwrap_or_default().trim().to_string(),
-            format,
-            src,
-            authors: take(self.authors, &shared.authors, "authors")?.unwrap_or_default(),
-            license: optional(take(self.license, &shared.license, "license")?),
-            repository: optional(take(self.repository, &shared.repository, "repository")?),
-        })
     }
+    found.sort();
+    found
 }
 
-/// `course` or `owner/course`, each part lowercase letters, digits, and `-`.
+/// One part of a name: lowercase ASCII letters, digits, and `-`, not
+/// starting or ending with `-`.
+pub fn valid_part(part: &str) -> bool {
+    !part.is_empty()
+        && !part.starts_with('-')
+        && !part.ends_with('-')
+        && part
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+}
+
+/// A course's name: `course` or `owner/course`.
 pub fn valid_name(name: &str) -> bool {
     let parts: Vec<&str> = name.split('/').collect();
-    parts.len() <= 2
-        && parts.iter().all(|part| {
-            !part.is_empty()
-                && !part.starts_with('-')
-                && !part.ends_with('-')
-                && part
-                    .chars()
-                    .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
-        })
+    parts.len() <= 2 && parts.iter().all(|part| valid_part(part))
 }
 
 #[cfg(test)]
@@ -550,17 +175,16 @@ mod tests {
     }
 
     #[test]
-    fn a_course_manifest_names_the_course_and_defaults_its_source() {
+    fn a_manifest_names_the_course() {
         let root = folder("course");
         write(
             &root,
-            "[course]\nname = \"someone/sums\"\ntitle = \" Sums \"\nformat = 5\n",
+            "[course]\nname = \"someone/sums\"\ntitle = \" Sums \"\nformat = 6\n",
         );
         let manifest = load_course(&root).unwrap();
         assert_eq!(manifest.name, "someone/sums");
         assert_eq!(manifest.short_name(), "sums");
         assert_eq!(manifest.title, "Sums");
-        assert_eq!(manifest.src, "src");
         assert!(manifest.authors.is_empty() && manifest.license.is_none());
         let _ = fs::remove_dir_all(&root);
     }
@@ -569,30 +193,22 @@ mod tests {
     fn a_bad_manifest_says_what_is_wrong() {
         let root = folder("bad");
         for (text, wanted) in [
-            ("format = 5\n", "not a table a manifest can have"),
-            ("[course]\ntitle = \"T\"\nformat = 5\n", "no `name`"),
-            ("[course]\nname = \"Sums\"\ntitle = \"T\"\nformat = 5\n", "lowercase"),
-            ("[course]\nname = \"a/b/c\"\ntitle = \"T\"\nformat = 5\n", "lowercase"),
-            ("[course]\nname = \"sums\"\ntitle = \" \"\nformat = 5\n", "no `title`"),
-            ("[course]\nname = \"sums\"\ntitle = \"T\"\n", "no `format`"),
-            ("[course]\nname = \"sums\"\ntitle = \"T\"\nformat = 3\n", "format 3"),
+            ("format = 6\n", "unknown field `format`"),
+            ("[course]\ntitle = \"T\"\nformat = 6\n", "missing field `name`"),
+            ("[course]\nname = \"Sums\"\ntitle = \"T\"\nformat = 6\n", "lowercase"),
+            ("[course]\nname = \"a/b/c\"\ntitle = \"T\"\nformat = 6\n", "lowercase"),
+            ("[course]\nname = \"sums\"\ntitle = \" \"\nformat = 6\n", "blank"),
+            ("[course]\nname = \"sums\"\ntitle = \"T\"\n", "missing field `format`"),
+            ("[course]\nname = \"sums\"\ntitle = \"T\"\nformat = 5\n", "format 5"),
             (
-                "[course]\nname = \"sums\"\ntitle = \"T\"\nformat = 5\nid = \"x\"\n",
-                "`id`",
+                "[course]\nname = \"sums\"\ntitle = \"T\"\nformat = 6\nsrc = \"lessons\"\n",
+                "unknown field `src`",
             ),
             (
-                "[course]\nname = \"sums\"\ntitle = \"T\"\nformat = 5\nsrc = \"../x\"\n",
-                "inside the course",
+                "[course]\nname = \"sums\"\ntitle = \"T\"\nformat = \"6\"\n",
+                "invalid type",
             ),
-            (
-                "[course]\nname = \"sums\"\ntitle = \"T\"\nformat = \"4\"\n",
-                "whole number",
-            ),
-            (
-                "[course]\nname = \"sums\"\ntitle = \"T\"\nformat = 5\nlicense.workspace = true\n",
-                "no workspace above",
-            ),
-            ("[workspace]\nmembers = []\n", "this folder is a workspace"),
+            ("[workspace]\nmembers = []\n", "unknown field `workspace`"),
         ] {
             write(&root, text);
             let message = load_course(&root).unwrap_err().message;
@@ -602,61 +218,38 @@ mod tests {
     }
 
     #[test]
-    fn a_workspace_finds_its_members_and_shares_values_with_them() {
-        let root = folder("workspace");
+    fn a_course_is_found_above_and_courses_below() {
+        let root = folder("find");
         write(
-            &root,
-            "[workspace]\nmembers = [\"courses/*\", \"extra\"]\n\n[workspace.course]\nformat = 5\nlicense = \"CC-BY-4.0\"\nauthors = [\"Sam\"]\n",
+            &root.join("courses/alpha"),
+            "[course]\nname = \"alpha\"\ntitle = \"A\"\nformat = 6\n",
         );
-        let member = |dir: &str, name: &str| {
-            write(
-                &root.join(dir),
-                &format!(
-                    "[course]\nname = \"{name}\"\ntitle = \"T\"\nformat.workspace = true\nlicense.workspace = true\nauthors = [\"Own\"]\n"
-                ),
-            );
-        };
-        member("courses/alpha", "team/alpha");
-        member("courses/beta", "team/beta");
-        member("extra", "extra");
-        // A folder the glob matches with no course in it is passed over.
-        fs::create_dir_all(root.join("courses/shared")).unwrap();
-
-        let workspace = Workspace::load(&root).unwrap();
-        let names: Vec<String> = workspace
-            .members
-            .iter()
-            .map(|dir| dir.strip_prefix(&workspace.root).unwrap().display().to_string())
-            .collect();
-        assert_eq!(names, vec!["courses/alpha", "courses/beta", "extra"]);
-
-        let alpha = load_course(&root.join("courses/alpha")).unwrap();
-        assert_eq!(alpha.license.as_deref(), Some("CC-BY-4.0"));
-        assert_eq!(alpha.authors, vec!["Own"]);
-
-        // From inside a member, the course and its workspace are both found.
+        write(
+            &root.join("courses/beta"),
+            "[course]\nname = \"beta\"\ntitle = \"B\"\nformat = 6\n",
+        );
+        // A course inside a course's folder is not looked for, nor one in node_modules.
+        write(
+            &root.join("courses/alpha/src/inner"),
+            "[course]\nname = \"inner\"\ntitle = \"I\"\nformat = 6\n",
+        );
+        write(
+            &root.join("node_modules/x"),
+            "[course]\nname = \"x\"\ntitle = \"X\"\nformat = 6\n",
+        );
         fs::create_dir_all(root.join("courses/alpha/src/deep")).unwrap();
-        let found = Project::discover(&root.join("courses/alpha/src/deep")).unwrap();
-        assert_eq!(
-            found.course,
-            Some(fs::canonicalize(root.join("courses/alpha")).unwrap())
-        );
-        assert_eq!(found.workspace.unwrap().members.len(), 3);
-        let found = Project::discover(&root).unwrap();
-        assert_eq!(found.course, None);
-
-        // A named member that is not there is an error. A glob that finds none is not.
-        write(&root, "[workspace]\nmembers = [\"missing\", \"nothing/*\"]\n");
-        assert!(Workspace::load(&root).unwrap_err().message.contains("`missing`"));
+        let alpha = fs::canonicalize(root.join("courses/alpha")).unwrap();
+        assert_eq!(find_course(&root.join("courses/alpha/src/deep")), Some(alpha.clone()));
+        assert_eq!(find_course(&root), None);
+        let found = find_courses(&root);
+        assert_eq!(found, vec![alpha, fs::canonicalize(root.join("courses/beta")).unwrap()]);
         let _ = fs::remove_dir_all(&root);
     }
 
     #[test]
-    fn a_wildcard_matches_any_run_of_characters() {
-        assert!(wildcard("*", "anything"));
-        assert!(wildcard("course-*", "course-one"));
-        assert!(!wildcard("course-*", "other"));
-        assert!(wildcard("a*b*c", "aXXbYYc"));
-        assert!(!wildcard("a*b*c", "acb"));
+    fn a_name_part_is_lowercase_letters_digits_and_hyphens() {
+        assert!(valid_part("two-step") && valid_part("01"));
+        assert!(!valid_part("Two") && !valid_part("two_step") && !valid_part("-a") && !valid_part(""));
+        assert!(valid_name("someone/intervals") && !valid_name("a/b/c"));
     }
 }

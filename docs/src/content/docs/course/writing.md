@@ -1,9 +1,9 @@
 ---
 title: Writing a good course
-description: Advice for authors - how to cut topics, how many questions to write, which check to use and where to set the pass mark, when to use each edge, and how to rename without losing a learner's progress.
+description: Advice for authors - how to cut topics, how many questions to write, which check to use and where to set the pass mark, when to use requires, and how to name and number folders.
 ---
 
-[Course format 5](/spec/course-format/) says what a course can be. This page is about what makes one good. None of it is a rule a tool checks.
+[Course format 6](/spec/course-format/) says what a course can be. This page is about what makes one good. None of it is a rule a tool checks.
 
 ## One topic, one idea
 
@@ -42,35 +42,19 @@ A `self` question judged "partly" scores 0.5. Leave `pass` at 1 when partly righ
 
 A `choice` question can be passed by guessing: one in three, with three choices. Prefer more choices, or a typed answer, when that matters.
 
-## The two edges
+## Prerequisites
 
 Use **`requires`** for what a learner needs first, and nothing else. Each unneeded edge delays a topic for no reason, and a study tool cannot find out that an edge was unneeded, because it never shows the later topic first.
 
-Use **`practice`** for what answering a question makes the learner use. Solving `2x + 3 = 11` uses one-step equations, so a two-step topic practises them. A study tool can then count an answer here towards the earlier topic.
-
-Put it on the topic when every one of its questions uses that topic. Put it on a question when only that question does:
-
-```toml
-+++
-practice = ["foundations/integers"]
-
-[check]
-kind = "exact"
-accept = ["x = -2"]
-+++
-
-Solve x + 5 = 3.
-```
-
-Name every topic a question really exercises, since an edge does not carry through another. Do not name one it only touches: a study tool takes the claim at its word.
+`requires` is the only edge. A topic's name is enough to point at, and the folders say the rest.
 
 ## Numbers, drafts, and renaming
 
-Number folders to set the order among topics that are ready at the same time: `01-octave`, `02-fifth`. Renumbering never renames a topic, so it never costs a learner their progress.
+Number folders to set the order among topics that are ready at the same time: `01-octave`, `02-fifth`. Renumbering never renames a topic, so it never costs a learner their progress. Questions numbered `1`, `2`, `10` are asked in that order.
 
 Start a folder's name with `_` to keep a draft out of the course while you write it.
 
-Renaming or moving a topic changes its name. List the old name in the topic's `aliases`, and a learner's earlier answers still count. A renamed question needs nothing: its answers still count for its topic.
+A topic's name is its path. Renaming or moving a topic's folder makes it a new topic, and learners start it over. Choose topic names you will keep, and reorder with numbers instead of renames. A renamed question costs less: its topic keeps everything learned.
 
 ## Lessons
 

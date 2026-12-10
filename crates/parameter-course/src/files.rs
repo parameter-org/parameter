@@ -3,14 +3,15 @@
 //! Every path here is relative to the course root and uses `/`. A course file
 //! links to another file the ordinary way: a relative path from the file it
 //! is written in, with `..` to go up. `@course/` is the course's source
-//! folder, `src/` unless the manifest says otherwise, for a link that should
-//! not depend on where the linking file sits. The two bare
+//! folder, `src/`, for a link that should not depend on where the linking
+//! file sits. The two bare
 //! names are the modules the app provides, `parameter` and `react`. Nothing
 //! reaches outside the course, and nothing reaches into a hidden directory.
 
 use std::path::{Path, PathBuf};
 
 use crate::error::{Error, err};
+use crate::manifest::SRC;
 use crate::parse::{APP_MODULES, COURSE_PREFIX, JSX_RUNTIME, SOURCE_EXTENSIONS};
 
 /// A path with `.` and `..` resolved. `None` when it is absolute, climbs out
@@ -35,18 +36,18 @@ pub fn clean(path: &str) -> Option<String> {
 }
 
 /// Where a link written in a file in `from_dir` leads: a course path, before
-/// any extension is found. `@course/` starts at `src`, the course's source
-/// folder. Anything else is relative to `from_dir`.
-pub fn link_target(src: &str, from_dir: &str, link: &str) -> Option<String> {
+/// any extension is found. `@course/` starts at `src/`. Anything else is
+/// relative to `from_dir`.
+pub fn link_target(from_dir: &str, link: &str) -> Option<String> {
     match link.strip_prefix(COURSE_PREFIX) {
-        Some(rest) => clean(&format!("{src}/{rest}")),
+        Some(rest) => clean(&format!("{SRC}/{rest}")),
         None => clean(&format!("{from_dir}/{link}")),
     }
 }
 
 /// Where an import leads. `Ok(None)` is a module the app provides.
 /// `Ok(Some(path))` is a course file, before its extension is found.
-pub fn import_target(src: &str, from_dir: &str, specifier: &str) -> Result<Option<String>, String> {
+pub fn import_target(from_dir: &str, specifier: &str) -> Result<Option<String>, String> {
     if APP_MODULES.contains(&specifier) {
         return Ok(None);
     }
@@ -56,7 +57,7 @@ pub fn import_target(src: &str, from_dir: &str, specifier: &str) -> Result<Optio
             "`{specifier}` is not something a course can import. Import a file by a relative path (`./name`, `../name`), from the course root (`{COURSE_PREFIX}components/name`), or one of `parameter` and `react`"
         ));
     }
-    link_target(src, from_dir, specifier)
+    link_target(from_dir, specifier)
         .map(Some)
         .ok_or_else(|| format!("import `{specifier}` does not stay inside the course"))
 }
@@ -123,18 +124,16 @@ pub enum Import {
     File(String),
 }
 
-/// Follow an import the way the course rules say. `root` is the course folder
-/// and `src` its source folder, relative to it. `importer` is the course path
-/// of the file the import is written in. A file that is not there, a link
+/// Follow an import the way the course rules say. `root` is the course folder.
+/// `importer` is the course path of the file the import is written in. A file that is not there, a link
 /// that leaves the course, and anything that is not a course file or an app
 /// module is an error that names the import.
-pub fn resolve_import(root: &Path, src: &str, importer: &str, specifier: &str) -> Result<Import, String> {
+pub fn resolve_import(root: &Path, importer: &str, specifier: &str) -> Result<Import, String> {
     if APP_MODULES.contains(&specifier) || specifier == JSX_RUNTIME {
         return Ok(Import::App(specifier.to_string()));
     }
     let dir = importer.rsplit_once('/').map(|(dir, _)| dir).unwrap_or("");
-    let target =
-        import_target(src, dir, specifier)?.ok_or_else(|| format!("import `{specifier}` cannot be followed"))?;
+    let target = import_target(dir, specifier)?.ok_or_else(|| format!("import `{specifier}` cannot be followed"))?;
     resolve(root, &target)
         .map(Import::File)
         .ok_or_else(|| format!("import `{specifier}` is missing: no file at `{target}`"))
@@ -171,33 +170,29 @@ mod tests {
     #[test]
     fn a_link_is_relative_or_from_the_source_folder() {
         let question = "src/fifth/by-ear";
-        assert_eq!(import_target("src", question, "parameter"), Ok(None));
-        assert_eq!(import_target("src", question, "react"), Ok(None));
+        assert_eq!(import_target(question, "parameter"), Ok(None));
+        assert_eq!(import_target(question, "react"), Ok(None));
         assert_eq!(
-            import_target("src", question, "./Ear"),
+            import_target(question, "./Ear"),
             Ok(Some("src/fifth/by-ear/Ear".to_string()))
         );
         assert_eq!(
-            import_target("src", question, "../Tuner"),
+            import_target(question, "../Tuner"),
             Ok(Some("src/fifth/Tuner".to_string()))
         );
-        // `@course/` is the source folder, whatever the manifest calls it.
+        // `@course/` is the source folder.
         assert_eq!(
-            import_target("src", question, "@course/components/Listen"),
+            import_target(question, "@course/components/Listen"),
             Ok(Some("src/components/Listen".to_string()))
         );
+        assert!(import_target(question, "lodash").is_err());
+        assert!(import_target(question, "../../../../outside").is_err());
         assert_eq!(
-            import_target("lessons", "lessons/a", "@course/components/Listen"),
-            Ok(Some("lessons/components/Listen".to_string()))
-        );
-        assert!(import_target("src", question, "lodash").is_err());
-        assert!(import_target("src", question, "../../../../outside").is_err());
-        assert_eq!(
-            link_target("src", "src/fifth", "string.svg").as_deref(),
+            link_target("src/fifth", "string.svg").as_deref(),
             Some("src/fifth/string.svg")
         );
         assert_eq!(
-            link_target("src", "src/fifth", "@course/media/scale.mp3").as_deref(),
+            link_target("src/fifth", "@course/media/scale.mp3").as_deref(),
             Some("src/media/scale.mp3")
         );
     }

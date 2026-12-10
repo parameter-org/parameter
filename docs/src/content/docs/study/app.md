@@ -38,7 +38,7 @@ Neither crate chooses where the log is or what the target is. Both are arguments
 - the course paths of the lesson's file and the prompt's file. The page loads both by path, so no source is sent.
 - the question path
 - the check: `exact`, `choice` with its choice strings, `self`, or `custom`. The answer key for `exact` and `choice` stays in the process until a reveal or a graded answer.
-- `refreshes`, the successes so far, the attempts so far, and how many successes a topic needs
+- the successes so far, the attempts so far, and how many successes a topic needs
 
 ## Grading
 

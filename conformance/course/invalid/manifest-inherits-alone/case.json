@@ -1,7 +1,0 @@
-{
-  "about": "A value taken from a workspace, with no workspace.",
-  "course": "course",
-  "error_in": [
-    "parameter.toml"
-  ]
-}

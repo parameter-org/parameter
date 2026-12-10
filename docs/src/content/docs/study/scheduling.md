@@ -5,7 +5,7 @@ description: How Parameter's own scheduler replays the log into memory, decides 
 
 This page is the one statement of how Parameter's own scheduler works. Each rule is followed by its reason.
 
-The scheduler is not part of the standard. The [specifications](/spec/) say what a course and a log are. This is one way to choose questions from them, using FSRS, and another study tool may choose by other rules. What any scheduler has to do is read the same courses and logs, and never teach a topic before the topics it [requires](/spec/course-format/#5-edges).
+The scheduler is not part of the standard. The [specifications](/spec/) say what a course and a log are. This is one way to choose questions from them, using FSRS, and another study tool may choose by other rules. What any scheduler has to do is read the same courses and logs, and never teach a topic before the topics it [requires](/spec/course-format/#5-requires).
 
 The scheduler is `crates/parameter-study/src/scheduler.rs`. It is a pure function of four inputs: the course graph, the attempt log, a clock, and a retention target. The same four give the same memory and the same next question. There is no random source.
 
@@ -13,11 +13,10 @@ The scheduler is `crates/parameter-study/src/scheduler.rs`. It is a pure functio
 
 **Memory is FSRS.** How a memory grows with a review, how it fades with time, and what a grade means are all [FSRS](https://github.com/open-spaced-repetition/fsrs-rs), through the `fsrs` crate with its default parameters. `parameter-study` has no formula of its own. A topic is one FSRS card, and an attempt is one FSRS review. A course reports a [result](/spec/course-format/#6-results-and-grading), not a grade, so this scheduler makes the grade: see [A result as a grade](#a-result-as-a-grade).
 
-**The graph is ours.** FSRS schedules cards that have nothing to do with each other. A course is a graph, and three things come from that:
+**The graph is ours.** FSRS schedules cards that have nothing to do with each other. A course is a graph of topics joined by [`requires`](/spec/course-format/#5-requires), and two things come from that:
 
 - when a topic counts as learned
 - which topic may be taught next
-- what an answer on a topic counts for the topics it [practises](/spec/course-format/#5-edges)
 
 ## What FSRS is given, and what it gives back
 
@@ -66,20 +65,6 @@ While a topic is not learned, the scheduler keeps a list of counted successes fo
 
 *Why.* FSRS gives a card a memory at its first review and has no notion of the card being taught. A course needs one, because a topic unlocks the topics that require it. Three comes from Rawson and Dunlosky (2011), who set an initial criterion of three correct recalls before spacing began. Counting misses comes from the work on mastery criteria: a count that ignores misses passes someone who answers at chance, and one that clears itself on every miss throws away real evidence when answers are noisy (Pelánek, 2018). Taking one back sits between the two.
 
-### A recall is also a review of each topic the answer practises
-
-The course format says only that answering a question exercises each topic in its topic's `practice` list and in the question's own, and leaves what that is worth to the study tool. This scheduler counts it as a review: when an attempt passed, each topic named in its topic's `practice` list or its question's, if that topic is learned, gets an FSRS review graded Good at the same moment.
-
-*Why each part of that is so.*
-
-- **It is a whole review, not a fraction of one.** An earlier version gave an edge a weight and scaled the review by it. FSRS has no scaled review, and the people who label prerequisites agree on whether an edge exists and stop agreeing when asked how strong it is. So an edge is yes or no.
-- **It is an ordinary review, so FSRS handles the timing.** Three questions on a new topic, in one sitting, are three reviews of what it practices, seconds apart. FSRS gives very little for a review that follows another so closely.
-- **It does not carry on.** If C practices B and B practices A, a recall on C reviews B and not A. A chain of edges would otherwise keep a foundation reviewed forever by work that is far from it.
-- **A miss reviews nothing else.** A wrong answer on a later topic says little about an earlier one, and FSRS's only grade for a miss is Again, which is a strong claim to make about a topic that was not asked.
-- **It cannot teach.** A topic that is not learned is not reviewed through an edge, so an edge cannot stand in for teaching a topic or unlock what requires it.
-
-Math Academy's public account describes the same two graphs, with weighted edges and with misses flowing the other way. This is the same idea with the weights and the reverse flow removed, because FSRS has no place to put them.
-
 ## Recall, due, and depth
 
 **Recall**, at any moment, is FSRS's retrievability for the topic's memory and the time since its last review.
@@ -96,25 +81,23 @@ A prerequisite that has faded is still learned. It is due, and it does not lock 
 2. **Otherwise collect candidates.** A learned topic that is due is a review. A topic that is not learned, whose every prerequisite is learned, is a teach.
 3. **Set aside the topic just answered.** If the topic of the latest attempt is a candidate and another candidate exists, drop it. Latest means the maximum of `(at, position in the file)`. Step 1 does not do this.
 4. **Sort the rest and take the first.** The order is:
-   1. how many due topics a recall on the question it would ask would review, descending
-   2. teach before review
-   3. higher recall
-   4. the order the author [numbered](/spec/course-format/#order) the topics in
-   5. shallower depth
-   6. topic name, ascending
+   1. a due review before a new topic
+   2. higher recall
+   3. the order the author [numbered](/spec/course-format/#order) the topics in
+   4. shallower depth
+   5. topic name, ascending
 5. **Choose the question.** A teach starts at `questions[attempts % count]` and takes the first question from there, wrapping around, that has no counted success. If every question has one, it asks `questions[attempts % count]`. A review asks `questions[reviews % count]`.
 
 No candidate means there is nothing to teach and nothing due.
 
 The lesson is shown on a teach when the topic has had no attempts yet. A review does not show it first.
 
-The choice also carries `refreshes`: the due topics a recall on this question would review, which are the topic itself when it is due and each due topic the question practises, through its topic's list or its own. It is empty during step 1, where `continuing` is true.
+The choice also says whether it is `continuing` a started topic, from step 1.
 
 *What that order does, on purpose.*
 
 - A started topic is finished before anything else.
-- A review that covers two due topics, itself and one it practices, comes before one that covers only itself. That is the saving a practice edge buys.
-- At an equal count, a new topic comes before a review, so teaching is not starved by a backlog of single reviews.
+- A due review comes before a new topic, so new topics never outrun the reviews they leave behind.
 - Among reviews, the one nearer the target comes first. A topic that has collapsed stays due and is reached in turn.
 - The topic just answered is set aside once, so two topics are interleaved.
 
@@ -123,7 +106,7 @@ The choice also carries `refreshes`: the due topics a recall on this question wo
 - **Retrieval, spaced.** Practice testing and distributed practice are the high-utility techniques in Dunlosky and colleagues (2013). The log holds only produced attempts.
 - **Finish the new procedure, then switch.** Rohrer, Dedrick, and Stershic (2015) found interleaving beats blocking. The scheduler stays on a topic until it is learned and then leaves it.
 - **Examples, then the attempt.** Sweller and Cooper (1985). The lesson is shown the first time a topic comes up, before its first question, and writes nothing.
-- **Do not let new topics outrun review.** Reddy and colleagues (2016) describe a tipping point when new items arrive faster than reviews can be kept up. The count in step 4 is the brake. There is no cap on new topics in a session.
+- **Do not let new topics outrun review.** Reddy and colleagues (2016) describe a tipping point when new items arrive faster than reviews can be kept up. Putting due reviews first in step 4 is the brake. There is no cap on new topics in a session.
 
 ## What the scheduler cannot see
 

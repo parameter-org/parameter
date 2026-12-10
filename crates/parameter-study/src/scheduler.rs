@@ -3,8 +3,8 @@
 //! Parameter's own scheduler. It is one way to choose questions, and not part
 //! of the standard: another study tool may choose by other rules.
 //!
-//! Authored records are the topic, the questions that probe it, the topics it
-//! requires, and the topics it and its questions practise. The only learner
+//! Authored records are the topic, the questions that probe it, and the
+//! topics it requires. The only learner
 //! record is an attempt: a time, a question, and a result. Memory is replayed
 //! from that log and is never stored. `next_question` is a pure function of
 //! the graph, the log, the clock, and the retention target.
@@ -13,8 +13,7 @@
 //! parameters. A topic is one FSRS card. Every attempt on any of the topic's
 //! questions is a review of that card, and [`Grade::of`] is how a result
 //! becomes one of FSRS's four grades. This file adds what FSRS does not have:
-//! which topic may be taught next, when a topic counts as learned, and what
-//! an answer counts for the topics it practises.
+//! which topic may be taught next, and when a topic counts as learned.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::LazyLock;
@@ -44,13 +43,6 @@ pub struct TopicSpec {
     /// The order the author gave, outermost first. Empty when none was
     /// given. It only decides between topics that are otherwise equal.
     pub order: Vec<u32>,
-}
-
-/// A recall on `topic` is also a review of `earlier`.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PracticeSpec {
-    pub topic: String,
-    pub earlier: String,
 }
 
 /// One answered question, as Attempt log 2 records it: when, which
@@ -198,9 +190,6 @@ pub struct Task {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Next {
     pub task: Task,
-    /// Learned topics that are due and that a recall on this task would
-    /// review. Empty while a started topic is still unfinished.
-    pub refreshes: Vec<String>,
     /// True when a topic that has already been started is continued.
     pub continuing: bool,
 }
@@ -212,9 +201,6 @@ struct Topic {
     questions: Vec<String>,
     depth: u32,
     order: Vec<u32>,
-    /// The earlier topics a recall here also reviews. Only the ones the
-    /// author named: an edge does not carry on through another edge.
-    practices: Vec<String>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -227,18 +213,16 @@ struct TopicState {
     reviews: u32,
 }
 
-/// The authored course: topics, question ids, prerequisites, practice.
+/// The authored course: topics, question ids, and prerequisites.
 #[derive(Debug, Clone)]
 pub struct Graph {
     topics: BTreeMap<String, Topic>,
     /// Question id to topic id.
     questions: BTreeMap<String, String>,
-    /// Question id to the topics it practises besides its topic's.
-    question_practices: BTreeMap<String, Vec<String>>,
 }
 
 impl Graph {
-    pub fn new(topics: Vec<TopicSpec>, practice: Vec<PracticeSpec>) -> Result<Self, Error> {
+    pub fn new(topics: Vec<TopicSpec>) -> Result<Self, Error> {
         if topics.is_empty() {
             return Err(err("graph has no topics"));
         }
@@ -272,7 +256,6 @@ impl Graph {
                     questions: spec.questions,
                     depth: 0,
                     order: spec.order,
-                    practices: Vec::new(),
                 },
             );
         }
@@ -293,80 +276,19 @@ impl Graph {
             .collect();
         ensure_acyclic(&requires, "prerequisite")?;
 
-        let mut down: BTreeMap<String, Vec<String>> = BTreeMap::new();
-        for edge in practice {
-            if !by_id.contains_key(&edge.topic) {
-                return Err(err(format!("practice topic '{}' is unknown", edge.topic)));
-            }
-            if !by_id.contains_key(&edge.earlier) {
-                return Err(err(format!("earlier topic '{}' is unknown", edge.earlier)));
-            }
-            if edge.topic == edge.earlier {
-                return Err(err(format!("topic '{}' cannot practice itself", edge.topic)));
-            }
-            let edges = down.entry(edge.topic.clone()).or_default();
-            if edges.contains(&edge.earlier) {
-                return Err(err(format!(
-                    "duplicate practice edge '{}' -> '{}'",
-                    edge.topic, edge.earlier
-                )));
-            }
-            edges.push(edge.earlier);
-        }
-        ensure_acyclic(&down, "practice")?;
-
         let ids: Vec<String> = by_id.keys().cloned().collect();
         let mut depths = BTreeMap::new();
         for id in &ids {
             depth_of(id, &requires, &mut depths);
         }
         for id in &ids {
-            let mut practices = down.get(id).cloned().unwrap_or_default();
-            practices.sort();
-            let topic = by_id.get_mut(id).expect("the id came from the map");
-            topic.depth = depths[id];
-            topic.practices = practices;
+            by_id.get_mut(id).expect("the id came from the map").depth = depths[id];
         }
 
         Ok(Graph {
             topics: by_id,
             questions,
-            question_practices: BTreeMap::new(),
         })
-    }
-
-    /// Add the topics single questions practise, besides what their topics
-    /// practise: `(question, earlier topic)`.
-    pub fn with_question_practice(mut self, edges: Vec<(String, String)>) -> Result<Self, Error> {
-        for (question, earlier) in edges {
-            let topic = self
-                .questions
-                .get(&question)
-                .ok_or_else(|| err(format!("practice from unknown question '{question}'")))?;
-            if !self.topics.contains_key(&earlier) {
-                return Err(err(format!("question '{question}' practises unknown '{earlier}'")));
-            }
-            if *topic == earlier {
-                return Err(err(format!("question '{question}' practises its own topic")));
-            }
-            let list = self.question_practices.entry(question).or_default();
-            if !list.contains(&earlier) {
-                list.push(earlier);
-            }
-        }
-        Ok(self)
-    }
-
-    /// The topics an answer to `question`, in `topic`, practises: the
-    /// topic's own list and the question's.
-    fn practices(&self, topic: &str, question: &str) -> Vec<&str> {
-        let mut all: Vec<&str> = self.topics[topic].practices.iter().map(String::as_str).collect();
-        for earlier in self.question_practices.get(question).into_iter().flatten() {
-            if !all.contains(&earlier.as_str()) {
-                all.push(earlier);
-            }
-        }
-        all
     }
 }
 
@@ -452,20 +374,6 @@ impl Replay {
             }
             state.learned = state.passed.len() >= PASSES as usize;
         }
-        // A recall here is a review of each topic this answer practises,
-        // the topic's list and the question's, once that topic has been
-        // learned. It is an ordinary FSRS review, graded Good. FSRS already
-        // gives little for a review that comes soon after the last one, so
-        // three questions in one sitting do not count as three spaced
-        // reviews.
-        if grade.recalled() {
-            for earlier in graph.practices(topic_id, &attempt.question) {
-                let state = self.states.get_mut(earlier).expect("every topic has a state");
-                if state.learned {
-                    state.memory = Some(review(state.memory, Grade::Good, attempt.at)?);
-                }
-            }
-        }
         match &mut self.latest {
             Some((at, latest)) if latest == topic_id => *at = attempt.at,
             latest => *latest = Some((attempt.at, topic_id.clone())),
@@ -532,7 +440,6 @@ impl Replay {
                     question: pick_teach(&topic.questions, state.attempts, &state.passed),
                     kind: Kind::Teach,
                 },
-                refreshes: Vec::new(),
                 continuing: true,
             }));
         }
@@ -563,7 +470,6 @@ impl Replay {
                 recall: state.memory.map_or(0.0, |memory| recall_at(memory, now)),
                 depth: topic.depth,
                 order: topic.order.clone(),
-                refreshes: refreshes(graph, states, id, &question, now, target),
                 question,
             });
         }
@@ -575,16 +481,12 @@ impl Replay {
         {
             candidates.retain(|candidate| candidate.id != previous);
         }
+        // A due review comes before a new topic, so new topics never outrun
+        // the reviews they leave behind.
         candidates.sort_by(|left, right| {
-            right
-                .refreshes
-                .len()
-                .cmp(&left.refreshes.len())
-                .then_with(|| match (left.kind, right.kind) {
-                    (Kind::Teach, Kind::Review) => std::cmp::Ordering::Less,
-                    (Kind::Review, Kind::Teach) => std::cmp::Ordering::Greater,
-                    _ => std::cmp::Ordering::Equal,
-                })
+            let reviews_first = |kind: Kind| u8::from(kind == Kind::Teach);
+            reviews_first(left.kind)
+                .cmp(&reviews_first(right.kind))
                 .then_with(|| right.recall.total_cmp(&left.recall))
                 .then_with(|| by_authored_order(&left.order, &right.order))
                 .then_with(|| left.depth.cmp(&right.depth))
@@ -597,7 +499,6 @@ impl Replay {
                 question: chosen.question,
                 kind: chosen.kind,
             },
-            refreshes: chosen.refreshes,
             continuing: false,
         }))
     }
@@ -611,7 +512,6 @@ struct Candidate {
     recall: f32,
     depth: u32,
     order: Vec<u32>,
-    refreshes: Vec<String>,
 }
 
 /// The author's order. A topic the author numbered comes before one they did
@@ -659,28 +559,6 @@ fn recall_at(memory: Memory, now: u64) -> f32 {
 
 fn is_due(state: &TopicState, now: u64, target: f32) -> bool {
     state.learned && state.memory.is_some_and(|memory| recall_at(memory, now) <= target)
-}
-
-/// The due topics a recall on `topic` would review: itself, and each earlier
-/// topic it practices.
-fn refreshes(
-    graph: &Graph,
-    states: &BTreeMap<String, TopicState>,
-    topic: &str,
-    question: &str,
-    now: u64,
-    target: f32,
-) -> Vec<String> {
-    let mut lifted: BTreeSet<&str> = BTreeSet::new();
-    if is_due(&states[topic], now, target) {
-        lifted.insert(topic);
-    }
-    for earlier in graph.practices(topic, question) {
-        if is_due(&states[earlier], now, target) {
-            lifted.insert(earlier);
-        }
-    }
-    lifted.into_iter().map(str::to_string).collect()
 }
 
 /// A topic that has been started and is not learned yet.
@@ -776,26 +654,20 @@ mod tests {
 
     #[test]
     fn adding_an_attempt_is_the_same_as_replaying_the_log_with_it() {
-        let graph = Graph::new(
-            vec![
-                TopicSpec {
-                    id: "a".into(),
-                    requires: vec![],
-                    questions: vec!["a/1".into(), "a/2".into()],
-                    order: vec![],
-                },
-                TopicSpec {
-                    id: "b".into(),
-                    requires: vec!["a".into()],
-                    questions: vec!["b/1".into()],
-                    order: vec![],
-                },
-            ],
-            vec![PracticeSpec {
-                topic: "b".into(),
-                earlier: "a".into(),
-            }],
-        )
+        let graph = Graph::new(vec![
+            TopicSpec {
+                id: "a".into(),
+                requires: vec![],
+                questions: vec!["a/1".into(), "a/2".into()],
+                order: vec![],
+            },
+            TopicSpec {
+                id: "b".into(),
+                requires: vec!["a".into()],
+                questions: vec!["b/1".into()],
+                order: vec![],
+            },
+        ])
         .unwrap();
         let ratings = [
             Grade::Good,
@@ -840,13 +712,6 @@ mod tests {
         }
     }
 
-    fn practices(topic: &str, earlier: &str) -> PracticeSpec {
-        PracticeSpec {
-            topic: topic.to_string(),
-            earlier: earlier.to_string(),
-        }
-    }
-
     fn rated(question: &str, at: u64, grade: Grade) -> Attempt {
         Attempt::graded(at, question, grade)
     }
@@ -877,7 +742,7 @@ mod tests {
 
     #[test]
     fn stays_on_a_topic_until_three_successes_then_changes_topic() {
-        let graph = Graph::new(vec![topic("a", &[], &["a-q"]), topic("b", &[], &["b-q"])], vec![]).unwrap();
+        let graph = Graph::new(vec![topic("a", &[], &["a-q"]), topic("b", &[], &["b-q"])]).unwrap();
         let mut log = Vec::new();
         for step in 0..3 {
             let chosen = next_question(&graph, &log, 1_000 + step, 0.9).unwrap().unwrap();
@@ -896,14 +761,11 @@ mod tests {
 
     #[test]
     fn a_prerequisite_blocks_the_later_topic() {
-        let graph = Graph::new(
-            vec![
-                topic("eq", &[], &["eq-q"]),
-                topic("two", &["eq"], &["two-q"]),
-                topic("both", &["two", "eq"], &["both-q"]),
-            ],
-            vec![],
-        )
+        let graph = Graph::new(vec![
+            topic("eq", &[], &["eq-q"]),
+            topic("two", &["eq"], &["two-q"]),
+            topic("both", &["two", "eq"], &["both-q"]),
+        ])
         .unwrap();
         let mut log = learn("eq-q", 10);
         assert_eq!(next_question(&graph, &log, 20, 0.9).unwrap().unwrap().task.topic, "two");
@@ -916,7 +778,7 @@ mod tests {
 
     #[test]
     fn the_memory_is_the_fsrs_state_for_the_same_reviews() {
-        let graph = Graph::new(vec![topic("a", &[], &["q"])], vec![]).unwrap();
+        let graph = Graph::new(vec![topic("a", &[], &["q"])]).unwrap();
         // One Good, then a Hard two days later, by the library itself.
         let model = FSRS::default();
         let first = model.next_states_with_elapsed_days(None, 0.9, 0.0).unwrap().good.memory;
@@ -967,7 +829,7 @@ mod tests {
 
     #[test]
     fn a_single_success_does_not_learn_a_topic() {
-        let graph = Graph::new(vec![topic("a", &[], &["q"])], vec![]).unwrap();
+        let graph = Graph::new(vec![topic("a", &[], &["q"])]).unwrap();
         let seen = view(&graph, &[pass("q", 5)], 5, "a");
         assert!(!seen.learned);
         assert_eq!(seen.successes, 1);
@@ -978,7 +840,7 @@ mod tests {
 
     #[test]
     fn a_learned_topic_comes_due_when_recall_reaches_the_target() {
-        let graph = Graph::new(vec![topic("a", &[], &["q"])], vec![]).unwrap();
+        let graph = Graph::new(vec![topic("a", &[], &["q"])]).unwrap();
         let log = learn("q", 0);
         let soon = view(&graph, &log, 3_600, "a");
         assert!(soon.learned && !soon.due);
@@ -998,7 +860,7 @@ mod tests {
 
     #[test]
     fn an_early_review_grows_stability_less_than_an_on_time_review() {
-        let graph = Graph::new(vec![topic("a", &[], &["q"])], vec![]).unwrap();
+        let graph = Graph::new(vec![topic("a", &[], &["q"])]).unwrap();
         let base = learn("q", 0);
         let on_time = due_at(&graph, &base, "a");
         let stability = |at: u64| {
@@ -1011,7 +873,7 @@ mod tests {
 
     #[test]
     fn a_harder_rating_leaves_a_weaker_memory() {
-        let graph = Graph::new(vec![topic("a", &[], &["q"])], vec![]).unwrap();
+        let graph = Graph::new(vec![topic("a", &[], &["q"])]).unwrap();
         let base = learn("q", 0);
         let at = due_at(&graph, &base, "a");
         let after = |rating| {
@@ -1026,150 +888,12 @@ mod tests {
     }
 
     #[test]
-    fn a_recall_reviews_the_earlier_topics_it_practices() {
-        let graph = Graph::new(
-            vec![
-                topic("int", &[], &["int-q"]),
-                topic("eq", &["int"], &["eq-q"]),
-                topic("both", &["eq"], &["both-q"]),
-            ],
-            vec![practices("both", "eq"), practices("both", "int")],
-        )
-        .unwrap();
-        let mut log = learn("int-q", 0);
-        log.extend(learn("eq-q", 10));
-        log.extend(learn("both-q", 20));
-        let now = due_at(&graph, &log, "int").max(due_at(&graph, &log, "both"));
-        for id in ["int", "eq", "both"] {
-            assert!(view(&graph, &log, now, id).due, "{id}");
-        }
-        // The last attempt was on `both`, so it is set aside once. Then it is
-        // the review that covers all three.
-        log.push(pass("int-q", now));
-        let chosen = next_question(&graph, &log, now + 1, 0.9).unwrap().unwrap();
-        assert_eq!(chosen.task.topic, "both");
-        // `int` was reviewed a moment ago, so only two are still due.
-        assert_eq!(chosen.refreshes, vec!["both", "eq"]);
-        log.push(pass("both-q", now + 1));
-        for id in ["int", "eq", "both"] {
-            let seen = view(&graph, &log, now + 2, id);
-            assert!(!seen.due, "{id}");
-        }
-        assert_eq!(view(&graph, &log, now + 2, "eq").memory.unwrap().last, now + 1);
-        assert_eq!(view(&graph, &log, now + 2, "int").memory.unwrap().last, now + 1);
-    }
-
-    #[test]
-    fn a_question_that_practises_a_topic_reviews_it_and_its_siblings_do_not() {
-        // Only b/2 uses a. b/1 does not.
-        let graph = Graph::new(
-            vec![topic("a", &[], &["a/1"]), topic("b", &["a"], &["b/1", "b/2"])],
-            vec![],
-        )
-        .unwrap()
-        .with_question_practice(vec![("b/2".into(), "a".into())])
-        .unwrap();
-        let log = learn("a/1", 0);
-        let due = due_at(&graph, &log, "a");
-        let after = |question: &str| {
-            let mut log = log.clone();
-            log.push(pass(question, due));
-            view(&graph, &log, due + 1, "a").memory.unwrap().last
-        };
-        assert_eq!(after("b/2"), due, "b/2 practises a, so a recall on it reviews a");
-        assert!(after("b/1") < due, "b/1 does not practise a");
-        // The refresh count is for the question that would be asked.
-        assert!(
-            Graph::new(vec![topic("a", &[], &["a/1"])], vec![])
-                .unwrap()
-                .with_question_practice(vec![("a/1".into(), "a".into())])
-                .is_err()
-        );
-    }
-
-    #[test]
-    fn a_practice_edge_does_not_carry_on_through_another() {
-        let graph = Graph::new(
-            vec![
-                topic("int", &[], &["int-q"]),
-                topic("eq", &[], &["eq-q"]),
-                topic("both", &[], &["both-q"]),
-            ],
-            vec![practices("both", "eq"), practices("eq", "int")],
-        )
-        .unwrap();
-        let mut log = learn("int-q", 0);
-        log.extend(learn("eq-q", 10));
-        let before = view(&graph, &log, 20, "int").memory.unwrap();
-        log.extend(learn("both-q", 30));
-        assert_eq!(view(&graph, &log, 40, "int").memory.unwrap(), before);
-        assert_eq!(view(&graph, &log, 40, "eq").memory.unwrap().last, 32);
-    }
-
-    #[test]
-    fn practice_is_an_ordinary_review_and_three_in_a_row_are_not_three_spaced_ones() {
-        let graph = Graph::new(
-            vec![
-                topic("eq", &[], &["e1", "e2", "e3"]),
-                topic("both", &["eq"], &["b1", "b2", "b3"]),
-            ],
-            vec![practices("both", "eq")],
-        )
-        .unwrap();
-        let base = vec![pass("e1", 0), pass("e2", 1), pass("e3", 2)];
-        let at = due_at(&graph, &base, "eq");
-        let stability = |log: &[Attempt]| view(&graph, log, at + 100, "eq").memory.unwrap().stability;
-        let mut taught = base.clone();
-        taught.extend([pass("b1", at), pass("b2", at + 20), pass("b3", at + 40)]);
-        let mut reviewed = base.clone();
-        reviewed.extend([pass("e1", at), pass("e2", at + 20), pass("e3", at + 40)]);
-        let mut once = base.clone();
-        once.push(pass("e1", at));
-        // Teaching the later topic did to `eq` what reviewing `eq` would have.
-        assert_eq!(stability(&taught), stability(&reviewed));
-        // The second and third, seconds later, add little to the first.
-        assert!(
-            stability(&taught) < stability(&once) * 1.5,
-            "{} {}",
-            stability(&taught),
-            stability(&once)
-        );
-        assert!(stability(&once) > stability(&base) * 1.5);
-    }
-
-    #[test]
-    fn a_miss_reviews_nothing_else_and_practice_does_not_teach() {
-        let graph = Graph::new(
-            vec![
-                topic("eq", &[], &["eq-q"]),
-                topic("both", &[], &["both-q"]),
-                topic("new", &[], &["new-q"]),
-            ],
-            vec![practices("both", "eq"), practices("both", "new")],
-        )
-        .unwrap();
-        let base = learn("eq-q", 0);
-        let before = view(&graph, &base, 50, "eq").memory.unwrap();
-        let mut missed = base.clone();
-        missed.push(fail("both-q", 50));
-        assert_eq!(view(&graph, &missed, 50, "eq").memory.unwrap(), before);
-        // A recall on `both` does not give `new` a memory: it was never taught.
-        let mut log = base;
-        log.extend(learn("both-q", 60));
-        let seen = view(&graph, &log, 70, "new");
-        assert!(!seen.learned && seen.memory.is_none());
-    }
-
-    #[test]
     fn nearer_the_target_is_reviewed_before_a_collapsed_topic() {
-        let graph = Graph::new(
-            vec![
-                topic("fresh", &[], &["fresh-q"]),
-                topic("old", &[], &["old-q"]),
-                topic("other", &[], &["other-q"]),
-            ],
-            vec![],
-        )
+        let graph = Graph::new(vec![
+            topic("fresh", &[], &["fresh-q"]),
+            topic("old", &[], &["old-q"]),
+            topic("other", &[], &["other-q"]),
+        ])
         .unwrap();
         let mut log = learn("old-q", 0);
         log.extend(learn("fresh-q", 60 * DAY));
@@ -1186,7 +910,7 @@ mod tests {
 
     #[test]
     fn three_different_questions_learn_the_topic() {
-        let graph = Graph::new(vec![topic("a", &[], &["q1", "q2", "q3"])], vec![]).unwrap();
+        let graph = Graph::new(vec![topic("a", &[], &["q1", "q2", "q3"])]).unwrap();
         let log = vec![pass("q1", 1), rated("q2", 2, Grade::Hard), rated("q3", 3, Grade::Easy)];
         let seen = view(&graph, &log, 4, "a");
         assert_eq!(seen.successes, 3);
@@ -1195,7 +919,7 @@ mod tests {
 
     #[test]
     fn a_miss_takes_back_the_latest_counted_success() {
-        let graph = Graph::new(vec![topic("a", &[], &["q1", "q2", "q3"])], vec![]).unwrap();
+        let graph = Graph::new(vec![topic("a", &[], &["q1", "q2", "q3"])]).unwrap();
         let mut log = vec![pass("q1", 1), pass("q2", 2), fail("q3", 3)];
         let seen = view(&graph, &log, 4, "a");
         assert_eq!((seen.successes, seen.attempts), (1, 3));
@@ -1213,7 +937,7 @@ mod tests {
 
     #[test]
     fn repeating_one_question_does_not_learn_a_topic_with_others() {
-        let graph = Graph::new(vec![topic("a", &[], &["q1", "q2", "q3"])], vec![]).unwrap();
+        let graph = Graph::new(vec![topic("a", &[], &["q1", "q2", "q3"])]).unwrap();
         let log = vec![pass("q1", 1), pass("q1", 2), pass("q1", 3), pass("q1", 4)];
         let seen = view(&graph, &log, 5, "a");
         assert_eq!(seen.successes, 1);
@@ -1224,33 +948,20 @@ mod tests {
             "q2"
         );
         // With two questions, a repeat counts once both have a success.
-        let graph = Graph::new(vec![topic("a", &[], &["q1", "q2"])], vec![]).unwrap();
+        let graph = Graph::new(vec![topic("a", &[], &["q1", "q2"])]).unwrap();
         let log = vec![pass("q1", 1), pass("q2", 2), pass("q1", 3)];
         assert!(view(&graph, &log, 4, "a").learned);
     }
 
     #[test]
     fn cycles_are_rejected() {
-        assert!(Graph::new(vec![topic("a", &["b"], &["aq"]), topic("b", &["a"], &["bq"])], vec![]).is_err());
-        assert!(
-            Graph::new(
-                vec![topic("a", &[], &["aq"]), topic("b", &[], &["bq"])],
-                vec![practices("a", "b"), practices("b", "a")],
-            )
-            .is_err()
-        );
-        assert!(
-            Graph::new(
-                vec![topic("a", &[], &["aq"]), topic("b", &[], &["bq"])],
-                vec![practices("a", "b"), practices("a", "b")]
-            )
-            .is_err()
-        );
+        assert!(Graph::new(vec![topic("a", &["b"], &["aq"]), topic("b", &["a"], &["bq"])]).is_err());
+        assert!(Graph::new(vec![topic("a", &["a"], &["aq"])]).is_err());
     }
 
     #[test]
     fn the_same_log_always_picks_the_same_question() {
-        let graph = Graph::new(vec![topic("a", &[], &["q1", "q2", "q3"])], vec![]).unwrap();
+        let graph = Graph::new(vec![topic("a", &[], &["q1", "q2", "q3"])]).unwrap();
         let log = vec![pass("q1", 1)];
         let first = next_question(&graph, &log, 10, 0.9).unwrap();
         assert_eq!(first, next_question(&graph, &log, 10, 0.9).unwrap());
@@ -1259,7 +970,7 @@ mod tests {
 
     #[test]
     fn the_same_attempts_in_any_order_pick_the_same_topic() {
-        let graph = Graph::new(vec![topic("a", &[], &["a-q"]), topic("b", &[], &["b-q"])], vec![]).unwrap();
+        let graph = Graph::new(vec![topic("a", &[], &["a-q"]), topic("b", &[], &["b-q"])]).unwrap();
         let mut log = learn("a-q", 0);
         log.extend(learn("b-q", 10));
         let now = due_at(&graph, &log, "b");
@@ -1305,11 +1016,7 @@ mod tests {
 
     #[test]
     fn a_faded_prerequisite_still_leaves_the_next_topic_ready() {
-        let graph = Graph::new(
-            vec![topic("eq", &[], &["eq-q"]), topic("next", &["eq"], &["next-q"])],
-            vec![],
-        )
-        .unwrap();
+        let graph = Graph::new(vec![topic("eq", &[], &["eq-q"]), topic("next", &["eq"], &["next-q"])]).unwrap();
         let log = learn("eq-q", 0);
         let now = due_at(&graph, &log, "eq");
         assert!(view(&graph, &log, now, "eq").due);
@@ -1320,20 +1027,19 @@ mod tests {
 
     #[test]
     fn an_unfinished_topic_is_continued_ahead_of_a_due_review() {
-        let graph = Graph::new(vec![topic("a", &[], &["a-q"]), topic("b", &[], &["b-q"])], vec![]).unwrap();
+        let graph = Graph::new(vec![topic("a", &[], &["a-q"]), topic("b", &[], &["b-q"])]).unwrap();
         let mut log = learn("b-q", 0);
         log.push(pass("a-q", 10));
         let now = due_at(&graph, &learn("b-q", 0), "b");
         let chosen = next_question(&graph, &log, now, 0.9).unwrap().unwrap();
         assert_eq!(chosen.task.topic, "a");
         assert!(chosen.continuing);
-        assert!(chosen.refreshes.is_empty());
         assert!(view(&graph, &log, now, "b").due);
     }
 
     #[test]
     fn the_retention_target_does_not_change_memory() {
-        let graph = Graph::new(vec![topic("a", &[], &["q"])], vec![]).unwrap();
+        let graph = Graph::new(vec![topic("a", &[], &["q"])]).unwrap();
         let log = learn("q", 0);
         let low = progress(&graph, &log, 100, 0.5).unwrap();
         let high = progress(&graph, &log, 100, 0.99).unwrap();
@@ -1343,8 +1049,8 @@ mod tests {
 
     #[test]
     fn a_topic_without_questions_and_a_duplicate_question_are_rejected() {
-        assert!(Graph::new(vec![topic("a", &[], &[])], vec![]).is_err());
-        assert!(Graph::new(vec![topic("a", &[], &["q"]), topic("b", &[], &["q"])], vec![]).is_err());
+        assert!(Graph::new(vec![topic("a", &[], &[])]).is_err());
+        assert!(Graph::new(vec![topic("a", &[], &["q"]), topic("b", &[], &["q"])]).is_err());
     }
 
     #[test]
@@ -1354,30 +1060,24 @@ mod tests {
             ..topic(id, &[], &[&format!("{id}-q")])
         };
         // By name alone `apples` would come first. The author put it second.
-        let graph = Graph::new(
-            vec![
-                numbered("apples", &[2]),
-                numbered("zebras", &[1]),
-                numbered("loose", &[]),
-            ],
-            vec![],
-        )
+        let graph = Graph::new(vec![
+            numbered("apples", &[2]),
+            numbered("zebras", &[1]),
+            numbered("loose", &[]),
+        ])
         .unwrap();
         assert_eq!(
             next_question(&graph, &[], 10, 0.9).unwrap().unwrap().task.topic,
             "zebras"
         );
         // A prerequisite still wins over a number.
-        let graph = Graph::new(
-            vec![
-                TopicSpec {
-                    order: vec![1],
-                    ..topic("late", &["early"], &["late-q"])
-                },
-                numbered("early", &[2]),
-            ],
-            vec![],
-        )
+        let graph = Graph::new(vec![
+            TopicSpec {
+                order: vec![1],
+                ..topic("late", &["early"], &["late-q"])
+            },
+            numbered("early", &[2]),
+        ])
         .unwrap();
         assert_eq!(
             next_question(&graph, &[], 10, 0.9).unwrap().unwrap().task.topic,

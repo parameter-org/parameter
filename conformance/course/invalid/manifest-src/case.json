@@ -1,0 +1,7 @@
+{
+  "about": "The source folder is always src/: there is no src key.",
+  "course": "course",
+  "error_in": [
+    "parameter.toml"
+  ]
+}

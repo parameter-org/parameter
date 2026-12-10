@@ -32,7 +32,7 @@ src/
         Pick.tsx                    a file only this question uses
 ```
 
-Everything else is the author's to arrange: folders nest freely, and any other file can sit beside the content. A number in front of a folder orders it and is not part of its name. A folder that starts with `_` is a draft, and is not in the course. Links are ordinary relative paths, and `@course/` is `src/`. Several courses can share a repository as a workspace, the way crates do in Cargo.
+Everything else is the author's to arrange: folders nest freely, and any other file can sit beside the content. A number in front of a folder orders it and is not part of its name. A folder that starts with `_` is a draft, and is not in the course. Links are ordinary relative paths, and `@course/` is `src/`. A repository can hold several courses: a command run in a folder that is not a course works on every course below it.
 
 ```mdx
 +++
@@ -52,12 +52,12 @@ cargo install --path crates/parameter-cli    once: installs `parameter`
 parameter new music-theory      a new course that passes every check
 parameter check                 the folder, the headers, the types, then build and render every lesson
 parameter build                 write the course to dist/, for any player to load
-parameter list                  the courses in a workspace
+parameter list                  the courses below a folder
 ```
 
-Building and rendering lessons needs Node 20 or later. The command carries the MDX compiler itself, so nothing from npm is needed. `parameter check examples` checks both example courses, which are a workspace.
+Building and rendering lessons needs Node 20 or later. The command carries the MDX compiler itself, so nothing from npm is needed. `parameter check examples` checks both example courses.
 
-[Your first course](docs/src/content/docs/course/first-course.md) writes one from nothing, and [the parameter command](docs/src/content/docs/course/cli.md) describes every command. The rules are in one place, [Course format 5](docs/src/content/docs/spec/course-format.md).
+[Your first course](docs/src/content/docs/course/first-course.md) writes one from nothing, and [the parameter command](docs/src/content/docs/course/cli.md) describes every command. The rules are in one place, [Course format 6](docs/src/content/docs/spec/course-format.md).
 
 Progress is one log per course, one line per answered question with its result, kept in the app's own data folder and not in the course. It is specified in [Attempt log 2](docs/src/content/docs/spec/attempt-log.md).
 
@@ -78,8 +78,8 @@ npm run check:app               start the real app, choose a course, go through 
 
 `npm run docs` serves the docs site in `docs/`.
 
-- [Writing a course](docs/src/content/docs/course/first-course.md): a walkthrough, then the command, components, workspaces, and the checks.
-- [Specifications](docs/src/content/docs/spec/index.md): Course format 5, Player API 2, and Attempt log 2, which any tool can implement, and the conformance suite that checks it.
+- [Writing a course](docs/src/content/docs/course/first-course.md): a walkthrough, then the command, components, and the checks.
+- [Specifications](docs/src/content/docs/spec/index.md): Course format 6, Player API 3, and Attempt log 2, which any tool can implement, and the conformance suite that checks it.
 - [Using the app](docs/src/content/docs/study/using.md): keys, labels, retention, and where progress is kept.
 - [Scheduling](docs/src/content/docs/study/scheduling.md): how the next question is chosen, and why.
 - [Limits and what is next](docs/src/content/docs/limits.md): what is not built.

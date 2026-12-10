@@ -86,7 +86,6 @@ export function scheduleNote(card: AskCard, topics: TopicCard[]): string {
   const outcome = card.outcome;
   if (!outcome?.logged) return "";
   const { passes } = card.step;
-  const titleOf = (id: string) => topics.find((topic) => topic.id === id)?.title ?? id;
   const due = card.settled ? (topics.find((topic) => topic.id === card.step.topic)?.dueInDays ?? null) : null;
   const recalled = outcome.passed === true;
   let note = "";
@@ -104,7 +103,5 @@ export function scheduleNote(card: AskCard, topics: TopicCard[]): string {
   } else if (due != null) {
     note = due > 0 ? `Next review ${dueIn(due)}.` : "Still due. It will come around again.";
   }
-  const others = card.step.refreshes.filter((id) => id !== card.step.topic);
-  if (others.length && recalled) note += ` Also reviews ${others.map(titleOf).join(", ")}.`;
   return note.trim();
 }

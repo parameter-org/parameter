@@ -36,15 +36,10 @@ pub struct Topic {
     /// The order numbers on the path, outermost first. A directory with no
     /// number sorts after its numbered siblings.
     pub order: Vec<u32>,
-    /// Names this topic used to have. An attempt logged under one still counts.
-    pub aliases: Vec<String>,
     pub title: String,
     /// The topics this one builds on. A study tool does not teach this topic
     /// before them.
     pub requires: Vec<String>,
-    /// The topics that answering a question here exercises. What an answer
-    /// here counts for them is each study tool's to decide.
-    pub practice: Vec<String>,
     /// The lesson: the MDX body of the topic file.
     pub lesson: String,
 }
@@ -69,9 +64,6 @@ pub struct Question {
     /// The score, from 0 to 1, at which an answer has passed. Full marks
     /// unless the check says otherwise.
     pub pass: f64,
-    /// Topics this question exercises, besides its own and the ones its
-    /// topic's `practice` names.
-    pub practice: Vec<String>,
 }
 
 /// How a question is graded. [`crate::check`] says what each kind means.
@@ -94,21 +86,13 @@ struct TopicToml {
     #[serde(default)]
     title: Option<String>,
     #[serde(default)]
-    aliases: Vec<String>,
-    #[serde(default)]
     requires: Vec<String>,
-    /// Names of earlier topics that every question here exercises.
-    #[serde(default)]
-    practice: Vec<String>,
 }
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct QuestionToml {
     check: CheckToml,
-    /// Topics this question exercises, besides the ones its topic names.
-    #[serde(default)]
-    practice: Vec<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -152,16 +136,6 @@ pub fn load_topic(id: &str, text: &str) -> Result<Topic, Error> {
     let (header, body) = split_header(text).map_err(|error| err(format!("topic `{id}`: {error}")))?;
     let parsed: TopicToml = toml::from_str(header)
         .map_err(|error| err(format!("topic `{id}` has a header that is not a topic record: {error}")))?;
-    let mut aliases = Vec::new();
-    for alias in parsed.aliases {
-        if !valid_id(&alias) {
-            return Err(err(format!("topic `{id}` has an unusable alias")));
-        }
-        if alias == id || aliases.contains(&alias) {
-            return Err(err(format!("topic `{id}` lists alias `{alias}` twice")));
-        }
-        aliases.push(alias);
-    }
     let mut requires = Vec::new();
     for req in parsed.requires {
         let req = req.trim();
@@ -173,17 +147,6 @@ pub fn load_topic(id: &str, text: &str) -> Result<Topic, Error> {
         }
         requires.push(req.to_string());
     }
-    let mut practice = Vec::new();
-    for earlier in parsed.practice {
-        let earlier = earlier.trim();
-        if !valid_id(earlier) {
-            return Err(err(format!("topic `{id}` has an unusable practice line")));
-        }
-        if practice.iter().any(|existing: &String| existing == earlier) {
-            return Err(err(format!("topic `{id}` practices `{earlier}` twice")));
-        }
-        practice.push(earlier.to_string());
-    }
     let title = parsed
         .title
         .map(|title| title.trim().to_string())
@@ -193,10 +156,8 @@ pub fn load_topic(id: &str, text: &str) -> Result<Topic, Error> {
         id: id.to_string(),
         dir: String::new(),
         order: Vec::new(),
-        aliases,
         title,
         requires,
-        practice,
         lesson: body.trim().to_string(),
     })
 }
@@ -243,19 +204,7 @@ pub fn read_question(id: &str, text: &str) -> QuestionRead {
             .filter(|pass| *pass > 0.0 && *pass <= 1.0)
             .ok_or_else(|| format!("question `{id}` has a `pass` that is not a number above 0 and at most 1")),
     };
-    let mut practice = Vec::new();
-    let mut list_problems = Vec::new();
-    for name in parsed.practice {
-        if !valid_id(&name) || practice.contains(&name) {
-            list_problems.push(format!(
-                "question `{id}` has `{name}` in `practice` more than once, or it is not a name"
-            ));
-        } else {
-            practice.push(name);
-        }
-    }
     let (check, mut problems) = read_check(id, parsed.check);
-    problems.extend(list_problems);
     let pass = match pass {
         Ok(pass) => pass,
         Err(problem) => {
@@ -273,7 +222,6 @@ pub fn read_question(id: &str, text: &str) -> QuestionRead {
         prompt,
         check,
         pass,
-        practice,
     });
     QuestionRead { file, problems }
 }
@@ -419,32 +367,28 @@ fn last_quoted(line: &str) -> Option<String> {
     Some(inner[start + 1..].to_string())
 }
 
-/// A file or directory name, split into its order number and its name.
-/// `02-one-step` is `(Some(2), "one-step")`. A name with no number, or that
-/// is only a number, is itself: `01` stays `01`.
+/// A folder's name, split into its order number and its name. A leading
+/// number and `-` order the folder and are not part of its name:
+/// `02-one-step` is `(Some(2), "one-step")`. A name that is only a number
+/// is its own number too: `10` is `(Some(10), "10")`, so it comes after `2`.
 pub fn ordered_name(name: &str) -> (Option<u32>, &str) {
     let digits = name.chars().take_while(char::is_ascii_digit).count();
-    let rest = &name[digits..];
-    let Some(stripped) = rest.strip_prefix('-').or_else(|| rest.strip_prefix('_')) else {
+    if digits == 0 {
         return (None, name);
-    };
-    match (digits > 0 && !stripped.is_empty(), name[..digits].parse()) {
-        (true, Ok(number)) => (Some(number), stripped),
+    }
+    if digits == name.len() {
+        return (name.parse().ok(), name);
+    }
+    match name[digits..].strip_prefix('-') {
+        Some(rest) if !rest.is_empty() => (name[..digits].parse().ok(), rest),
         _ => (None, name),
     }
 }
 
+/// A topic's or a question's name: parts joined with `/`, each lowercase
+/// letters, digits, and `-`.
 pub fn valid_id(id: &str) -> bool {
-    if id.is_empty() || id.starts_with('/') || id.ends_with('/') {
-        return false;
-    }
-    id.split('/').all(|part| {
-        !part.is_empty()
-            && part != "."
-            && part != ".."
-            && !part.contains('\\')
-            && !part.chars().any(|c| c.is_whitespace() || c == ':')
-    })
+    id.split('/').all(crate::manifest::valid_part)
 }
 
 pub fn equivalent(given: &str, expected: &str) -> bool {
@@ -497,13 +441,11 @@ mod tests {
     fn a_topic_keeps_its_edges_and_its_lesson() {
         let parsed = load_topic(
             "one-step",
-            "+++\ntitle = \" One step \"\naliases = [\"single-step\"]\nrequires = [\"equality\", \"integers\"]\npractice = [\"equality\"]\n+++\n\nUndo it.\n",
+            "+++\ntitle = \" One step \"\nrequires = [\"equality\", \"integers\"]\n+++\n\nUndo it.\n",
         )
         .unwrap();
         assert_eq!(parsed.title, "One step");
-        assert_eq!(parsed.aliases, vec!["single-step"]);
         assert_eq!(parsed.requires, vec!["equality", "integers"]);
-        assert_eq!(parsed.practice, vec!["equality"]);
         assert_eq!(parsed.lesson, "Undo it.");
 
         let bare = load_topic("integers", "Add them.\n").unwrap();
@@ -511,11 +453,10 @@ mod tests {
         assert!(bare.requires.is_empty());
 
         for refused in [
-            "practice = { equality = \"most\" }",
-            "practice = [\"equality\", \"equality\"]",
+            "practice = [\"equality\"]",
             "aliases = [\"one-step\"]",
-            "aliases = [\"a b\"]",
             "requires = [\"equality\", \"equality\"]",
+            "requires = [\"Equality\"]",
             "uuid = \"00000000-0000-4000-8000-0000000000c1\"",
             "lesson = \"lesson.md\"",
         ] {
@@ -610,9 +551,10 @@ mod tests {
     #[test]
     fn an_order_number_is_not_part_of_the_name() {
         assert_eq!(ordered_name("02-one-step"), (Some(2), "one-step"));
-        assert_eq!(ordered_name("10_frame"), (Some(10), "frame"));
+        assert_eq!(ordered_name("10_frame"), (None, "10_frame"));
         assert_eq!(ordered_name("one-step"), (None, "one-step"));
-        assert_eq!(ordered_name("01"), (None, "01"));
+        assert_eq!(ordered_name("01"), (Some(1), "01"));
+        assert_eq!(ordered_name("10"), (Some(10), "10"));
         assert_eq!(ordered_name("3-"), (None, "3-"));
         assert_eq!(ordered_name("-x"), (None, "-x"));
     }

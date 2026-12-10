@@ -3,7 +3,7 @@ title: Checking a course
 description: What parameter check does, and every error and warning it reports.
 ---
 
-`parameter check` finds every problem in a course before a learner meets it. Run it in a course, or at the root of a workspace for every course in it. [The parameter command](/course/cli/) says how to install it.
+`parameter check` finds every problem in a course before a learner meets it. Run it in a course, or in a folder of courses for every course below it. [The parameter command](/course/cli/) says how to install it.
 
 ```
 parameter check
@@ -27,7 +27,7 @@ The pass keeps going after a problem, so one bad file does not hide the next.
 
 ## What it reports
 
-Every error and warning `parameter check` gives is one that [Course format 5](/spec/course-format/#8-errors-and-warnings) names: the specification is the list. Each is reported with the file it is in, from where you ran the command, and with the line and column when there is one:
+Every error and warning `parameter check` gives is one that [Course format 6](/spec/course-format/#8-errors-and-warnings) names: the specification is the list. Each is reported with the file it is in, from where you ran the command, and with the line and column when there is one:
 
 ```
 error: TS2322: Type 'string' is not assignable to type 'number'. (line 3, column 9)

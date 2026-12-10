@@ -1,5 +1,5 @@
 {
-  "format": 5,
+  "format": 6,
   "name": "conformance/minimal",
   "title": "Minimal",
   "description": "",
@@ -11,15 +11,12 @@
       "name": "a",
       "title": "a",
       "requires": [],
-      "practice": [],
-      "aliases": [],
       "order": [],
       "lesson": "src/a/topic.mdx.js",
       "questions": [
         {
           "name": "a/q",
           "prompt": "src/a/q/question.mdx.js",
-          "practice": [],
           "check": {
             "kind": "exact",
             "accept": [

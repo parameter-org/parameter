@@ -17,7 +17,7 @@ The study side depends on the course side, never the reverse. The one value betw
 
 | Path | What it is |
 | --- | --- |
-| `crates/parameter-course/src/manifest.rs` | `parameter.toml`: the `[course]` table, workspaces and their members, values shared with `key.workspace = true`, and `Project::discover`, which walks up to the manifest. |
+| `crates/parameter-course/src/manifest.rs` | `parameter.toml`: the `[course]` table, the name rules, `find_course`, which walks up to a manifest, and `find_courses`, which finds every course below a folder. |
 | `crates/parameter-course/src/parse.rs`, `files.rs` | Headers, names, the kinds of file a course may hold, and the link rules, including `resolve_import`. `@course/` is the source folder. |
 | `crates/parameter-course/src/sources.rs` | Every MDX file a course has to compile. |
 | `crates/parameter-course/src/validate.rs`, `graph.rs` | The one pass over a folder, and the check of the edges between topics. |
@@ -31,7 +31,7 @@ The study side depends on the course side, never the reverse. The one value betw
 | `packages/course/toolkit.ts` | The JavaScript half of `parameter`: compiling MDX and rendering built lessons in Node. Bundled into the binary. |
 | `packages/course/build-cli-assets.mjs` | `npm run build:cli-assets`: bundles the toolkit and copies `parameter.d.ts` into `crates/parameter-cli/assets`. |
 | `packages/course/parameter.d.ts` | The one description of the `parameter` module a course imports. |
-| `examples` | A workspace of two courses, `intervals` and `equations`. The app ships them. |
+| `examples` | Two courses, `intervals` and `equations`. The app ships them. |
 
 **Studying**
 
@@ -56,7 +56,7 @@ The rules that other programs depend on are in three specifications, under `docs
 
 | Rule | Page, under `docs/src/content/docs/` | Code |
 | --- | --- | --- |
-| The folder, `parameter.toml`, workspaces, names, order, headers, edges on topics and questions, results and grading, links, every error and warning | `spec/course-format.md` | `manifest.rs`, `parse.rs`, `files.rs`, `validate.rs`, `graph.rs`, `check.rs`, `packages/course/mdx.ts` |
+| The folder, `parameter.toml`, names, order, headers, `requires`, results and grading, links, every error and warning | `spec/course-format.md` | `manifest.rs`, `parse.rs`, `files.rs`, `validate.rs`, `graph.rs`, `check.rs`, `packages/course/mdx.ts` |
 | The `parameter` module, what a player provides, showing and styling a body, a built course and `course.json` | `spec/player-api.md` | `packages/course/parameter.d.ts`, `src/runtime.ts`, `src/links.ts`, `src/app.css`, `parameter-compiler/src/dist.rs` |
 | The attempt log: a line, reading, joining a line to the course | `spec/attempt-log.md` | `parameter-study/src/log.rs`, `session.rs` |
 | Every command and flag of `parameter`, its output, and its exit status | `course/cli.md` | `parameter-cli` |
@@ -96,13 +96,13 @@ The conformance suite in `conformance/` runs inside `cargo test --workspace`. `c
 - **Two systems, one direction.** The study side depends on the course side through `Course`, and never the reverse. `parameter-course` does not depend on `fsrs`.
 - **The course side is three crates.** `parameter-course` is the model and stays light. `parameter-compiler` holds everything that needs oxc. `parameter-cli` is the binary, so command-line dependencies never reach a library. TypeScript generation is the `ts` feature, which only the app turns on.
 - **The workspace sets the version, edition, licence, shared dependencies, and lints** in the root `Cargo.toml`. A crate takes them with `.workspace = true`. A crate's folder has the crate's name.
-- **The formats are the product, and the programs are one implementation of them.** The course format, the player API, and the attempt log are specified and versioned. The scheduler is not part of the standard. A question reports a **result**, a score from 0 to 1 and whether it reached the question's `pass` mark, and never a memory model's grade: Parameter's scheduler turns a result into an FSRS grade itself, in `Grade::of`. Edges are facts about content, on a topic or on one question: what a study tool does with them is the tool's.
+- **The formats are the product, and the programs are one implementation of them.** The course format, the player API, and the attempt log are specified and versioned. The scheduler is not part of the standard. A question reports a **result**, a score from 0 to 1 and whether it reached the question's `pass` mark, and never a memory model's grade: Parameter's scheduler turns a result into an FSRS grade itself, in `Grade::of`. `requires` is a fact about content: a study tool does not teach a topic before what it requires, and anything else it does with the graph is its own.
 - **No backward compatibility for old courses.** The format is `3`. Change it without a migration.
 - **Course code is fully trusted.** There is no sandbox, on purpose.
 - **Headers are TOML.**
 - **Topics are linked by name, which is the path, and not by an id in the file.**
 - **Edges live in the topic file.**
-- **A course is `parameter.toml` and `src/`, like a crate.** The manifest names the course with a required `name`. `src` is the default source folder and can be changed with one key. Several courses share a repository as a workspace, as in Cargo.
+- **A course is `parameter.toml` and `src/`, like a crate, and the spec is kept small.** The manifest is one `[course]` table with a required `name`. `src/` is fixed. `requires` is the only edge. On 2026-12-09 the user dropped `practice` edges (they made courses harder to write), `aliases`, workspaces, and the `src` setting: do not add them back without being asked. They are on `limits.md` with what would bring them back.
 - **Content is found by file name, the way a site builder finds pages.** A folder with `topic.mdx` is a topic and a folder below it with `question.mdx` is a question, at any depth. The only layout rules are: no topic inside a topic, no question or topic inside a question, and a question is inside a topic. Do not add a required folder or a second form.
 - **The newest stable Rust is fine.**
 - **The scheduler is deterministic, and memory is FSRS's alone.** Do not add a formula for memory or a random source.

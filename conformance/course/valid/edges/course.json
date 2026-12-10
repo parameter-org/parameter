@@ -1,5 +1,5 @@
 {
-  "format": 5,
+  "format": 6,
   "name": "conformance/edges",
   "title": "Edges",
   "description": "",
@@ -13,8 +13,6 @@
       "requires": [
         "integers"
       ],
-      "practice": [],
-      "aliases": [],
       "order": [
         2
       ],
@@ -23,7 +21,6 @@
         {
           "name": "equality/q",
           "prompt": "src/02-equality/q/question.mdx.js",
-          "practice": [],
           "check": {
             "kind": "choice",
             "choices": [
@@ -40,8 +37,6 @@
       "name": "integers",
       "title": "integers",
       "requires": [],
-      "practice": [],
-      "aliases": [],
       "order": [
         1
       ],
@@ -50,7 +45,6 @@
         {
           "name": "integers/q",
           "prompt": "src/01-integers/q/question.mdx.js",
-          "practice": [],
           "check": {
             "kind": "exact",
             "accept": [
@@ -68,12 +62,6 @@
         "equality",
         "integers"
       ],
-      "practice": [
-        "equality"
-      ],
-      "aliases": [
-        "single-step"
-      ],
       "order": [
         3
       ],
@@ -82,7 +70,6 @@
         {
           "name": "one-step/explain",
           "prompt": "src/03-one-step/explain/question.mdx.js",
-          "practice": [],
           "check": {
             "kind": "self",
             "criterion": "Undo it on both sides.",
@@ -92,9 +79,6 @@
         {
           "name": "one-step/negative",
           "prompt": "src/03-one-step/negative/question.mdx.js",
-          "practice": [
-            "integers"
-          ],
           "check": {
             "kind": "exact",
             "accept": [
@@ -106,7 +90,6 @@
         {
           "name": "one-step/tap",
           "prompt": "src/03-one-step/tap/question.mdx.js",
-          "practice": [],
           "check": {
             "kind": "custom",
             "pass": 1.0

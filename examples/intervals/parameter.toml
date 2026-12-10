@@ -2,6 +2,6 @@
 name = "parameter/intervals"
 title = "Intervals"
 description = "Hearing and naming the octave and the perfect fifth."
-format.workspace = true
-authors.workspace = true
-license.workspace = true
+format = 6
+authors = ["The Parameter contributors"]
+license = "MIT"

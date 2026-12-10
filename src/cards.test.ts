@@ -12,7 +12,6 @@ const step: Step = {
   questionId: "fifth/01",
   promptPath: "src/fifth/01/question.mdx",
   check: { kind: "exact" },
-  refreshes: [],
   successes: 1,
   attempts: 1,
   passes: 3,
@@ -66,8 +65,6 @@ test("the note says what the attempt did to the schedule", () => {
   expect(scheduleNote(answered({}, { score: 0, passed: false, correct: false }), topics)).toBe(
     "A miss takes back one correct answer.",
   );
-  expect(scheduleNote(answered({ kind: "review", refreshes: ["fifth", "octave"] }, {}), topics)).toBe(
-    "Next review in about 2 days. Also reviews The octave.",
-  );
+  expect(scheduleNote(answered({ kind: "review" }, {}), topics)).toBe("Next review in about 2 days.");
   expect(scheduleNote(answered({}, { logged: false }), topics)).toBe("");
 });

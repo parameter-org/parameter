@@ -3,9 +3,9 @@
 use std::fs;
 use std::path::Path;
 
-use parameter_course::{MANIFEST, Workspace, valid_name};
+use parameter_course::{MANIFEST, valid_name};
 
-use crate::report::{Out, shown};
+use crate::report::Out;
 use crate::template::{files, name_from, title_from};
 use crate::{About, Failure};
 
@@ -27,7 +27,6 @@ pub fn new(out: &Out, path: &Path, about: &About) -> Result<bool, Failure> {
         write(path, file, &text)?;
     }
     out.status("Created", &format!("course `{name}` in {}", path.display()));
-    after(out, path);
     out.note(&format!(
         "next: `cd {}`, then `parameter check`. `npm install` there lets it check the components' types too",
         path.display()
@@ -48,7 +47,7 @@ pub fn init(out: &Out, path: &Path, about: &About) -> Result<bool, Failure> {
     }
     if path.join(MANIFEST).exists() {
         return Err(Failure(format!(
-            "{} already has a {MANIFEST}: it is already a course or a workspace",
+            "{} already has a {MANIFEST}: it is already a course",
             path.display()
         )));
     }
@@ -64,7 +63,6 @@ pub fn init(out: &Out, path: &Path, about: &About) -> Result<bool, Failure> {
     }
     out.status("Created", &format!("course `{name}` in {}", path.display()));
     out.note(&format!("added {}", added.join(", ")));
-    after(out, path);
     Ok(true)
 }
 
@@ -96,29 +94,4 @@ fn write(root: &Path, file: &str, text: &str) -> Result<(), Failure> {
         fs::create_dir_all(parent).map_err(|error| format!("{}: {error}", parent.display()))?;
     }
     fs::write(&path, text).map_err(|error| Failure(format!("{}: {error}", path.display())))
-}
-
-/// Say whether the new course is in a workspace.
-fn after(out: &Out, path: &Path) {
-    let Ok(course) = fs::canonicalize(path) else {
-        return;
-    };
-    for dir in course.ancestors().skip(1) {
-        if !dir.join(MANIFEST).is_file() {
-            continue;
-        }
-        let Ok(workspace) = Workspace::load(dir) else {
-            continue;
-        };
-        if workspace.members.contains(&course) {
-            out.note(&format!("it is a member of the workspace at {}", shown(dir).display()));
-        } else {
-            out.note(&format!(
-                "the workspace at {} does not list it. Add its folder to `members` in {}",
-                shown(dir).display(),
-                shown(&dir.join(MANIFEST)).display()
-            ));
-        }
-        return;
-    }
 }

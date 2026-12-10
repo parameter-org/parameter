@@ -15,7 +15,7 @@ use serde::Serialize;
 
 use crate::files::{FileKind, import_target, kind_of, link_target, resolve};
 use crate::graph::{Edges, check_edges};
-use crate::manifest::{CourseManifest, DEFAULT_SRC, MANIFEST, load_course};
+use crate::manifest::{CourseManifest, MANIFEST, SRC, load_course};
 use crate::parse::{
     Check, QUESTION_FILE, Question, Reference, TOPIC_FILE, Topic, load_topic, ordered_name, read_question, references,
     valid_id,
@@ -89,8 +89,6 @@ pub(crate) fn read(root: &Path) -> (Files, Vec<Diagnostic>) {
         files: Files::default(),
         diagnostics: Vec::new(),
         placed: BTreeMap::new(),
-        aliases: BTreeMap::new(),
-        src: DEFAULT_SRC.to_string(),
     };
     if !root.is_dir() {
         pass.fault(None, format!("{} is not a directory", root.display()));
@@ -98,18 +96,13 @@ pub(crate) fn read(root: &Path) -> (Files, Vec<Diagnostic>) {
     }
     // With no usable manifest, the pass still looks in the default source
     // folder, so that one problem does not hide the rest.
-    let src = match load_course(root) {
-        Ok(course) => {
-            let src = course.src.clone();
-            pass.files.course = Some(course);
-            src
-        }
-        Err(error) => {
-            pass.fault(Some(MANIFEST.into()), error.message);
-            DEFAULT_SRC.to_string()
-        }
-    };
-    pass.src = src.clone();
+    match load_course(root) {
+        Ok(course) => pass.files.course = Some(course),
+        // With no usable manifest, `src/` is still read, so that one problem
+        // does not hide the rest.
+        Err(error) => pass.fault(Some(MANIFEST.into()), error.message),
+    }
+    let src = SRC.to_string();
     if root.join(&src).is_dir() {
         for marker in [TOPIC_FILE, QUESTION_FILE] {
             if root.join(&src).join(marker).is_file() {
@@ -132,15 +125,6 @@ pub(crate) fn read(root: &Path) -> (Files, Vec<Diagnostic>) {
             format!("`{src}/` is missing. It is the folder that holds the course's topics"),
         );
     }
-    for (alias, name) in pass.aliases.clone() {
-        if pass.placed.contains_key(&alias) {
-            let dir = pass.placed[&name].clone();
-            pass.fault(
-                Some(format!("{dir}/{TOPIC_FILE}")),
-                format!("alias `{alias}` on `{name}` is the name of a topic"),
-            );
-        }
-    }
     pass.check_graph();
     let Pass {
         files, mut diagnostics, ..
@@ -162,10 +146,6 @@ struct Pass<'a> {
     /// Topic name to the directory it was found in, including a topic whose
     /// header did not parse.
     placed: BTreeMap<String, String>,
-    /// Alias to the topic that lists it.
-    aliases: BTreeMap<String, String>,
-    /// The source folder, relative to the course root.
-    src: String,
 }
 
 /// A question, before it is read.
@@ -260,14 +240,6 @@ impl Pass<'_> {
                     // The order counts only when the author numbered something.
                     if numbers.iter().any(Option::is_some) {
                         topic.order = numbers.iter().map(|number| number.unwrap_or(u32::MAX)).collect();
-                    }
-                    for alias in &topic.aliases {
-                        if let Some(other) = self.aliases.insert(alias.clone(), name.to_string()) {
-                            self.fault(
-                                Some(record.clone()),
-                                format!("alias `{alias}` is on both `{other}` and `{name}`"),
-                            );
-                        }
                     }
                     if topic.lesson.is_empty() {
                         self.warn(
@@ -449,7 +421,7 @@ impl Pass<'_> {
     fn check_references(&mut self, dir: &str, body: &str, file: &str) {
         for reference in references(body) {
             match reference {
-                Reference::Import(specifier) => match import_target(&self.src, dir, &specifier) {
+                Reference::Import(specifier) => match import_target(dir, &specifier) {
                     Ok(None) => {}
                     Ok(Some(path)) => {
                         if resolve(self.root, &path).is_none() {
@@ -462,7 +434,7 @@ impl Pass<'_> {
                     Err(message) => self.fault(Some(file.into()), message),
                 },
                 Reference::Image { address, described } => {
-                    let found = link_target(&self.src, dir, &address).filter(|path| self.root.join(path).is_file());
+                    let found = link_target(dir, &address).filter(|path| self.root.join(path).is_file());
                     if found.is_none() {
                         self.fault(Some(file.into()), format!("image `{address}` is missing"));
                     } else if !matches!(kind_of(&address), Some(FileKind::Media(media)) if media.starts_with("image/")) {
@@ -494,121 +466,19 @@ impl Pass<'_> {
         // An edge to a topic whose header failed to parse is already reported.
         // An edge to a name that was never seen is a graph error, so it stays.
         let checkable = |other: &String| self.files.topics.contains_key(other) || !self.placed.contains_key(other);
-        // A question's own `practice` names are checked here and reported at
-        // the question's file. For a cycle they count as its topic's.
-        let mut question_problems = Vec::new();
-        let mut by_topic: BTreeMap<&String, Vec<String>> = BTreeMap::new();
-        for (name, ids) in &self.files.question_order {
-            for id in ids {
-                let Some(question) = self.files.questions.get(id) else {
-                    continue;
-                };
-                for earlier in &question.practice {
-                    if earlier == name {
-                        question_problems.push((
-                            question.file.clone(),
-                            format!("question `{id}` names its own topic in `practice`"),
-                        ));
-                    } else if !self.files.topics.contains_key(earlier) && !self.placed.contains_key(earlier) {
-                        question_problems.push((
-                            question.file.clone(),
-                            format!("`practice` names `{earlier}`, which is not a topic of this course"),
-                        ));
-                    } else if self.files.topics.contains_key(earlier) {
-                        by_topic.entry(name).or_default().push(earlier.clone());
-                    }
-                }
-            }
-        }
-        let kept: Vec<(&String, Vec<String>, Vec<String>)> = self
+        let kept: Vec<(&String, Vec<String>)> = self
             .files
             .topics
             .iter()
-            .map(|(name, topic)| {
-                let requires = topic.requires.iter().filter(|r| checkable(r)).cloned().collect();
-                let mut practice: Vec<String> = topic.practice.iter().filter(|p| checkable(p)).cloned().collect();
-                for earlier in by_topic.get(name).into_iter().flatten() {
-                    if !practice.contains(earlier) {
-                        practice.push(earlier.clone());
-                    }
-                }
-                (name, requires, practice)
-            })
+            .map(|(name, topic)| (name, topic.requires.iter().filter(|r| checkable(r)).cloned().collect()))
             .collect();
-        let edges: Vec<Edges<'_>> = kept
-            .iter()
-            .map(|(name, requires, practice)| Edges {
-                name,
-                requires,
-                practice,
-            })
-            .collect();
-        let problems = check_edges(&edges);
-        let failed = !problems.is_empty() || !question_problems.is_empty();
-        for (path, message) in question_problems {
-            self.fault(Some(path), message);
-        }
-        if failed {
-            for problem in problems {
-                let path = match self.placed.get(&problem.topic) {
-                    Some(dir) => format!("{dir}/{TOPIC_FILE}"),
-                    None => self.src.clone(),
-                };
-                self.fault(Some(path), problem.message);
-            }
-            return;
-        }
-        // An answer here exercises a practised topic, which is only taught
-        // first when `requires` says so. An edge off the prerequisite chain
-        // may name a topic a study tool has not taught yet.
-        let mut warnings = Vec::new();
-        for (name, topic) in &self.files.topics {
-            let questions: Vec<&crate::parse::Question> = self
-                .files
-                .question_order
-                .get(name)
-                .into_iter()
-                .flatten()
-                .filter_map(|id| self.files.questions.get(id))
-                .collect();
-            let direct = |earlier: &String| topic.requires.contains(earlier);
-            // The usual edge is to a direct prerequisite, and needs no walk.
-            if topic.practice.iter().all(direct) && questions.iter().all(|q| q.practice.iter().all(direct)) {
-                continue;
-            }
-            let mut earlier_names = BTreeSet::new();
-            let mut pending: Vec<&String> = topic.requires.iter().collect();
-            while let Some(required) = pending.pop() {
-                if earlier_names.insert(required)
-                    && let Some(next) = self.files.topics.get(required)
-                {
-                    pending.extend(next.requires.iter());
-                }
-            }
-            for earlier in &topic.practice {
-                if self.files.topics.contains_key(earlier) && !earlier_names.contains(earlier) {
-                    warnings.push((
-                        format!("{}/{TOPIC_FILE}", topic.dir),
-                        format!("`{name}` practices `{earlier}`, which is not one of its prerequisites"),
-                    ));
-                }
-            }
-            for question in &questions {
-                for earlier in &question.practice {
-                    if self.files.topics.contains_key(earlier) && !earlier_names.contains(earlier) {
-                        warnings.push((
-                            question.file.clone(),
-                            format!(
-                                "question `{}` practices `{earlier}`, which is not one of its topic's prerequisites",
-                                question.id
-                            ),
-                        ));
-                    }
-                }
-            }
-        }
-        for (path, message) in warnings {
-            self.warn(Some(path), message);
+        let edges: Vec<Edges<'_>> = kept.iter().map(|(name, requires)| Edges { name, requires }).collect();
+        for problem in check_edges(&edges) {
+            let path = match self.placed.get(&problem.topic) {
+                Some(dir) => format!("{dir}/{TOPIC_FILE}"),
+                None => SRC.to_string(),
+            };
+            self.fault(Some(path), problem.message);
         }
     }
 }
@@ -684,7 +554,7 @@ mod tests {
         fs::create_dir_all(&root).unwrap();
         fs::write(
             root.join(MANIFEST),
-            "[course]\nname = \"sums\"\ntitle = \"Sums\"\nformat = 5\n",
+            "[course]\nname = \"sums\"\ntitle = \"Sums\"\nformat = 6\n",
         )
         .unwrap();
         topic(&root, "early", "", "Add small numbers.");
@@ -923,29 +793,9 @@ mod tests {
     }
 
     #[test]
-    fn practice_off_the_prerequisite_chain_is_a_warning() {
-        let root = course("practice");
-        topic(&root, "late", "practice = [\"early\"]\n", "Later.");
-        question(&root, "late/01", EXACT, "Later?");
-        let report = validate(&root);
-        assert!(report.ok());
-        assert!(report.diagnostics.iter().any(|diagnostic| {
-            diagnostic.severity == Severity::Warning && diagnostic.message.contains("not one of its prerequisites")
-        }));
-        topic(
-            &root,
-            "late",
-            "requires = [\"early\"]\npractice = [\"early\"]\n",
-            "Later.",
-        );
-        assert!(validate(&root).diagnostics.is_empty());
-        let _ = fs::remove_dir_all(&root);
-    }
-
-    #[test]
     fn a_problem_in_the_manifest_is_reported_and_the_pass_goes_on() {
         let root = course("record");
-        fs::write(root.join(MANIFEST), "[course]\ntitle = \"Sums\"\nformat = 5\n").unwrap();
+        fs::write(root.join(MANIFEST), "[course]\ntitle = \"Sums\"\nformat = 6\n").unwrap();
         question(&root, "early/02", "kind = \"nothing\"\n", "Which?");
         let report = validate(&root);
         let manifest = report
@@ -953,28 +803,28 @@ mod tests {
             .iter()
             .find(|d| d.path.as_deref() == Some(MANIFEST))
             .unwrap();
-        assert!(manifest.message.contains("no `name`"), "{manifest:?}");
+        assert!(manifest.message.contains("missing field `name`"), "{manifest:?}");
         // The default source folder is still read, so its problems are found too.
         assert!(messages(&report).iter().any(|m| m.contains("check kind")), "{report:?}");
         let _ = fs::remove_dir_all(&root);
     }
 
     #[test]
-    fn the_source_folder_is_the_one_the_manifest_names() {
+    fn the_source_folder_is_src_and_a_folder_with_no_topic_may_have_any_name() {
         let root = course("source");
+        fs::create_dir_all(root.join("src/My Pictures")).unwrap();
+        fs::write(root.join("src/My Pictures/scale.svg"), "<svg/>\n").unwrap();
+        assert!(
+            validate(&root).diagnostics.is_empty(),
+            "{:?}",
+            validate(&root).diagnostics
+        );
+        // A folder that holds a topic is named by the rules.
+        topic(&root, "Two_Step", "", "Later.");
+        question(&root, "Two_Step/01", EXACT, "Later?");
+        expect(&root, &["`Two_Step` is not a usable name"]);
         fs::rename(root.join("src"), root.join("lessons")).unwrap();
         expect(&root, &["`src/` is missing"]);
-        fs::write(
-            root.join(MANIFEST),
-            "[course]\nname = \"sums\"\ntitle = \"Sums\"\nformat = 5\nsrc = \"lessons\"\n",
-        )
-        .unwrap();
-        let (files, diagnostics) = read(&root);
-        assert!(diagnostics.is_empty(), "{diagnostics:?}");
-        assert_eq!(files.topics["early"].dir, "lessons/early");
-        // A folder with no topic in it may have any name.
-        fs::create_dir_all(root.join("lessons/My Pictures")).unwrap();
-        assert!(validate(&root).diagnostics.is_empty());
         let _ = fs::remove_dir_all(&root);
     }
 }

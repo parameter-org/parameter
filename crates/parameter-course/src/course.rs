@@ -74,6 +74,6 @@ impl Course {
             .filter(|topic| !topic.lesson.is_empty())
             .map(Topic::lesson_path);
         let prompts = self.questions.values().map(|question| question.file.clone());
-        crate::sources::sources(&self.root, &self.manifest.src, lessons.chain(prompts).collect())
+        crate::sources::sources(&self.root, crate::manifest::SRC, lessons.chain(prompts).collect())
     }
 }

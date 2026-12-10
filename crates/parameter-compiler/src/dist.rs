@@ -75,7 +75,7 @@ pub fn write_dist(course: &Course, compiled: Vec<CompiledMdx>, out: &Path, app: 
     }
     // Every media file in the source folder, including the ones a Markdown
     // image names, which are not imports.
-    for path in media_files(&course.root, &course.manifest.src)? {
+    for path in media_files(&course.root, parameter_course::SRC)? {
         let bytes = fs::read(course.root.join(&path)).map_err(|error| err(format!("`{path}`: {error}")))?;
         write(out, &path, &bytes)?;
         dist.media += 1;
@@ -180,8 +180,6 @@ struct TopicEntry<'a> {
     name: &'a str,
     title: &'a str,
     requires: &'a [String],
-    practice: &'a [String],
-    aliases: &'a [String],
     /// The numbers on the topic's path, outermost first. Empty when the
     /// author numbered nothing.
     order: &'a [u32],
@@ -195,8 +193,6 @@ struct QuestionEntry<'a> {
     name: &'a str,
     /// The module of the prompt.
     prompt: String,
-    /// Topics this question exercises besides the ones its topic names.
-    practice: &'a [String],
     check: CheckEntry<'a>,
 }
 
@@ -240,8 +236,6 @@ fn describe(course: &Course) -> Description<'_> {
             name: &topic.id,
             title: &topic.title,
             requires: &topic.requires,
-            practice: &topic.practice,
-            aliases: &topic.aliases,
             order: &topic.order,
             lesson: (!topic.lesson.is_empty()).then(|| format!("{}.js", topic.lesson_path())),
             questions: course
@@ -253,7 +247,6 @@ fn describe(course: &Course) -> Description<'_> {
                 .map(|question| QuestionEntry {
                     name: &question.id,
                     prompt: format!("{}.js", question.file),
-                    practice: &question.practice,
                     check: CheckEntry {
                         kind: match &question.check {
                             Check::Exact { accept } => KindEntry::Exact { accept },
@@ -335,7 +328,7 @@ mod tests {
         let description: serde_json::Value =
             serde_json::from_str(&fs::read_to_string(out.join(DESCRIPTION)).unwrap()).unwrap();
         assert_eq!(description["name"], "parameter/equations");
-        assert_eq!(description["format"], 5);
+        assert_eq!(description["format"], 6);
         let one_step = description["topics"]
             .as_array()
             .unwrap()

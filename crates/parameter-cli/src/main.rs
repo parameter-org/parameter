@@ -2,9 +2,8 @@
 //!
 //! Every command finds `parameter.toml` by walking up from the folder it is
 //! given, the way Cargo finds `Cargo.toml`. Inside a course it works on that
-//! course. At the root of a workspace it works on every member. `--course`
-//! picks members by name, and `--workspace` takes every member from anywhere
-//! inside the workspace.
+//! course. In a folder that is not in a course, it works on every course
+//! below it. `--course` keeps the courses with that name.
 //!
 //! Exit status: 0 when everything is fine, 1 when a course has an error, and
 //! 2 when the command could not do its work.
@@ -29,7 +28,7 @@ use clap::{Args, Parser, Subcommand, ValueEnum};
     name = "parameter",
     version,
     about = "Create, check, and build Parameter courses",
-    long_about = "Create, check, and build Parameter courses.\n\nA course is a folder with a parameter.toml and a src/ folder of topics. A workspace is a parameter.toml with a [workspace] table, whose members are courses."
+    long_about = "Create, check, and build Parameter courses.\n\nA course is a folder with a parameter.toml and a src/ folder of topics. A command in a folder that is not a course works on every course below it."
 )]
 struct Cli {
     #[command(subcommand)]
@@ -59,7 +58,7 @@ enum Command {
     /// Check courses: the folder and the headers, then build and render every
     /// lesson and question, and check the components' types.
     Check {
-        /// A folder in the course or the workspace.
+        /// A course, or a folder of courses.
         #[arg(default_value = ".")]
         path: PathBuf,
         #[command(flatten)]
@@ -74,7 +73,7 @@ enum Command {
     /// Build courses into folders a player can load: modules, media, and
     /// course.json.
     Build {
-        /// A folder in the course or the workspace.
+        /// A course, or a folder of courses.
         #[arg(default_value = ".")]
         path: PathBuf,
         #[command(flatten)]
@@ -84,9 +83,9 @@ enum Command {
         #[arg(short, long)]
         out: Option<PathBuf>,
     },
-    /// List the courses in a workspace, or the course you are in.
+    /// List the courses below a folder, or the course you are in.
     List {
-        /// A folder in the course or the workspace.
+        /// A course, or a folder of courses.
         #[arg(default_value = ".")]
         path: PathBuf,
         /// How to print the list.
@@ -98,13 +97,10 @@ enum Command {
 /// Which courses a command works on.
 #[derive(Args, Clone, Default)]
 pub struct Select {
-    /// A course in the workspace, by its name or its short name. Give it more
-    /// than once for several.
+    /// A course, by its name or its short name, among the ones found. Give it
+    /// more than once for several.
     #[arg(short = 'c', long = "course", value_name = "NAME")]
     pub courses: Vec<String>,
-    /// Every course in the workspace, from anywhere inside it.
-    #[arg(long, conflicts_with = "courses")]
-    pub workspace: bool,
 }
 
 /// What a new course is called.
