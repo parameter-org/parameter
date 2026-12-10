@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
@@ -167,43 +167,57 @@ impl Session {
         &self.log
     }
 
-    /// The log, with each line joined to a question in the current course.
+    /// The log, with each line joined to the questions it is about in the
+    /// current course.
     ///
     /// The logged string is the question's name: its topic's name, then its
     /// path under the topic. A question that is still there is itself. A
-    /// question that is gone still names its topic, so the line credits that
-    /// topic through the topic's first question. A line whose topic is gone
-    /// stays in the file and takes no part in replay.
+    /// topic that moved is followed through the course's `parameter.lock`, so
+    /// a line can join several topics when one was split. A question that is
+    /// gone still names its topic, so the line credits that topic through
+    /// the topic's first question. A line whose topic is gone stays in the
+    /// file and takes no part in replay.
     fn joined_log(&self) -> Result<Vec<Attempt>, Error> {
-        let mut attempts = read_log(&self.log_path)?;
-        attempts.retain_mut(|attempt| match self.resolve_logged(&attempt.question) {
-            Some(question) => {
-                attempt.question = question;
-                true
+        let mut joined = Vec::new();
+        for attempt in read_log(&self.log_path)? {
+            for question in self.resolve_logged(&attempt.question) {
+                joined.push(Attempt {
+                    question,
+                    ..attempt.clone()
+                });
             }
-            None => false,
-        });
-        Ok(attempts)
+        }
+        Ok(joined)
     }
 
-    fn resolve_logged(&self, logged: &str) -> Option<String> {
+    fn resolve_logged(&self, logged: &str) -> Vec<String> {
         let course = &self.course;
         if course.questions.contains_key(logged) {
-            return Some(logged.to_string());
+            return vec![logged.to_string()];
         }
-        // The longest start of the path that names a topic.
-        let (topic, rest) = logged.rmatch_indices('/').find_map(|(at, _)| {
+        // The longest start of the path that names a topic, now or in the
+        // course's history.
+        let Some((topic, rest)) = logged.rmatch_indices('/').find_map(|(at, _)| {
             let topic = &logged[..at];
-            course
-                .question_order
-                .contains_key(topic)
+            (course.question_order.contains_key(topic) || course.history.knows(topic))
                 .then_some((topic, &logged[at + 1..]))
-        })?;
-        let moved = format!("{topic}/{rest}");
-        if course.questions.contains_key(&moved) {
-            return Some(moved);
-        }
-        course.question_order.get(topic)?.first().cloned()
+        }) else {
+            return Vec::new();
+        };
+        let current: BTreeSet<String> = course.topics.keys().cloned().collect();
+        course
+            .history
+            .resolve(topic, &current)
+            .into_iter()
+            .filter_map(|topic| {
+                let moved = format!("{topic}/{rest}");
+                if course.questions.contains_key(&moved) {
+                    Some(moved)
+                } else {
+                    course.question_order.get(&topic)?.first().cloned()
+                }
+            })
+            .collect()
     }
 
     pub fn snapshot(&self, now: u64) -> Result<CourseSnapshot, Error> {
@@ -430,11 +444,7 @@ mod tests {
     fn write_course(root: &Path) {
         let _ = fs::remove_dir_all(root);
         fs::create_dir_all(root.join("src/components")).unwrap();
-        fs::write(
-            root.join("parameter.toml"),
-            "[course]\nname = \"sums\"\ntitle = \"Sums\"\nformat = 7\n",
-        )
-        .unwrap();
+        fs::write(root.join("parameter.toml"), "[course]\ntitle = \"Sums\"\nformat = 7\n").unwrap();
         fs::write(
             root.join("src/components/Tap.tsx"),
             "import { useAttempt } from \"parameter\"\nexport default function Tap() {\n  const { submit } = useAttempt()\n  return <button onClick={() => submit(1)}>yes</button>\n}\n",
@@ -709,6 +719,35 @@ mod tests {
     }
 
     #[test]
+    fn a_topic_the_lock_file_says_moved_keeps_its_progress_and_a_split_credits_each_part() {
+        let root = std::env::temp_dir().join(format!("parameter-lock-{}", std::process::id()));
+        write_course(&root);
+        let path = root.join(".parameter/attempts.jsonl");
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        let first = open(&root).unwrap().course().question_order["early"][0].clone();
+        fs::write(
+            &path,
+            format!("{{\"at\":1,\"question\":\"{first}\",\"score\":1,\"passed\":true}}\n"),
+        )
+        .unwrap();
+        // `early` became `sums`, which was later split into `sums` and `carries`.
+        fs::rename(root.join("src/early"), root.join("src/sums")).unwrap();
+        topic(&root, "late", "requires = [\"sums\"]\n", "Later.");
+        topic(&root, "carries", "", "Carry the ten.");
+        question(&root, "carries/one", "kind = \"exact\"\naccept = [\"1\"]\n", "Carry?");
+        fs::write(
+            root.join("parameter.lock"),
+            "[[moved]]\nfrom = \"early\"\nto = [\"sums\", \"carries\"]\n",
+        )
+        .unwrap();
+        let session = open(&root).unwrap();
+        let joined: Vec<&str> = session.attempts().iter().map(|a| a.question.as_str()).collect();
+        let renamed = first.replacen("early", "sums", 1);
+        assert_eq!(joined, vec![renamed.as_str(), "carries/one"]);
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
     fn a_question_in_a_group_is_joined_by_its_whole_path() {
         let root = std::env::temp_dir().join(format!("parameter-deep-{}", std::process::id()));
         write_course(&root);
@@ -721,15 +760,12 @@ mod tests {
         let course = open(&root).unwrap();
         // The topic is the longest start of the name that is a topic. A
         // question that is gone counts for its topic's first question.
-        assert_eq!(
-            course.resolve_logged("early/harder/carry").as_deref(),
-            Some("early/harder/carry")
-        );
+        assert_eq!(course.resolve_logged("early/harder/carry"), vec!["early/harder/carry"]);
         assert_eq!(
             course.resolve_logged("early/harder/gone"),
-            course.course().question_order["early"].first().cloned()
+            vec![course.course().question_order["early"][0].clone()]
         );
-        assert_eq!(course.resolve_logged("nowhere/harder/carry"), None);
+        assert!(course.resolve_logged("nowhere/harder/carry").is_empty());
         let _ = fs::remove_dir_all(&root);
     }
 

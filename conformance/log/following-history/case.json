@@ -1,0 +1,37 @@
+{
+  "about": "A line under a name the lock file says moved joins the topic it became, a split joins every part, a removed topic's line is left out, and a gone question counts for its topic's first.",
+  "course": "course",
+  "log": "attempts.jsonl",
+  "attempts": [
+    {
+      "at": 1,
+      "question": "sums/one",
+      "score": 1,
+      "passed": true
+    },
+    {
+      "at": 2,
+      "question": "sums/harder/carry",
+      "score": 1,
+      "passed": true
+    },
+    {
+      "at": 3,
+      "question": "sums/one",
+      "score": 1,
+      "passed": true
+    },
+    {
+      "at": 3,
+      "question": "late/q",
+      "score": 1,
+      "passed": true
+    },
+    {
+      "at": 5,
+      "question": "sums/one",
+      "score": 1,
+      "passed": true
+    }
+  ]
+}

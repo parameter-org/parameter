@@ -110,8 +110,9 @@ A JSON object:
 | Field | Is |
 | --- | --- |
 | `format` | `7`. |
-| `name`, `title`, `description` | From the manifest. `description` is `""` when the manifest has none. |
+| `title`, `description` | From the manifest. `description` is `""` when the manifest has none. |
 | `topics` | Every topic, in the course's [order](/spec/course-format/#order). |
+| `moved` | The course's [history](/spec/course-format/#9-history-parameterlock), oldest first: each record's `from` and `to`, so a player can join old answers. Empty when the course has no `parameter.lock`. |
 
 Each topic:
 
@@ -138,6 +139,6 @@ This is Player API 4. Adding an export, a variable, or a field is a change withi
 
 | Version | Changed |
 | --- | --- |
-| 4 | `submit` takes a score and a response, and no `effort`. In `course.json`, a question's check fields are on the question as in its header, topics are listed in course order with no `order`, and there are no `authors`, `license`, or `repository`. |
+| 4 | `submit` takes a score and a response, and no `effort`. In `course.json`, a question's check fields are on the question as in its header, topics are listed in course order with no `order`, and there are no `name`, `authors`, `license`, or `repository`. It has `moved`, the course's history. |
 | 3 | `course.json` has no `practice` and no `aliases`, which format 6 dropped. The `parameter` module is unchanged. |
 | 2 | `submit(result)`, with a score, in place of version 1's `submit(rating)` and its four grades. |

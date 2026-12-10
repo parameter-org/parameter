@@ -51,11 +51,7 @@ export default function Widget({ left, right, options = [] }: Props) {
 fn write_course(root: &Path, topics: usize) {
     let _ = fs::remove_dir_all(root);
     fs::create_dir_all(root).unwrap();
-    fs::write(
-        root.join("parameter.toml"),
-        "[course]\nname = \"bench\"\ntitle = \"Bench\"\nformat = 7\n",
-    )
-    .unwrap();
+    fs::write(root.join("parameter.toml"), "[course]\ntitle = \"Bench\"\nformat = 7\n").unwrap();
     for index in 0..topics {
         let name = |index: usize| format!("g{:03}/t{index:04}", index / 20);
         let dir = root.join(format!("src/g{:03}/t{index:04}", index / 20));

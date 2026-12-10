@@ -14,7 +14,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use parameter_compiler::{AppImports, write_dist};
-use parameter_course::{Course, Diagnostic, Severity, load_course};
+use parameter_course::{Course, Diagnostic, LOCK, Severity, load_course};
 use serde::Serialize;
 
 use crate::report::{Out, plural, shown};
@@ -24,8 +24,10 @@ use crate::{Failure, Format, Select, select};
 
 #[derive(Serialize)]
 struct Report {
-    /// The course's name, when its manifest could be read.
-    name: Option<String>,
+    /// The course's title, when its manifest could be read.
+    title: Option<String>,
+    /// Where the course comes from, which identifies it.
+    source: String,
     path: PathBuf,
     ok: bool,
     diagnostics: Vec<Diagnostic>,
@@ -35,12 +37,19 @@ struct Report {
     summary: String,
 }
 
-pub fn run(out: &Out, path: &Path, select: &Select, quick: bool, format: Format) -> Result<bool, Failure> {
+pub fn run(
+    out: &Out,
+    path: &Path,
+    select: &Select,
+    quick: bool,
+    locked: bool,
+    format: Format,
+) -> Result<bool, Failure> {
     let dirs = select::courses(path, select)?;
     let mut toolkit = None;
     let mut reports = Vec::new();
     for dir in &dirs {
-        reports.push(check(dir, quick, &mut toolkit)?);
+        reports.push(check(dir, quick, locked, &mut toolkit)?);
     }
     match format {
         Format::Json => out.json(&reports),
@@ -68,10 +77,28 @@ pub fn run(out: &Out, path: &Path, select: &Select, quick: bool, format: Format)
     Ok(reports.iter().all(|report| report.ok))
 }
 
-fn check(dir: &Path, quick: bool, toolkit: &mut Option<Toolkit>) -> Result<Report, Failure> {
-    let (course, diagnostics) = Course::load(dir);
+fn check(dir: &Path, quick: bool, locked: bool, toolkit: &mut Option<Toolkit>) -> Result<Report, Failure> {
+    let (course, mut diagnostics) = Course::load(dir);
+    if locked {
+        // A release keeps its history: a lock file out of date is an error.
+        for diagnostic in &mut diagnostics {
+            if diagnostic.path.as_deref() == Some(LOCK) {
+                diagnostic.severity = Severity::Error;
+            }
+        }
+        if !dir.join(LOCK).is_file() {
+            diagnostics.push(Diagnostic {
+                severity: Severity::Error,
+                message: format!(
+                    "there is no {LOCK}, so a topic that moves starts learners over. Run `parameter lock`"
+                ),
+                path: Some(LOCK.into()),
+            });
+        }
+    }
     let mut report = Report {
-        name: load_course(dir).ok().map(|manifest| manifest.name),
+        title: load_course(dir).ok().map(|manifest| manifest.title),
+        source: parameter_course::source(dir),
         path: dir.to_path_buf(),
         ok: false,
         diagnostics,
@@ -170,7 +197,7 @@ fn print(out: &Out, report: &Report) {
     for note in &report.notes {
         out.note(note);
     }
-    let name = report.name.clone().unwrap_or_else(|| place.display().to_string());
+    let name = report.title.clone().unwrap_or_else(|| place.display().to_string());
     let errors = report
         .diagnostics
         .iter()

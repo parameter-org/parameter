@@ -11,7 +11,7 @@ The log records what happened and nothing that is worked out from it. A memory, 
 
 A log is a UTF-8 file of lines, each ending in a newline. Each line is one JSON object, an **attempt**. A missing file is an empty log. A tool appends a line when a question is answered, and does not change a line once it is written.
 
-Where a log is kept is the tool's to choose. The Parameter app keeps one per course, under the course's name: see [Using the app](/study/using/#where-progress-is-kept).
+Where a log is kept is the tool's to choose. The Parameter app keeps one per course, under the course's [source](/spec/course-format/#where-a-course-comes-from): see [Using the app](/study/using/#where-progress-is-kept).
 
 ## An attempt
 
@@ -44,14 +44,14 @@ Attempts are in the order of `(at, position in the file)`: by time, and lines wi
 
 ## Joining a line to the course
 
-A log is read against the course as it is now, which may have changed since the line was written. Each line's `question` is joined to a question of the current course:
+A log is read against the course as it is now, which may have changed since the line was written. Each line's `question` is joined to the questions it is about in the current course:
 
 1. A question with that name is that question.
-2. Otherwise, the line's **topic** is the longest start of the name, ending just before a `/`, that is the name of a topic.
-3. If a topic was found, the line is joined to that topic's first question, in [question order](/spec/course-format/#order). The question is gone, and the answer still counts for the topic it was about.
-4. Otherwise the line is not joined, and takes no part in what the tool works out. It stays in the file. A course that dropped a topic still loads.
+2. Otherwise, the line's **topic** is the longest start of the name, ending just before a `/`, that is the name of a topic of the course or a name in the course's [history](/spec/course-format/#9-history-parameterlock). The rest of the name is the question's name under its topic.
+3. The topic is [followed](/spec/course-format/#following-a-name) to the topics it stands for now. For each of them, the line is joined to the question with the same name under it, or, when there is none, to its first question in [question order](/spec/course-format/#order).
+4. A line that reaches no topic is not joined, and takes no part in what the tool works out. It stays in the file. A course that dropped a topic still loads.
 
-Nothing beside the log records how a line was joined: the name is enough. Since a name is a path, a line for a topic that has since been renamed is left out, and the renamed topic starts over.
+A line joined to several topics, after a split, counts once for each. Nothing beside the log records how a line was joined: the name and the course's history are enough.
 
 ## For a memory model
 

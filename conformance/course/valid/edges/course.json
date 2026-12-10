@@ -1,6 +1,5 @@
 {
   "format": 7,
-  "name": "conformance/edges",
   "title": "Edges",
   "description": "",
   "topics": [
@@ -75,5 +74,6 @@
         }
       ]
     }
-  ]
+  ],
+  "moved": []
 }

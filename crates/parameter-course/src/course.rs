@@ -16,8 +16,7 @@ use crate::validate::{self, CourseBody, Diagnostic, Severity};
 pub struct Course {
     /// The folder it was loaded from: where `parameter.toml` is.
     pub root: PathBuf,
-    /// What `parameter.toml` says, with what the course takes from its
-    /// workspace filled in.
+    /// What `parameter.toml` says.
     pub manifest: CourseManifest,
     /// Topic name to the topic.
     pub topics: BTreeMap<String, Topic>,
@@ -25,6 +24,9 @@ pub struct Course {
     pub questions: BTreeMap<String, Question>,
     /// Topic name to its question names, in the order they are asked.
     pub question_order: BTreeMap<String, Vec<String>>,
+    /// The course's `parameter.lock`: what became of each topic name that left
+    /// the course. Empty when it has none.
+    pub history: crate::history::History,
 }
 
 impl Course {
@@ -47,6 +49,7 @@ impl Course {
             topics: files.topics,
             questions: files.questions,
             question_order: files.question_order,
+            history: files.history.unwrap_or_default(),
         };
         (Some(course), diagnostics)
     }

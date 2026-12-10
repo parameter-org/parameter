@@ -38,7 +38,7 @@ pub fn run(out: &Out, path: &Path, select: &Select, dir: Option<&Path>) -> Resul
         };
         let target = match dir {
             None => root.join(DIST),
-            Some(dir) if several => dir.join(course.manifest.short_name()),
+            Some(dir) if several => dir.join(select::folder_name(root)),
             Some(dir) => dir.to_path_buf(),
         };
         if !replaceable(&target) {
@@ -74,7 +74,7 @@ pub fn run(out: &Out, path: &Path, select: &Select, dir: Option<&Path>) -> Resul
             }
             out.error(&format!(
                 "{} was not built: {}",
-                course.manifest.name,
+                course.manifest.title,
                 plural(failures.len(), "file did not build", "files did not build")
             ));
             ok = false;
@@ -88,7 +88,7 @@ pub fn run(out: &Out, path: &Path, select: &Select, dir: Option<&Path>) -> Resul
             "Built",
             &format!(
                 "{} to {} ({}, {})",
-                course.manifest.name,
+                course.manifest.title,
                 shown(&target).display(),
                 plural(dist.modules, "module", "modules"),
                 plural(dist.media, "media file", "media files")

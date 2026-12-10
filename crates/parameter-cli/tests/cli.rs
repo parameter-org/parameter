@@ -41,19 +41,22 @@ fn has_node() -> bool {
 #[test]
 fn a_new_course_passes_every_check_and_builds() {
     let dir = scratch("new");
-    let made = parameter(&dir, &["new", "first-course", "--name", "someone/first"]);
+    let made = parameter(&dir, &["new", "first-course", "--title", "First steps"]);
     assert!(made.status.success(), "{}", text(&made));
     let course = dir.join("first-course");
     assert!(course.join("parameter.toml").is_file());
+    assert!(course.join("parameter.lock").is_file());
     assert!(course.join("src/01-getting-started/topic.mdx").is_file());
 
-    let quick = parameter(&course, &["check", "--quick"]);
+    // A new course's lock file is current from the start.
+    let quick = parameter(&course, &["check", "--quick", "--locked"]);
     assert!(quick.status.success(), "{}", text(&quick));
-    assert!(text(&quick).contains("someone/first"), "{}", text(&quick));
+    assert!(text(&quick).contains("First steps"), "{}", text(&quick));
 
+    // Not in a checkout, a course comes from its folder.
     let listed = parameter(&course, &["list", "--format", "json"]);
     let entries: serde_json::Value = serde_json::from_slice(&listed.stdout).unwrap();
-    assert_eq!(entries[0]["name"], "someone/first");
+    assert!(entries[0]["source"].as_str().unwrap().ends_with("first-course"));
     assert_eq!(entries[0]["topics"], 2);
 
     if !has_node() {
@@ -67,7 +70,7 @@ fn a_new_course_passes_every_check_and_builds() {
     assert!(built.status.success(), "{}", text(&built));
     let description: serde_json::Value =
         serde_json::from_str(&fs::read_to_string(course.join("dist/course.json")).unwrap()).unwrap();
-    assert_eq!(description["name"], "someone/first");
+    assert_eq!(description["title"], "First steps");
     assert!(course.join("dist/src/components/Pick.tsx.js").is_file());
     // A second build replaces the first.
     let again = parameter(&course, &["build"]);
@@ -97,33 +100,77 @@ fn a_course_with_a_mistake_fails_and_says_where() {
 }
 
 #[test]
-fn a_folder_of_courses_checks_each_and_picks_one_by_name() {
+fn a_folder_of_courses_checks_each_and_picks_one_by_its_folder() {
     let dir = scratch("folder");
     assert!(
-        parameter(&dir, &["new", "courses/alpha", "--name", "team/alpha"])
+        parameter(&dir, &["new", "courses/alpha", "--title", "Alpha course"])
             .status
             .success()
     );
     assert!(
-        parameter(&dir, &["new", "courses/beta", "--name", "team/beta"])
+        parameter(&dir, &["new", "courses/beta", "--title", "Beta course"])
             .status
             .success()
     );
 
     let all = parameter(&dir, &["check", "--quick"]);
     assert!(all.status.success(), "{}", text(&all));
-    assert!(text(&all).contains("team/alpha") && text(&all).contains("team/beta"));
+    assert!(text(&all).contains("Alpha course") && text(&all).contains("Beta course"));
 
     let one = parameter(&dir, &["check", "--quick", "--course", "beta"]);
     assert!(one.status.success(), "{}", text(&one));
-    assert!(!text(&one).contains("team/alpha"), "{}", text(&one));
+    assert!(!text(&one).contains("Alpha course"), "{}", text(&one));
 
     // Inside a course, a command works on that course.
     let inside = parameter(&dir.join("courses/alpha/src"), &["check", "--quick"]);
-    assert!(!text(&inside).contains("team/beta"), "{}", text(&inside));
+    assert!(!text(&inside).contains("Beta course"), "{}", text(&inside));
 
     let missing = parameter(&dir, &["check", "--quick", "--course", "gamma"]);
     assert_eq!(missing.status.code(), Some(2), "{}", text(&missing));
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_moved_topic_is_recorded_and_what_requires_it_follows() {
+    let dir = scratch("lock");
+    assert!(parameter(&dir, &["new", "music"]).status.success());
+    let course = dir.join("music");
+    fs::create_dir_all(course.join("src/01-basics")).unwrap();
+    fs::rename(
+        course.join("src/01-getting-started"),
+        course.join("src/01-basics/start"),
+    )
+    .unwrap();
+
+    // The course has changed since the lock file was written.
+    let stale = parameter(&course, &["check", "--quick", "--locked"]);
+    assert_eq!(stale.status.code(), Some(1), "{}", text(&stale));
+    assert!(text(&stale).contains("parameter lock"), "{}", text(&stale));
+
+    // Its questions moved with it, so the move is recorded without asking,
+    // and the topic that required it is pointed at its new name.
+    let locked = parameter(&course, &["lock"]);
+    assert!(locked.status.success(), "{}", text(&locked));
+    assert!(
+        text(&locked).contains("renamed `getting-started` to `basics/start`"),
+        "{}",
+        text(&locked)
+    );
+    let history = fs::read_to_string(course.join("parameter.lock")).unwrap();
+    assert!(
+        history.contains("from = \"getting-started\"\nto = [\"basics/start\"]"),
+        "{history}"
+    );
+    let checked = parameter(&course, &["check", "--quick", "--locked"]);
+    assert!(checked.status.success(), "{}", text(&checked));
+
+    // A topic removed, with no one to ask, needs to be said.
+    fs::remove_dir_all(course.join("src/02-components")).unwrap();
+    let unsaid = parameter(&course, &["lock"]);
+    assert_eq!(unsaid.status.code(), Some(2), "{}", text(&unsaid));
+    assert!(text(&unsaid).contains("--removed components"), "{}", text(&unsaid));
+    let said = parameter(&course, &["lock", "--removed", "components"]);
+    assert!(said.status.success(), "{}", text(&said));
     let _ = fs::remove_dir_all(&dir);
 }
 

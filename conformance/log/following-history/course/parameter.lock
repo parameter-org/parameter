@@ -1,0 +1,15 @@
+[[moved]]
+from = "early"
+to = ["sums"]
+
+[[moved]]
+from = "both"
+to = ["sums", "late"]
+
+[[moved]]
+from = "gone"
+to = []
+
+[topics]
+"late" = ["q"]
+"sums" = ["harder/carry", "one"]

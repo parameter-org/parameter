@@ -15,24 +15,15 @@ pub const FORMAT: u64 = 7;
 /// The folder, beside the manifest, that holds the course's source.
 pub const SRC: &str = "src";
 
-/// The `[course]` table of a course's manifest.
+/// The `[course]` table of a course's manifest. A course is identified by
+/// where it comes from, its [`crate::source`], and not by anything written in
+/// the manifest, so that a fork needs no edit.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CourseManifest {
-    /// The course's name: `course`, or `owner/course`. Tools refer to a
-    /// course by it, and it stays the same wherever the folder is.
-    pub name: String,
     pub title: String,
     pub description: String,
     /// The version of the course format the course is written in.
     pub format: u64,
-}
-
-impl CourseManifest {
-    /// The part of the name after the owner: `intervals` for
-    /// `someone/intervals`.
-    pub fn short_name(&self) -> &str {
-        self.name.rsplit('/').next().unwrap_or(&self.name)
-    }
 }
 
 #[derive(Deserialize)]
@@ -44,7 +35,6 @@ struct ManifestToml {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct CourseToml {
-    name: String,
     title: String,
     format: u64,
     #[serde(default)]
@@ -61,12 +51,6 @@ pub fn load_course(root: &Path) -> Result<CourseManifest, Error> {
     let parsed: ManifestToml = toml::from_str(&text)
         .map_err(|error| err(format!("{MANIFEST} is not a course manifest: {}", error.message())))?;
     let course = parsed.course;
-    if !valid_name(&course.name) {
-        return Err(err(format!(
-            "`name` is `{}`. A name is lowercase letters, digits, and `-`, with an optional owner and a `/` in front, as in `someone/intervals`",
-            course.name
-        )));
-    }
     let title = course.title.trim().to_string();
     if title.is_empty() {
         return Err(err("`title` is blank"));
@@ -78,7 +62,6 @@ pub fn load_course(root: &Path) -> Result<CourseManifest, Error> {
         )));
     }
     Ok(CourseManifest {
-        name: course.name,
         title,
         description: course.description.unwrap_or_default().trim().to_string(),
         format: course.format,
@@ -134,12 +117,6 @@ pub fn valid_part(part: &str) -> bool {
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
 }
 
-/// A course's name: `course` or `owner/course`.
-pub fn valid_name(name: &str) -> bool {
-    let parts: Vec<&str> = name.split('/').collect();
-    parts.len() <= 2 && parts.iter().all(|part| valid_part(part))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -157,15 +134,10 @@ mod tests {
     }
 
     #[test]
-    fn a_manifest_names_the_course() {
+    fn a_manifest_gives_the_title_and_the_format() {
         let root = folder("course");
-        write(
-            &root,
-            "[course]\nname = \"someone/sums\"\ntitle = \" Sums \"\nformat = 7\n",
-        );
+        write(&root, "[course]\ntitle = \" Sums \"\nformat = 7\n");
         let manifest = load_course(&root).unwrap();
-        assert_eq!(manifest.name, "someone/sums");
-        assert_eq!(manifest.short_name(), "sums");
         assert_eq!(manifest.title, "Sums");
         let _ = fs::remove_dir_all(&root);
     }
@@ -175,24 +147,24 @@ mod tests {
         let root = folder("bad");
         for (text, wanted) in [
             ("format = 7\n", "unknown field `format`"),
-            ("[course]\ntitle = \"T\"\nformat = 7\n", "missing field `name`"),
-            ("[course]\nname = \"Sums\"\ntitle = \"T\"\nformat = 7\n", "lowercase"),
-            ("[course]\nname = \"a/b/c\"\ntitle = \"T\"\nformat = 7\n", "lowercase"),
-            ("[course]\nname = \"sums\"\ntitle = \" \"\nformat = 7\n", "blank"),
-            ("[course]\nname = \"sums\"\ntitle = \"T\"\n", "missing field `format`"),
-            ("[course]\nname = \"sums\"\ntitle = \"T\"\nformat = 6\n", "format 6"),
+            ("[course]\nformat = 7\n", "missing field `title`"),
+            // A course is identified by where it comes from, not by a name in the file.
             (
-                "[course]\nname = \"sums\"\ntitle = \"T\"\nformat = 7\nauthors = [\"A\"]\n",
+                "[course]\nname = \"sums\"\ntitle = \"T\"\nformat = 7\n",
+                "unknown field `name`",
+            ),
+            ("[course]\ntitle = \" \"\nformat = 7\n", "blank"),
+            ("[course]\ntitle = \"T\"\n", "missing field `format`"),
+            ("[course]\ntitle = \"T\"\nformat = 6\n", "format 6"),
+            (
+                "[course]\ntitle = \"T\"\nformat = 7\nauthors = [\"A\"]\n",
                 "unknown field `authors`",
             ),
             (
-                "[course]\nname = \"sums\"\ntitle = \"T\"\nformat = 7\nsrc = \"lessons\"\n",
+                "[course]\ntitle = \"T\"\nformat = 7\nsrc = \"lessons\"\n",
                 "unknown field `src`",
             ),
-            (
-                "[course]\nname = \"sums\"\ntitle = \"T\"\nformat = \"6\"\n",
-                "invalid type",
-            ),
+            ("[course]\ntitle = \"T\"\nformat = \"6\"\n", "invalid type"),
             ("[workspace]\nmembers = []\n", "unknown field `workspace`"),
         ] {
             write(&root, text);
@@ -205,23 +177,14 @@ mod tests {
     #[test]
     fn a_course_is_found_above_and_courses_below() {
         let root = folder("find");
-        write(
-            &root.join("courses/alpha"),
-            "[course]\nname = \"alpha\"\ntitle = \"A\"\nformat = 7\n",
-        );
-        write(
-            &root.join("courses/beta"),
-            "[course]\nname = \"beta\"\ntitle = \"B\"\nformat = 7\n",
-        );
+        write(&root.join("courses/alpha"), "[course]\ntitle = \"A\"\nformat = 7\n");
+        write(&root.join("courses/beta"), "[course]\ntitle = \"B\"\nformat = 7\n");
         // A course inside a course's folder is not looked for, nor one in node_modules.
         write(
             &root.join("courses/alpha/src/inner"),
-            "[course]\nname = \"inner\"\ntitle = \"I\"\nformat = 7\n",
+            "[course]\ntitle = \"I\"\nformat = 7\n",
         );
-        write(
-            &root.join("node_modules/x"),
-            "[course]\nname = \"x\"\ntitle = \"X\"\nformat = 7\n",
-        );
+        write(&root.join("node_modules/x"), "[course]\ntitle = \"X\"\nformat = 7\n");
         fs::create_dir_all(root.join("courses/alpha/src/deep")).unwrap();
         let alpha = fs::canonicalize(root.join("courses/alpha")).unwrap();
         assert_eq!(find_course(&root.join("courses/alpha/src/deep")), Some(alpha.clone()));
@@ -235,6 +198,5 @@ mod tests {
     fn a_name_part_is_lowercase_letters_digits_and_hyphens() {
         assert!(valid_part("two-step") && valid_part("01"));
         assert!(!valid_part("Two") && !valid_part("two_step") && !valid_part("-a") && !valid_part(""));
-        assert!(valid_name("someone/intervals") && !valid_name("a/b/c"));
     }
 }

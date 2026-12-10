@@ -58,12 +58,60 @@ impl Report {
 #[derive(Default)]
 pub(crate) struct Files {
     pub course: Option<CourseManifest>,
+    /// The lock file, when the course has one and it can be read.
+    pub history: Option<crate::history::History>,
+    /// Every topic folder and question folder found, even where the files in
+    /// them have errors.
+    pub outline: BTreeMap<String, OutlineTopic>,
     pub topics: BTreeMap<String, Topic>,
     /// Question name, the topic's name and then the question's path under
     /// the topic, to its record.
     pub questions: BTreeMap<String, Question>,
     /// Topic name to its question paths, in the order they are asked.
     pub question_order: BTreeMap<String, Vec<String>>,
+}
+
+/// One topic as the folders show it: what `parameter lock` needs, which is
+/// there even when a file in the course has an error.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct OutlineTopic {
+    /// The topic's folder, relative to the course.
+    pub dir: String,
+    /// Its questions' names under it, sorted.
+    pub questions: Vec<String>,
+    /// What its header requires, when the header can be read.
+    pub requires: Option<Vec<String>>,
+}
+
+/// A course as its folders show it, with its lock file.
+#[derive(Debug, Clone)]
+pub struct Outline {
+    pub topics: BTreeMap<String, OutlineTopic>,
+    /// The lock file: `Ok(None)` when there is none.
+    pub history: Result<Option<crate::history::History>, String>,
+    /// Everything the pass over the course found.
+    pub diagnostics: Vec<Diagnostic>,
+}
+
+impl Outline {
+    /// Each topic's name and its questions' names, as the lock file keeps them.
+    pub fn snapshot(&self) -> BTreeMap<String, Vec<String>> {
+        self.topics
+            .iter()
+            .map(|(name, topic)| (name.clone(), topic.questions.clone()))
+            .collect()
+    }
+}
+
+/// Read a course's folders, and its lock file, without stopping at errors in
+/// its files.
+pub fn outline(root: &Path) -> Outline {
+    let (files, diagnostics) = read(root);
+    Outline {
+        topics: files.outline,
+        history: crate::history::History::read(root),
+        diagnostics,
+    }
 }
 
 /// One MDX file of a course: a lesson, a prompt, or a snippet.
@@ -127,6 +175,7 @@ pub(crate) fn read(root: &Path) -> (Files, Vec<Diagnostic>) {
         );
     }
     pass.check_graph();
+    pass.check_history();
     let Pass {
         files, mut diagnostics, ..
     } = pass;
@@ -224,6 +273,13 @@ impl Pass<'_> {
             );
             return;
         }
+        self.files.outline.insert(
+            name.to_string(),
+            OutlineTopic {
+                dir: dir.to_string(),
+                ..OutlineTopic::default()
+            },
+        );
         if self.root.join(dir).join(QUESTION_FILE).is_file() {
             self.fault(
                 Some(format!("{dir}/{QUESTION_FILE}")),
@@ -234,6 +290,9 @@ impl Pass<'_> {
             Ok(text) => match load_topic(name, &text) {
                 Ok(mut topic) => {
                     topic.dir = dir.to_string();
+                    if let Some(outline) = self.files.outline.get_mut(name) {
+                        outline.requires = Some(topic.requires.clone());
+                    }
                     // The folders are walked in path order.
                     topic.order = self.found_topics;
                     self.found_topics += 1;
@@ -277,6 +336,16 @@ impl Pass<'_> {
                 (question, file)
             })
             .collect();
+        if let Some(outline) = self.files.outline.get_mut(topic) {
+            let mut names: Vec<String> = found
+                .iter()
+                .map(|(question, _)| question.stem.clone())
+                .filter(|stem| valid_id(stem))
+                .collect();
+            names.sort();
+            names.dedup();
+            outline.questions = names;
+        }
         let mut stems = BTreeSet::new();
         for (question, file) in found {
             let id = format!("{topic}/{}", question.stem);
@@ -357,6 +426,59 @@ impl Pass<'_> {
                 dir: relative,
             });
         }
+    }
+
+    /// The lock file: errors when it cannot be read or leads nowhere, and a
+    /// warning when the course has changed since it was written.
+    fn check_history(&mut self) {
+        use crate::history::{History, LOCK};
+        let history = match History::read(self.root) {
+            Ok(Some(history)) => history,
+            Ok(None) => return,
+            Err(message) => {
+                self.fault(Some(LOCK.into()), message);
+                return;
+            }
+        };
+        let current: BTreeSet<String> = self.files.outline.keys().cloned().collect();
+        for problem in history.problems(&current) {
+            self.fault(Some(LOCK.into()), format!("{LOCK}: {problem}"));
+        }
+        let snapshot: BTreeMap<String, Vec<String>> = self
+            .files
+            .outline
+            .iter()
+            .map(|(name, topic)| (name.clone(), topic.questions.clone()))
+            .collect();
+        let changes = history.changes(&snapshot);
+        // A `requires` that names a topic which has just moved is fixed by
+        // recording the move.
+        for gone in &changes.gone {
+            let unknown = format!("`requires` names `{gone}`, which is not a topic of this course");
+            for diagnostic in &mut self.diagnostics {
+                if diagnostic.message == unknown {
+                    diagnostic.message =
+                        format!("{unknown}. If it moved, `parameter lock` records where it went and updates this");
+                }
+            }
+        }
+        if !changes.is_empty() {
+            let mut said = Vec::new();
+            if !changes.gone.is_empty() {
+                said.push(format!("{} gone", quoted_list(&changes.gone)));
+            }
+            if !changes.new.is_empty() {
+                said.push(format!("{} new", quoted_list(&changes.new)));
+            }
+            self.warn(
+                Some(LOCK.into()),
+                format!(
+                    "the course has changed since {LOCK} was written: {}. Run `parameter lock` so learners keep their progress",
+                    said.join(", and ")
+                ),
+            );
+        }
+        self.files.history = Some(history);
     }
 
     fn note_question(&mut self, question: &Question) {
@@ -520,6 +642,17 @@ fn rel(root: &Path, path: &Path) -> String {
         .replace('\\', "/")
 }
 
+/// `a` is, `a` and `b` are, or `a`, `b`, and `c` are, for a message.
+fn quoted_list(names: &[String]) -> String {
+    let quoted: Vec<String> = names.iter().map(|name| format!("`{name}`")).collect();
+    match quoted.as_slice() {
+        [one] => format!("{one} is"),
+        [first, second] => format!("{first} and {second} are"),
+        [rest @ .., last] => format!("{}, and {last} are", rest.join(", ")),
+        [] => String::new(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -544,11 +677,7 @@ mod tests {
         let root = std::env::temp_dir().join(format!("parameter check-{tag}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
         fs::create_dir_all(&root).unwrap();
-        fs::write(
-            root.join(MANIFEST),
-            "[course]\nname = \"sums\"\ntitle = \"Sums\"\nformat = 7\n",
-        )
-        .unwrap();
+        fs::write(root.join(MANIFEST), "[course]\ntitle = \"Sums\"\nformat = 7\n").unwrap();
         topic(&root, "early", "", "Add small numbers.");
         question(&root, "early/01", EXACT, "What is 2 + 3?");
         root
@@ -788,7 +917,7 @@ mod tests {
     #[test]
     fn a_problem_in_the_manifest_is_reported_and_the_pass_goes_on() {
         let root = course("record");
-        fs::write(root.join(MANIFEST), "[course]\ntitle = \"Sums\"\nformat = 7\n").unwrap();
+        fs::write(root.join(MANIFEST), "[course]\nformat = 7\n").unwrap();
         question(&root, "early/02", "kind = \"nothing\"\n", "Which?");
         let report = validate(&root);
         let manifest = report
@@ -796,7 +925,7 @@ mod tests {
             .iter()
             .find(|d| d.path.as_deref() == Some(MANIFEST))
             .unwrap();
-        assert!(manifest.message.contains("missing field `name`"), "{manifest:?}");
+        assert!(manifest.message.contains("missing field `title`"), "{manifest:?}");
         // The source folder is still read, so its problems are found too.
         assert!(
             messages(&report).iter().any(|m| m.contains("needs a kind")),

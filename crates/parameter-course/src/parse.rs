@@ -153,6 +153,39 @@ pub fn load_topic(id: &str, text: &str) -> Result<Topic, Error> {
     })
 }
 
+/// A topic file with its `requires` set to `requires`, and everything else as
+/// it was written: the rest of the header, its comments, and the lesson. An
+/// empty list takes the key out. `None` when the file has no `requires` to
+/// change, or its header cannot be read.
+pub fn with_requires(text: &str, requires: &[String]) -> Option<String> {
+    let (header, _) = split_header(text).ok()?;
+    let start = text.find(header)?;
+    // The key at the start of a line, and its array up to the closing bracket.
+    let mut offset = 0;
+    let mut span = None;
+    for line in header.split_inclusive('\n') {
+        let trimmed = line.trim_start();
+        if let Some(rest) = trimmed.strip_prefix("requires")
+            && rest.trim_start().starts_with('=')
+        {
+            let open = offset + header[offset..].find('[')?;
+            let close = open + header[open..].find(']')?;
+            let end = header[close..].find('\n').map_or(header.len(), |at| close + at + 1);
+            span = Some((offset, end));
+            break;
+        }
+        offset += line.len();
+    }
+    let (from, to) = span?;
+    let line = if requires.is_empty() {
+        String::new()
+    } else {
+        let names: Vec<String> = requires.iter().map(|name| format!("\"{name}\"")).collect();
+        format!("requires = [{}]\n", names.join(", "))
+    };
+    Some(format!("{}{line}{}", &text[..start + from], &text[start + to..]))
+}
+
 /// A question record and every problem in it.
 ///
 /// `problems` is empty when the file is usable. `file` is set whenever the
@@ -541,6 +574,23 @@ mod tests {
                 },
             ]
         );
+    }
+
+    #[test]
+    fn requires_is_rewritten_and_the_rest_is_left_alone() {
+        let text = "+++\n# Why it waits.\ntitle = \"Frame\"\nrequires = [\n  \"fifth\",\n  \"octave\",\n]\n+++\n\nThe lesson.\n";
+        let moved = with_requires(text, &["fifths/perfect".into(), "octave".into()]).unwrap();
+        assert_eq!(
+            moved,
+            "+++\n# Why it waits.\ntitle = \"Frame\"\nrequires = [\"fifths/perfect\", \"octave\"]\n+++\n\nThe lesson.\n"
+        );
+        assert_eq!(
+            load_topic("frame", &moved).unwrap().requires,
+            vec!["fifths/perfect", "octave"]
+        );
+        let gone = with_requires(text, &[]).unwrap();
+        assert_eq!(gone, "+++\n# Why it waits.\ntitle = \"Frame\"\n+++\n\nThe lesson.\n");
+        assert_eq!(with_requires("+++\ntitle = \"A\"\n+++\nBody\n", &["b".into()]), None);
     }
 
     #[test]

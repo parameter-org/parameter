@@ -11,6 +11,7 @@
 mod build;
 mod check;
 mod list;
+mod lock;
 mod new;
 mod report;
 mod select;
@@ -66,6 +67,10 @@ enum Command {
         /// Check only the folder and the headers. This needs no Node.
         #[arg(long)]
         quick: bool,
+        /// Fail when parameter.lock is missing or the course has changed since
+        /// it was written, as a release or CI should.
+        #[arg(long)]
+        locked: bool,
         /// How to print what was found.
         #[arg(long, value_enum, default_value_t = Format::Human)]
         format: Format,
@@ -83,6 +88,22 @@ enum Command {
         #[arg(short, long)]
         out: Option<PathBuf>,
     },
+    /// Record what became of every topic that left the course, so learners keep
+    /// their progress, in parameter.lock.
+    Lock {
+        /// A course, or a folder of courses.
+        #[arg(default_value = ".")]
+        path: PathBuf,
+        #[command(flatten)]
+        select: Select,
+        /// A topic that left the course, and the topic it became: OLD=NEW.
+        /// Give it more than once, or NEW,NEW, for a topic split into several.
+        #[arg(long, value_name = "OLD=NEW")]
+        moved: Vec<String>,
+        /// A topic that was removed. Learners lose their progress on it.
+        #[arg(long, value_name = "OLD")]
+        removed: Vec<String>,
+    },
     /// List the courses below a folder, or the course you are in.
     List {
         /// A course, or a folder of courses.
@@ -97,8 +118,8 @@ enum Command {
 /// Which courses a command works on.
 #[derive(Args, Clone, Default)]
 pub struct Select {
-    /// A course, by its name or its short name, among the ones found. Give it
-    /// more than once for several.
+    /// A course among the ones found, by its folder's name or its whole source.
+    /// Give it more than once for several.
     #[arg(short = 'c', long = "course", value_name = "NAME")]
     pub courses: Vec<String>,
 }
@@ -106,10 +127,6 @@ pub struct Select {
 /// What a new course is called.
 #[derive(Args, Clone, Default)]
 pub struct About {
-    /// The course's name: `course` or `owner/course`. The default is the
-    /// folder's name.
-    #[arg(long)]
-    pub name: Option<String>,
     /// The course's title. The default comes from the folder's name.
     #[arg(long)]
     pub title: Option<String>,
@@ -153,8 +170,15 @@ fn main() -> ExitCode {
             path,
             select,
             quick,
+            locked,
             format,
-        } => check::run(&out, &path, &select, quick, format),
+        } => check::run(&out, &path, &select, quick, locked, format),
+        Command::Lock {
+            path,
+            select,
+            moved,
+            removed,
+        } => lock::run(&out, &path, &select, &lock::Answers { moved, removed }),
         Command::Build { path, select, out: dir } => build::run(&out, &path, &select, dir.as_deref()),
         Command::List { path, format } => list::run(&out, &path, format),
     };

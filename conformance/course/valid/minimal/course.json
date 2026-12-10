@@ -1,6 +1,5 @@
 {
   "format": 7,
-  "name": "conformance/minimal",
   "title": "Minimal",
   "description": "",
   "topics": [
@@ -21,5 +20,6 @@
         }
       ]
     }
-  ]
+  ],
+  "moved": []
 }

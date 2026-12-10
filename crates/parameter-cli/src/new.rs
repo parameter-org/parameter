@@ -3,10 +3,10 @@
 use std::fs;
 use std::path::Path;
 
-use parameter_course::{MANIFEST, valid_name};
+use parameter_course::MANIFEST;
 
 use crate::report::Out;
-use crate::template::{files, name_from, title_from};
+use crate::template::{files, title_from};
 use crate::{About, Failure};
 
 /// A course in a new folder.
@@ -21,12 +21,13 @@ pub fn new(out: &Out, path: &Path, about: &About) -> Result<bool, Failure> {
             path.display()
         )));
     }
-    let (name, title) = names(path, about)?;
+    let title = title_of(path, about)?;
     fs::create_dir_all(path).map_err(|error| format!("{}: {error}", path.display()))?;
-    for (file, text) in files(&name, &title) {
+    for (file, text) in files(&title) {
         write(path, file, &text)?;
     }
-    out.status("Created", &format!("course `{name}` in {}", path.display()));
+    crate::lock::start(path)?;
+    out.status("Created", &format!("course \"{title}\" in {}", path.display()));
     out.note(&format!(
         "next: `cd {}`, then `parameter check`. `npm install` there lets it check the components' types too",
         path.display()
@@ -51,41 +52,40 @@ pub fn init(out: &Out, path: &Path, about: &About) -> Result<bool, Failure> {
             path.display()
         )));
     }
-    let (name, title) = names(path, about)?;
+    let title = title_of(path, about)?;
     let has_source = path.join("src").exists();
     let mut added = Vec::new();
-    for (file, text) in files(&name, &title) {
+    for (file, text) in files(&title) {
         if path.join(file).exists() || (has_source && file.starts_with("src/")) {
             continue;
         }
         write(path, file, &text)?;
         added.push(file);
     }
-    out.status("Created", &format!("course `{name}` in {}", path.display()));
+    if !path.join(parameter_course::LOCK).exists() {
+        crate::lock::start(path)?;
+        if path.join(parameter_course::LOCK).exists() {
+            added.push(parameter_course::LOCK);
+        }
+    }
+    out.status("Created", &format!("course \"{title}\" in {}", path.display()));
     out.note(&format!("added {}", added.join(", ")));
     Ok(true)
 }
 
-/// The name and title from the flags, or from the folder's name.
-fn names(path: &Path, about: &About) -> Result<(String, String), Failure> {
+/// The title from `--title`, or from the folder's name.
+fn title_of(path: &Path, about: &About) -> Result<String, Failure> {
     let absolute = std::path::absolute(path).map_err(|error| error.to_string())?;
     let folder = absolute
         .file_name()
         .map(|name| name.to_string_lossy().to_string())
         .unwrap_or_default();
-    let name = about.name.clone().unwrap_or_else(|| name_from(&folder));
-    if !valid_name(&name) {
-        return Err(Failure(format!(
-            "`{name}` is not a usable course name. A name is lowercase letters, digits, and `-`, with an optional owner and a `/`. Give one with --name, as in `--name someone/intervals`"
-        )));
-    }
-    let title = about
+    Ok(about
         .title
         .clone()
         .map(|title| title.trim().to_string())
         .filter(|title| !title.is_empty())
-        .unwrap_or_else(|| title_from(&folder));
-    Ok((name, title))
+        .unwrap_or_else(|| title_from(&folder)))
 }
 
 fn write(root: &Path, file: &str, text: &str) -> Result<(), Failure> {

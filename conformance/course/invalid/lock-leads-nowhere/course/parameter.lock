@@ -1,0 +1,6 @@
+[[moved]]
+from = "old"
+to = ["nowhere"]
+
+[topics]
+"a" = ["q"]

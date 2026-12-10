@@ -10,7 +10,7 @@ A finished course to read alongside is `examples/intervals` in this repository.
 ## 1. Create it
 
 ```
-parameter new percent --name yourname/percent --title "Percentages"
+parameter new percent --title "Percentages"
 cd percent
 parameter check
 ```
@@ -19,7 +19,8 @@ parameter check
 
 ```
 percent/
-  parameter.toml      the manifest: the course's name and title
+  parameter.toml      the manifest: the course's title
+  parameter.lock      the history of its topics' names, for when you move them
   src/                the course: topics, questions, components
   tsconfig.json       for an editor
   parameter.d.ts
@@ -30,13 +31,12 @@ percent/
 
 ```toml
 [course]
-name = "yourname/percent"
 title = "Percentages"
 description = ""
 format = 7
 ```
 
-The name is how tools and the app know the course, wherever its folder is. The app keeps the learner's progress under it.
+Nothing in it names the course: a course is known by where it comes from, its repository and folder once you publish it, so a copy or a fork needs no edit. `parameter.lock` is written by `parameter lock` and you never edit it. It matters once you move topics around: see [Writing a good course](/course/writing/#numbers-drafts-and-moving-things).
 
 Now empty `src/`, and write this course in it instead:
 
@@ -134,6 +134,14 @@ parameter check
 ```
 
 It reads the headers and the graph, then builds and renders every lesson and question. A mistake is reported with the file it is in, and the line when it has one. [Checking a course](/course/checking/) lists what it can report.
+
+It also warns that the course has changed since `parameter.lock` was written: the two starter topics are gone and yours are new. Record that:
+
+```
+parameter lock
+```
+
+It asks what became of each starter topic. Answer that it was removed. Without a terminal to ask in, say so directly: `parameter lock --removed getting-started --removed components`. From now on, when you move or rename a topic, `parameter lock` records where it went, so anyone learning the course keeps their progress.
 
 ## 6. Open it
 

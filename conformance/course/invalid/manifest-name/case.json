@@ -1,5 +1,5 @@
 {
-  "about": "A name with a capital letter.",
+  "about": "A course is identified by where it comes from, so there is no name key.",
   "course": "course",
   "error_in": [
     "parameter.toml"

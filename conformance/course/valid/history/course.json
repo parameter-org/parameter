@@ -1,0 +1,69 @@
+{
+  "format": 7,
+  "title": "History",
+  "description": "",
+  "topics": [
+    {
+      "name": "sums",
+      "title": "sums",
+      "requires": [],
+      "lesson": "src/01-sums/topic.mdx.js",
+      "questions": [
+        {
+          "name": "sums/one",
+          "prompt": "src/01-sums/01-one/question.mdx.js",
+          "kind": "exact",
+          "accept": [
+            "5"
+          ],
+          "pass": 1.0
+        },
+        {
+          "name": "sums/harder/carry",
+          "prompt": "src/01-sums/02-harder/01-carry/question.mdx.js",
+          "kind": "exact",
+          "accept": [
+            "5"
+          ],
+          "pass": 1.0
+        }
+      ]
+    },
+    {
+      "name": "late",
+      "title": "late",
+      "requires": [],
+      "lesson": "src/02-late/topic.mdx.js",
+      "questions": [
+        {
+          "name": "late/q",
+          "prompt": "src/02-late/q/question.mdx.js",
+          "kind": "exact",
+          "accept": [
+            "5"
+          ],
+          "pass": 1.0
+        }
+      ]
+    }
+  ],
+  "moved": [
+    {
+      "from": "early",
+      "to": [
+        "sums"
+      ]
+    },
+    {
+      "from": "both",
+      "to": [
+        "sums",
+        "late"
+      ]
+    },
+    {
+      "from": "gone",
+      "to": []
+    }
+  ]
+}

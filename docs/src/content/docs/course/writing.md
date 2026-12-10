@@ -47,13 +47,13 @@ Use **`requires`** for what a learner needs first, and nothing else. Each unneed
 
 `requires` is the only edge. A topic's name is enough to point at, and the folders say the rest.
 
-## Numbers, drafts, and renaming
+## Numbers, drafts, and moving things
 
 Folders are in the order a file browser shows them, so number them to choose it: `1-octave`, `2-fifth`, and later `10-chords`, which comes after `9`. Renumbering never renames a topic, so it never costs a learner their progress.
 
 Start a folder's name with `_` to keep a draft out of the course while you write it.
 
-A topic's name is its path. Renaming or moving a topic's folder makes it a new topic, and learners start it over. Choose topic names you will keep, and reorder with numbers instead of renames. A renamed question costs less: its topic keeps everything learned.
+A topic's name is its path, so moving or renaming its folder changes its name. Reorganise freely, then run [`parameter lock`](/course/cli/#parameter-lock): it records where each topic went, so learners keep their progress, and updates every `requires` that pointed at an old name. Splitting a topic in two or merging two into one works the same way, and it asks when it cannot tell which you did. A renamed question needs nothing: its topic keeps everything learned.
 
 ## Lessons
 

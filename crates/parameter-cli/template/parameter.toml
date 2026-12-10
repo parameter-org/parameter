@@ -1,5 +1,4 @@
 [course]
-name = "{{name}}"
 title = "{{title}}"
 description = ""
 format = 7

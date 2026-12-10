@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use parameter_course::{Course, Severity, find_course, find_courses, load_course};
+use parameter_course::{Course, Severity, find_course, find_courses, load_course, source};
 use serde::Serialize;
 
 use crate::report::{Out, plural, shown};
@@ -10,7 +10,8 @@ use crate::{Failure, Format};
 
 #[derive(Serialize)]
 struct Entry {
-    name: Option<String>,
+    /// Where the course comes from, which identifies it.
+    source: String,
     title: Option<String>,
     path: PathBuf,
     /// Null when the course has errors and does not load.
@@ -30,7 +31,7 @@ pub fn run(out: &Out, path: &Path, format: Format) -> Result<bool, Failure> {
             let manifest = load_course(dir).ok();
             let (course, diagnostics) = Course::load(dir);
             Entry {
-                name: manifest.as_ref().map(|m| m.name.clone()),
+                source: source(dir),
                 title: manifest.as_ref().map(|m| m.title.clone()),
                 path: shown(dir),
                 topics: course.as_ref().map(|c| c.topics.len()),
@@ -42,7 +43,7 @@ pub fn run(out: &Out, path: &Path, format: Format) -> Result<bool, Failure> {
     match format {
         Format::Json => out.json(&entries),
         Format::Human => {
-            let rows: Vec<[String; 4]> = entries
+            let rows: Vec<[String; 3]> = entries
                 .iter()
                 .map(|entry| {
                     let size = match (entry.topics, entry.questions) {
@@ -54,20 +55,16 @@ pub fn run(out: &Out, path: &Path, format: Format) -> Result<bool, Failure> {
                         _ => format!("does not load: {}", plural(entry.errors, "error", "errors")),
                     };
                     [
-                        entry.name.clone().unwrap_or_else(|| "?".into()),
-                        entry.title.clone().unwrap_or_default(),
+                        entry.title.clone().unwrap_or_else(|| "?".into()),
                         entry.path.display().to_string(),
                         size,
                     ]
                 })
                 .collect();
             let width = |column: usize| rows.iter().map(|row| row[column].chars().count()).max().unwrap_or(0);
-            let (name, title, place) = (width(0), width(1), width(2));
+            let (title, place) = (width(0), width(1));
             for row in &rows {
-                out.plain(&format!(
-                    "{:name$}  {:title$}  {:place$}  {}",
-                    row[0], row[1], row[2], row[3]
-                ));
+                out.plain(&format!("{:title$}  {:place$}  {}", row[0], row[1], row[2]));
             }
         }
     }

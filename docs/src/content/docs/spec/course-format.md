@@ -9,10 +9,11 @@ What a course's components can import from a player is [Player API 4](/spec/play
 
 ## 1. A course
 
-A course is a folder that holds `parameter.toml` and a folder named `src`. Every path in a course is relative to the course folder and uses `/`.
+A course is a folder that holds `parameter.toml` and a folder named `src`, and usually `parameter.lock`. Every path in a course is relative to the course folder and uses `/`.
 
 ```
 parameter.toml          the manifest
+parameter.lock          the history of its topics' names (section 9)
 src/                    the course itself
   01-foundations/       a group
     02-equality/        a topic
@@ -23,25 +24,32 @@ src/                    the course itself
 
 A course is only source. A tool that reads a course writes nothing into `src/`.
 
+### Where a course comes from
+
+A course is identified by where it comes from, its **source**, and by nothing written in its files, so a copy or a fork of a course needs no edit to be a course of its own.
+
+- A course in a Git repository with a remote comes from that repository and its folder in it. The source is the remote's address without its scheme, user, or `.git`, then `/` and the folder's path in the repository when it is not the repository's root: `https://github.com/someone/music.git` and `git@github.com:someone/music.git` are both `github.com/someone/music`, and the course in its folder `intervals` is `github.com/someone/music/intervals`. The remote is the one named `origin`, or else the first.
+- Any other course comes from its folder, and its source is the folder's full path.
+
+A version of a course is a Git tag in its repository, and not part of its source.
+
 ## 2. The manifest
 
 `parameter.toml` is TOML with one table, `[course]`. Anything else in it is an error.
 
 ```toml
 [course]
-name = "someone/equations"
 title = "Linear equations"
 format = 7
 ```
 
 | Key | Required | Value |
 | --- | --- | --- |
-| `name` | yes | `course` or `owner/course`, each part a [name part](#names). The name identifies the course wherever its folder is. |
 | `title` | yes | A string that is not blank. |
 | `format` | yes | The integer `7`. A tool refuses a format it does not read. |
 | `description` | no | A string. |
 
-An unknown key is an error, and so is a value of the wrong type. The **short name** is the part of `name` after the `/`, or the whole name when there is none.
+An unknown key is an error, and so is a value of the wrong type. The manifest does not name the course: its [source](#where-a-course-comes-from) does.
 
 ## 3. Topics and questions
 
@@ -75,7 +83,7 @@ A folder may start with an **order number**: digits and a `-`. It is not part of
 
 A folder that holds a topic or a question, or is on the way to one, must have a name that is a name part, or it is an error. Any other folder may be named anything. Two topics with one name, or two questions of one topic with one name, are an error.
 
-A name is a path, so renaming or moving a topic's folder makes it a new topic, and renaming a question's makes it a new question.
+A name is a path, so renaming or moving a topic's folder changes its name. Section 9 says how a course records that, so a learner's progress follows the topic.
 
 ### Order
 
@@ -199,12 +207,61 @@ The errors and warnings are every "is an error" and "is a warning" on this page,
 
 A checker reports each problem with the file it is in. It does not stop at the first.
 
+## 9. History: `parameter.lock`
+
+`parameter.lock` records what became of each topic name that has left the course, so a tool can join a learner's old answers to the topics they are about now. It is written by a tool, `parameter lock`, and not by hand, and it is kept with the course. A course without one is valid, and a topic that moves in it starts learners over.
+
+```toml
+[[moved]]
+from = "frame"
+to = ["intervals/frame"]
+
+[[moved]]
+from = "equality"
+to = ["balance", "both-sides"]
+
+[topics]
+"balance" = ["weigh-it"]
+"both-sides" = ["add-to-both", "subtract-from-both"]
+"intervals/frame" = ["frame-on-d", "the-middle-note"]
+```
+
+It is TOML with two keys, and anything else in it is an error.
+
+| Key | Value |
+| --- | --- |
+| `moved` | A list of records, oldest first. Each has `from`, a topic name that left the course, and `to`, the list of names it became. |
+| `topics` | Every topic when the file was last written, each with the list of its questions' names under it. A tool uses it to tell what has changed since. |
+
+One kind of record says everything that can happen to a topic:
+
+| `to` holds | The topic was |
+| --- | --- |
+| one name | renamed or moved |
+| several names | split into those topics |
+| no names | removed |
+
+Two records that lead to the same name are a merge.
+
+### Following a name
+
+A tool finds the topics a name stands for now this way:
+
+1. A name that is a topic of the course is that topic, whatever the history says. A name used again means the topic that has it now.
+2. Otherwise, every record whose `from` is the name leads to each name in its `to`, and each of those is followed in the same way, until it reaches topics of the course. A name already followed is not followed again.
+
+A name may lead to several topics, after a split, or to none, after a removal or when the history does not know it.
+
+### What is an error
+
+A name in a record that is not a usable topic name, a `to` that names something that is not a topic of the course, not the `from` of a record, and not in `topics`, and a record whose `to` holds its own `from`, are errors. A course whose topics differ from the ones `topics` records is a warning: the lock file is out of date.
+
 ## Versions
 
 This is format 7. A change that makes a valid format 7 course invalid, or that changes how one is graded or named, is a new format number. A course says its format in `format`, and a tool says which formats it reads.
 
 | Format | Changed |
 | --- | --- |
-| 7 | Simpler again. A question's header has no `[check]` table. Folders sort as a file browser sorts them, and a topic has no list of order numbers. A typed answer is matched only after trimming, spacing, and case. A result is a score and a response. A link names its file's extension. The manifest has no `authors`, `license`, or `repository`. |
+| 7 | Simpler again. A course is identified by its source and the manifest has no `name`. `parameter.lock` records what became of moved topics. A question's header has no `[check]` table. Folders sort as a file browser sorts them, and a topic has no list of order numbers. A typed answer is matched only after trimming, spacing, and case. A result is a score and a response. A link names its file's extension. The manifest has no `authors`, `license`, or `repository`. |
 | 6 | No `practice` edges, no `aliases`, no workspaces, and the source folder is always `src/`. A name part is lowercase letters, digits, and `-`. |
 | 5 | An answer ends in a result, a score and whether it passed a pass mark, in place of format 4's four grades. |

@@ -166,11 +166,19 @@ pub(crate) fn relative(from: &str, to: &str) -> String {
 #[derive(Serialize)]
 struct Description<'a> {
     format: u64,
-    name: &'a str,
     title: &'a str,
     description: &'a str,
     /// In the course's order.
     topics: Vec<TopicEntry<'a>>,
+    /// What became of each topic name that left the course, from its
+    /// `parameter.lock`, oldest first, so a player can join old answers.
+    moved: Vec<MovedEntry<'a>>,
+}
+
+#[derive(Serialize)]
+struct MovedEntry<'a> {
+    from: &'a str,
+    to: &'a [String],
 }
 
 #[derive(Serialize)]
@@ -251,10 +259,18 @@ fn describe(course: &Course) -> Description<'_> {
         .collect();
     Description {
         format: manifest.format,
-        name: &manifest.name,
         title: &manifest.title,
         description: &manifest.description,
         topics,
+        moved: course
+            .history
+            .moved
+            .iter()
+            .map(|moved| MovedEntry {
+                from: &moved.from,
+                to: &moved.to,
+            })
+            .collect(),
     }
 }
 
@@ -313,7 +329,7 @@ mod tests {
 
         let description: serde_json::Value =
             serde_json::from_str(&fs::read_to_string(out.join(DESCRIPTION)).unwrap()).unwrap();
-        assert_eq!(description["name"], "parameter/equations");
+        assert_eq!(description["title"], "Linear equations");
         assert_eq!(description["format"], 7);
         let one_step = description["topics"]
             .as_array()

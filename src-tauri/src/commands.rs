@@ -93,15 +93,54 @@ pub fn encode(path: &str) -> String {
     utf8_percent_encode(path, PATH).to_string()
 }
 
-/// Where a course's progress is kept: in the app's own data folder. A course
-/// folder is only source.
+/// Where a course's progress is kept: in the app's own data folder, under
+/// the course's source. A course folder is only source.
 ///
-/// Progress is kept under the course's `name`, from `parameter.toml`, so it
-/// is found wherever the course's folder is.
-fn log_path(app: &AppHandle, course: &Course) -> Result<PathBuf, String> {
-    let base = settings::data_dir(app)?.join("progress");
-    Ok(base.join("courses").join(&course.manifest.name).join("attempts.jsonl"))
+/// The source is the repository and folder a course comes from, so progress
+/// is found wherever its checkout is, and a fork starts its own.
+fn log_path(app: &AppHandle, source: &str) -> Result<PathBuf, String> {
+    let mut path = settings::data_dir(app)?.join("progress").join("courses");
+    if Path::new(source).is_absolute() {
+        // A folder that is not a checkout: kept under its own path.
+        path.push("local");
+    }
+    for part in source.split(['/', '\\']).filter(|part| !part.is_empty()) {
+        let safe: String = part
+            .chars()
+            .map(|c| {
+                if c.is_ascii_alphanumeric() || "._-".contains(c) {
+                    c
+                } else {
+                    '_'
+                }
+            })
+            .collect();
+        path.push(if safe == "." || safe == ".." {
+            "_".to_string()
+        } else {
+            safe
+        });
+    }
+    Ok(path.join("attempts.jsonl"))
 }
+
+/// Where the course in `root` comes from. A course that ships with the app
+/// comes from this repository, so its progress is the same in a release as
+/// in a development build, which reads it from the checkout.
+fn source_of(app: &AppHandle, root: &Path) -> String {
+    if let Ok(examples) = examples_dir(app).and_then(|dir| std::fs::canonicalize(dir).map_err(|e| e.to_string()))
+        && let Ok(inside) = root.strip_prefix(&examples)
+        && let Some(folder) = inside
+            .to_str()
+            .filter(|folder| !folder.is_empty() && !folder.contains('/'))
+    {
+        return format!("{EXAMPLES_SOURCE}/{folder}");
+    }
+    parameter_course::source(root)
+}
+
+/// The repository the example courses come from.
+const EXAMPLES_SOURCE: &str = "github.com/parameter-org/parameter/examples";
 
 /// The courses that ship with the app. A development build reads them from
 /// the source tree, so an edit shows without a rebuild.
@@ -157,7 +196,7 @@ fn open_root(app: &AppHandle, open: &State<Open>, root: &Path) -> Result<Vec<Dia
     let opened = match course {
         Some(course) => {
             // The study side takes the loaded course and the learner's log.
-            let log = log_path(app, &course)?;
+            let log = log_path(app, &source_of(app, &root))?;
             let session = Session::open(course, &log, retention).map_err(|error| error.to_string())?;
             settings::remember_course(app, Some(&root))?;
             Some(OpenCourse {
