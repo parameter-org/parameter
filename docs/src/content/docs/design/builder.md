@@ -23,7 +23,7 @@ The app builds a course once, when it opens it. A lesson or a prompt that does n
 
 A course has two kinds of source, and each is compiled by the standard tool for it.
 
-**MDX** is compiled by the MDX project's own compiler, `@mdx-js/mdx`. Markdown becomes calls that make elements: a paragraph, a list, an image. A component written in the body, such as `<Balance left="x + 5" />`, becomes a call to that component. Every `import` line is kept as it is. The compiler is JavaScript, so it runs in the page.
+**MDX** is compiled by the MDX project's own compiler, `@mdx-js/mdx`. Markdown becomes calls that make elements: a paragraph, a list, an image. A component written in the body, such as `<Balance left="x + 5" />`, becomes a call to that component. Every `import` line is kept as it is. The compiler is JavaScript, so it runs in the page. It is given the whole file. The TOML header is frontmatter, which the compiler steps over with the standard `remark-frontmatter` plugin, so a line number in an error is a line of the file.
 
 **Components**, `.tsx`, `.ts`, `.jsx`, and `.js`, are compiled by [oxc](https://oxc.rs), in the app's process. Types are removed and JSX becomes calls. Nothing else changes: an import stays an import.
 
@@ -31,7 +31,7 @@ Neither compiler runs course code, and neither resolves an import.
 
 ## Linking
 
-After a file is compiled, its imports still say what the author wrote: `./Balance`, `../../Balance`, `@course/components/Listen`, `react`. Linking turns each into an address the page can load. It happens in one place, `crates/anneal-core/src/build.rs`, for both kinds of file, with the rules in `files.rs`. Those are the rules the validator uses, so a link cannot resolve one way when a course is checked and another way when it is shown.
+After a file is compiled, its imports still say what the author wrote: `./Balance`, `../../Balance`, `@course/components/Listen`, `react`. Linking turns each into an address the page can load: every `import`, every `export … from`, and every `import()` that names its file as a plain string. It happens in one place, `crates/anneal-core/src/build.rs`, for both kinds of file, with the rules in `files.rs`. Those are the rules the validator uses, so a link cannot resolve one way when a course is checked and another way when it is shown.
 
 | The author wrote | The module says |
 | --- | --- |
@@ -42,10 +42,12 @@ After a file is compiled, its imports still say what the author wrote: `./Balanc
 
 ## The build, step by step
 
-1. The page asks for every MDX file of the course: each lesson and prompt, with its header already removed, and each snippet.
+1. The page asks for every MDX file of the course: each lesson, prompt, and snippet.
 2. The page compiles each one and sends the results back together.
-3. The process links each compiled file. For every component one of them imports, it compiles that component, links it, and follows its imports in turn.
+3. The library's `build_course` links each compiled file. For every component one of them imports, it compiles that component, links it, and follows its imports in turn.
 4. The process keeps every module in memory, by the path of the file it came from, and returns what failed.
+
+Step 3 is one function. The app and `npm run check:courses` both call it, and differ only in how a module is addressed.
 
 Step 3 reaches every file any lesson can ever load. A component with a syntax error, or one that imports something that is not there, is found when the course is opened, and not when a learner reaches the lesson that uses it.
 
@@ -56,7 +58,7 @@ The process answers one scheme, `course://localhost/<path>`, where the path is a
 | Asked for | Answered with |
 | --- | --- |
 | an `.mdx` file or a component | the module built for it |
-| an image, a sound, or a video | the file. A request for a range of bytes gets that range, which is how a player seeks. |
+| an image, a sound, or a video | the file. A request for a range of bytes reads only that range from disk, at most a megabyte at a time, which is how a player seeks and why a long video is never held in memory whole. |
 | a media file with `?module` | a module that exports the file's address |
 | `@app/react`, `@app/anneal`, `@app/react/jsx-runtime` | a module that exports what the page has under that name |
 
@@ -87,12 +89,12 @@ There is an MDX compiler written in Rust, `mdxjs`. It would put the whole build 
 
 ## The same build outside the app
 
-`npm run check:courses -- <course>` runs the build without the app. Node compiles the MDX with the same compiler. The library links it, compiles the components, and writes each module to a folder as a file, with every import a relative path. Node then imports each lesson and prompt and renders it once. An author, or a script that publishes a course, can run it to find a broken lesson before the app does.
+`npm run check:courses -- <course>` runs the build without the app. It first checks the types of the course's components, when the course has a `tsconfig.json`. Node then compiles the MDX with the same compiler and the same options, from `src/mdx.ts`. The library links it, compiles the components, and writes each module to a folder as a file, with every import a relative path. Node then imports each lesson and prompt and renders it once. An author, or a script that publishes a course, can run it to find a broken lesson before the app does.
 
-`npm run check:app` starts the real app, opens the example course, goes from the first lesson to the first question, answers it, and exits with what it saw. It is the check that the page, the course scheme, and the session work together.
+`npm run check:app` starts the real app with no course open, chooses the example course, goes from the first lesson to the first question, answers it, and exits with what it saw. It is the check that the chooser, the page, the course scheme, and the session work together. It keeps its progress in a temporary folder, and it is only in a development build.
 
 ## What this does not do
 
 - **Packages.** There is no install step, so a course cannot import from npm. A course that needs a library carries the library's code as its own files.
-- **Sandboxing.** A course's modules run in the page with the app. Opening a course is trusting it. The app opens only the courses in this repository, and it has to ask before it opens one from anywhere else.
+- **Sandboxing.** A course's modules run in the page with the app. Opening a course is trusting it. The app opens the courses that ship with it and any folder the person chooses, and it does not yet ask before it opens one.
 - **Keeping a build between runs.** The course is built again each time the app opens it. The build is the MDX compiler over each body and a fast native compiler over each component, and nothing is written to disk.

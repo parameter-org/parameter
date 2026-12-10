@@ -5,27 +5,22 @@
 //! model never chooses an interval, a prerequisite, or the next task.
 
 mod build;
-mod config;
 mod course;
 mod error;
 mod files;
+mod parse;
 mod scheduler;
 mod validate;
-mod parse;
 
-pub use config::retention_target;
 pub use build::{
-    APP_MODULES, Addresses, FileKind, Module, compile_script, kind_of, link_mdx, mdx_sources,
+    Addresses, Built, CompiledMdx, FileKind, Module, build_course, compile_script, kind_of, link_mdx, mdx_sources,
 };
-pub use course::{
-    CheckView, Course, CourseSnapshot, Outcome, Reply, Step, TopicCard, current_step,
-    default_log_path, snapshot, submit_attempt,
-};
+pub use course::{CheckView, Course, CourseSnapshot, Outcome, Reply, Status, Step, TopicCard};
 pub use error::Error;
-pub use files::{CourseFileBody, course_file};
-pub use parse::{Check, CourseFile, QuestionFile, Status, TopicFile};
+pub use files::{clean, course_path};
+pub use parse::{APP_MODULES, Check, CourseFile, JSX_RUNTIME, QuestionFile, TopicFile, load_course};
 pub use scheduler::{
-    Attempt, Graph, Kind, Memory, Next, PASSES, PracticeSpec, Progress, Rating, Task, TopicSpec,
-    TopicView, next_question, progress,
+    Attempt, Graph, Kind, Memory, Next, PASSES, PracticeSpec, Progress, Rating, Task, TopicSpec, TopicView,
+    next_question, progress,
 };
 pub use validate::{CourseBody, Diagnostic, Report, Severity, bodies, validate};

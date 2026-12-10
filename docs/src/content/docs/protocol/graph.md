@@ -102,6 +102,7 @@ That split is what lets a course teach anything and still be scheduled the same 
 
 ```toml
 format = 3
+id = "anneal/equations"
 title = "Linear equations"
 description = "Solving for x, from adding integers to an unknown on both sides."
 ```
@@ -109,6 +110,7 @@ description = "Solving for x, from adding integers to an unknown on both sides."
 | Key | Required | Value |
 | --- | --- | --- |
 | `format` | yes | `3`. It is the version of this layout and of what a course may import, not an edition of the course. |
+| `id` | no | A name for the course that stays the same wherever its folder is, such as `someone/intervals`. The app keeps the learner's progress under it. Letters, digits, `-`, `_`, `.`, and `/`. Without it, progress is tied to where the folder is. |
 | `title` | yes | The course's name, shown by the app. Not blank. |
 | `description` | no | One or two sentences. |
 
@@ -249,7 +251,9 @@ A component runs with the app's own privileges. A course is code, in the way a b
 
 ## Editor support
 
-A course can carry two files that only an editor reads: `tsconfig.json`, which tells it what `@course/` means and that components are React, and `anneal.d.ts`, which describes `useAttempt`. The examples have both. Without them an editor marks correct components as errors.
+A course can carry a `tsconfig.json`, which tells an editor what `@course/` means and that components are React. It also lists `anneal.d.ts`, the description of the `anneal` module, which is one file in this repository, `types/anneal.d.ts`. The examples point at it there, and a course kept somewhere else copies it. Without these an editor marks correct components as errors.
+
+The build only removes types and does not check them. `npm run check:courses` does, for a course that has a `tsconfig.json`.
 
 ## What the graph keeps
 
@@ -277,7 +281,7 @@ There are two checks, because there are two kinds of content.
 cargo run -p anneal-core --bin anneal-validate -- examples/equations
 ```
 
-**The bodies and the components** are checked by building them, as the [builder](/design/builder/) page describes. This runs the build the app runs, on every lesson and question, then renders each one once. A syntax error or a component that throws is found before a learner meets it.
+**The bodies and the components** are checked by building them, as the [builder](/design/builder/) page describes. This checks the types of the components, runs the build the app runs on every lesson and question, then renders each one once. A type error, a syntax error, or a component that throws is found before a learner meets it.
 
 ```
 npm run check:courses -- examples/equations

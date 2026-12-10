@@ -10,16 +10,15 @@
 //! the components, and writes every module to `<out>` as a file Node can
 //! import. `npm run check:courses` drives all three.
 
-use std::collections::{BTreeMap, VecDeque};
 use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use anneal_core::{
-    Addresses, FileKind, Severity, bodies, compile_script, kind_of, link_mdx, mdx_sources, validate,
+    Addresses, CompiledMdx, Diagnostic, FileKind, Severity, bodies, build_course, mdx_sources, validate,
 };
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
 fn main() -> ExitCode {
     let args: Vec<String> = env::args().skip(1).collect();
@@ -82,23 +81,11 @@ fn print_mdx(course: &Path) -> ExitCode {
     }
 }
 
-#[derive(Deserialize)]
-struct Compiled {
-    path: String,
-    code: String,
-}
-
-#[derive(Serialize)]
-struct Failure {
-    path: String,
-    message: String,
-}
-
 #[derive(Serialize)]
 struct Emitted {
     /// The lessons and prompts, as the module files to import and render.
     bodies: Vec<String>,
-    failures: Vec<Failure>,
+    failures: Vec<Diagnostic>,
 }
 
 /// How a module addresses what it imports when the modules are files on
@@ -129,11 +116,15 @@ fn relative(from: &str, to: &str) -> String {
     let mut parts = vec![".."; from.len() - shared];
     parts.extend(&to[shared..]);
     let joined = parts.join("/");
-    if joined.starts_with("..") { joined } else { format!("./{joined}") }
+    if joined.starts_with("..") {
+        joined
+    } else {
+        format!("./{joined}")
+    }
 }
 
 fn emit(course: &Path, compiled: &Path, out: &Path) -> ExitCode {
-    let compiled: Vec<Compiled> = match fs::read_to_string(compiled)
+    let compiled: Vec<CompiledMdx> = match fs::read_to_string(compiled)
         .map_err(|error| error.to_string())
         .and_then(|text| serde_json::from_str(&text).map_err(|error| error.to_string()))
     {
@@ -143,44 +134,14 @@ fn emit(course: &Path, compiled: &Path, out: &Path) -> ExitCode {
             return ExitCode::from(2);
         }
     };
-    let mut modules = BTreeMap::new();
-    let mut failures = Vec::new();
-    let mut wanted = VecDeque::new();
-    for file in compiled {
-        match link_mdx(course, &file.path, &file.code, &OnDisk) {
-            Ok(module) => {
-                wanted.extend(module.imports);
-                modules.insert(file.path, module.code);
-            }
-            Err(error) => failures.push(Failure {
-                path: file.path,
-                message: error.to_string(),
-            }),
-        }
+    let mut built = build_course(course, compiled, &OnDisk);
+    // What a script gets when it imports a picture: where it is.
+    for path in &built.media {
+        built
+            .modules
+            .insert(path.clone(), format!("export default {path:?};\n"));
     }
-    while let Some(path) = wanted.pop_front() {
-        if modules.contains_key(&path) || failures.iter().any(|failure| failure.path == path) {
-            continue;
-        }
-        match kind_of(&path) {
-            Some(FileKind::Script) => match compile_script(course, &path, &OnDisk) {
-                Ok(module) => {
-                    wanted.extend(module.imports);
-                    modules.insert(path, module.code);
-                }
-                Err(error) => failures.push(Failure {
-                    path,
-                    message: error.to_string(),
-                }),
-            },
-            // What a script gets when it imports a picture: where it is.
-            Some(FileKind::Media(_)) => {
-                modules.insert(path.clone(), format!("export default {path:?};\n"));
-            }
-            _ => {}
-        }
-    }
-    for (path, code) in &modules {
+    for (path, code) in &built.modules {
         let file = out.join(format!("{path}.js"));
         let written = file
             .parent()
@@ -192,13 +153,21 @@ fn emit(course: &Path, compiled: &Path, out: &Path) -> ExitCode {
         }
     }
     let bodies = match bodies(course) {
-        Ok(found) => found.into_iter().map(|body| body.path).filter(|path| modules.contains_key(path)).collect(),
+        Ok(found) => found
+            .into_iter()
+            .map(|body| body.path)
+            .filter(|path| built.modules.contains_key(path))
+            .collect(),
         Err(error) => {
             eprintln!("error: {error}");
             return ExitCode::from(1);
         }
     };
-    println!("{}", serde_json::to_string(&Emitted { bodies, failures }).unwrap_or_default());
+    let emitted = Emitted {
+        bodies,
+        failures: built.failures,
+    };
+    println!("{}", serde_json::to_string(&emitted).unwrap_or_default());
     ExitCode::SUCCESS
 }
 
@@ -209,8 +178,14 @@ mod tests {
     #[test]
     fn a_relative_import_is_from_the_importing_file() {
         assert_eq!(relative("topics/a/topic.mdx", "topics/a/Balance.tsx"), "./Balance.tsx");
-        assert_eq!(relative("topics/a/questions/q/question.mdx", "topics/a/Balance.tsx"), "../../Balance.tsx");
-        assert_eq!(relative("topics/a/topic.mdx", "components/Listen.tsx"), "../../components/Listen.tsx");
+        assert_eq!(
+            relative("topics/a/questions/q/question.mdx", "topics/a/Balance.tsx"),
+            "../../Balance.tsx"
+        );
+        assert_eq!(
+            relative("topics/a/topic.mdx", "components/Listen.tsx"),
+            "../../components/Listen.tsx"
+        );
         assert_eq!(relative("topic.mdx", "__anneal"), "./__anneal");
     }
 }

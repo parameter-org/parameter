@@ -11,7 +11,7 @@ npm install
 npm run tauri dev
 ```
 
-The app opens `examples/intervals`. It is four topics: higher pitch, octave, perfect fifth, then the C–G–C frame. Two questions play the notes with a component from the course.
+The app starts by asking for a course: one of the two that ship with it, or any folder. It remembers the last one. `examples/intervals` is four topics: higher pitch, octave, perfect fifth, then the C–G–C frame. Two questions play the notes with a component from the course.
 
 ## A course
 
@@ -55,10 +55,14 @@ Progress is one log per course, one line per scored attempt, kept in the app's o
 
 ```
 cargo test --workspace          the library and the app's process
+npm test                        the page's own logic
 npm run check                   the page's types
-npm run check:courses -- <dir>  build and render every lesson and question of a course
-npm run check:app               start the real app, go through one lesson and one question, and exit
+npm run lint                    formatting and lint for the page, the scripts, and the example courses
+npm run check:courses -- <dir>  type-check, build, and render every lesson and question of a course
+npm run check:app               start the real app, choose a course, go through one lesson and one question, and exit
 ```
+
+`npm run format` formats everything. `cargo test` also writes the TypeScript types in `src/bindings` from the Rust types the app's process sends the page. CI runs all of the above but `check:app`.
 
 ## Docs
 
@@ -69,7 +73,7 @@ npm run check:app               start the real app, go through one lesson and on
 
 ## Retention
 
-The default target is 0.9. Set your own in `~/.config/anneal/config.toml`:
+The default target is 0.9. Set your own in `config.toml` in the app's config folder. On macOS that is `~/Library/Application Support/app.anneal.desktop/`, on Linux `~/.config/app.anneal.desktop/`, and on Windows `%APPDATA%\app.anneal.desktop\`.
 
 ```toml
 retention = 0.9

@@ -4,62 +4,79 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
-use crate::config::retention_target;
 use crate::error::{Error, err};
-use crate::parse::{Check, QuestionFile, Status, TOPIC_FILE, TopicFile, equivalent};
-use crate::scheduler::{self, Attempt, Graph, Kind, PracticeSpec, Rating, TopicSpec};
+use crate::parse::{Check, QuestionFile, TOPIC_FILE, TopicFile, equivalent};
+use crate::scheduler::{self, Attempt, Graph, Kind, PASSES, PracticeSpec, Rating, TopicSpec};
 use crate::validate::{self, Severity};
 
+/// Where a topic stands for the learner.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum Status {
+    Locked,
+    New,
+    Learning,
+    Due,
+    Retained,
+}
+
 /// What the app shows beside the session: each topic and where it stands.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(export)]
 pub struct CourseSnapshot {
-    pub root: String,
     pub title: String,
-    pub retention: f32,
     /// In teach order: by depth, then by title.
     pub topics: Vec<TopicCard>,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(export)]
 pub struct TopicCard {
     /// The topic's name.
     pub id: String,
     pub title: String,
     pub status: Status,
-    pub recall: Option<f32>,
-    /// Days until this topic is due. Zero when it is due now.
+    /// Days until this topic is due. Zero when it is due now. Null until it
+    /// is learned.
     pub due_in_days: Option<f32>,
     pub successes: u32,
     pub attempts: u32,
 }
 
-#[derive(Debug, Clone, Serialize)]
+/// The next thing to show: a question, and the lesson that goes with it.
+/// The page loads both by their course paths.
+#[derive(Debug, Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(export)]
 pub struct Step {
-    pub kind: String,
-    pub continuing: bool,
+    pub kind: Kind,
+    /// The lesson comes first: the topic is new to the learner.
     pub show_lesson: bool,
+    pub has_lesson: bool,
     pub topic: String,
     pub title: String,
-    /// The lesson as MDX source, and the course path of the file it is in.
-    pub lesson: String,
+    /// The course path of the topic file, which holds the lesson.
     pub lesson_path: String,
     pub question_id: String,
-    /// The prompt as MDX source, and the course path of the file it is in.
-    pub prompt: String,
+    /// The course path of the question file.
     pub prompt_path: String,
     pub check: CheckView,
     pub refreshes: Vec<String>,
     pub successes: u32,
     pub attempts: u32,
+    /// Counted successes a topic needs before it is learned.
+    pub passes: u32,
 }
 
 /// What the app needs to draw the answer. The answer key stays here.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase", tag = "kind")]
+#[ts(export)]
 pub enum CheckView {
     Exact,
     Choice {
@@ -67,12 +84,13 @@ pub enum CheckView {
     },
     #[serde(rename = "self")]
     SelfRate,
-    /// A component in the prompt reports the score.
+    /// A component in the prompt reports the rating.
     Custom,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(export)]
 pub struct Reply {
     pub question_id: String,
     pub revealed: bool,
@@ -83,8 +101,9 @@ pub struct Reply {
     pub rating: Option<Rating>,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(export)]
 pub struct Outcome {
     pub logged: bool,
     pub rating: Option<Rating>,
@@ -114,38 +133,17 @@ pub struct Course {
     log: Vec<Attempt>,
 }
 
-/// Where the log of a course is kept when nothing else is said: inside the
-/// course folder. The desktop app keeps it in its own data folder instead.
-pub fn default_log_path(root: &Path) -> PathBuf {
-    root.join(".anneal").join("attempts.jsonl")
-}
-
-pub fn snapshot(root: &Path, now: u64) -> Result<CourseSnapshot, Error> {
-    Course::open(root, &default_log_path(root))?.snapshot(now)
-}
-
-pub fn current_step(root: &Path, now: u64) -> Result<Option<Step>, Error> {
-    Course::open(root, &default_log_path(root))?.current_step(now)
-}
-
-pub fn submit_attempt(root: &Path, reply: &Reply, now: u64) -> Result<Outcome, Error> {
-    Course::open(root, &default_log_path(root))?.submit_attempt(reply, now)
-}
-
 impl Course {
-    #[cfg(test)]
-    fn load(root: &Path) -> Result<Self, Error> {
-        Self::open(root, &default_log_path(root))
-    }
-
     /// The folder this course was opened from.
     pub fn root(&self) -> &Path {
         &self.root
     }
 
     /// Open a course, when the one pass over the folder reports no error.
-    /// `log_path` is the attempt log to replay and append to.
-    pub fn open(root: &Path, log_path: &Path) -> Result<Self, Error> {
+    /// `log_path` is the attempt log to replay and append to. `retention` is
+    /// the learner's target, from 0.5 through 0.99.
+    pub fn open(root: &Path, log_path: &Path, retention: f32) -> Result<Self, Error> {
+        scheduler::check_target(retention)?;
         let (files, diagnostics) = validate::read(root);
         if let Some(first) = diagnostics
             .iter()
@@ -161,7 +159,7 @@ impl Course {
         }
         let graph = build_graph(&files.topics, &files.question_order)?;
         let mut course = Self {
-            retention: retention_target()?,
+            retention,
             root: root.to_path_buf(),
             title: files.course.map(|course| course.title).unwrap_or_default(),
             topics: files.topics,
@@ -175,38 +173,6 @@ impl Course {
         course.log = course.read_log()?;
         Ok(course)
     }
-}
-
-fn build_graph(
-    topics: &BTreeMap<String, TopicFile>,
-    question_order: &BTreeMap<String, Vec<String>>,
-) -> Result<Graph, Error> {
-    {
-        let mut specs = Vec::new();
-        let mut practice = Vec::new();
-        for (id, topic) in topics {
-            let questions = question_order.get(id).cloned().unwrap_or_default();
-            if questions.is_empty() {
-                return Err(err(format!("topic `{id}` has no questions")));
-            }
-            specs.push(TopicSpec {
-                id: id.clone(),
-                requires: topic.requires.clone(),
-                questions,
-                order: topic.order.clone(),
-            });
-            for earlier in &topic.practice {
-                practice.push(PracticeSpec {
-                    topic: id.clone(),
-                    earlier: earlier.clone(),
-                });
-            }
-        }
-        Graph::new(specs, practice)
-    }
-}
-
-impl Course {
 
     /// The log, with each line joined to a question in the current course.
     ///
@@ -216,17 +182,14 @@ impl Course {
     /// topic through the topic's first question. A line whose topic is gone
     /// stays in the file and takes no part in replay.
     fn read_log(&self) -> Result<Vec<Attempt>, Error> {
-        let raw = read_log(&self.log_path)?;
-        let mut attempts = Vec::new();
-        for attempt in raw {
-            if let Some(question) = self.resolve_logged(&attempt.question) {
-                attempts.push(Attempt {
-                    at: attempt.at,
-                    question,
-                    rating: attempt.rating,
-                });
+        let mut attempts = read_log(&self.log_path)?;
+        attempts.retain_mut(|attempt| match self.resolve_logged(&attempt.question) {
+            Some(question) => {
+                attempt.question = question;
+                true
             }
-        }
+            None => false,
+        });
         Ok(attempts)
     }
 
@@ -244,22 +207,17 @@ impl Course {
     }
 
     pub fn snapshot(&self, now: u64) -> Result<CourseSnapshot, Error> {
-        let (graph, log) = (&self.graph, &self.log);
-        let progress = scheduler::progress(graph, log, now, self.retention)?;
+        let progress = scheduler::progress(&self.graph, &self.log, now, self.retention)?;
         let mut cards = Vec::new();
         for (id, topic) in &self.topics {
             let view = &progress.topics[id];
-            let locked = topic
-                .requires
-                .iter()
-                .any(|required| !progress.topics[required].learned);
+            let locked = topic.requires.iter().any(|required| !progress.topics[required].learned);
             cards.push((
                 view.depth,
                 TopicCard {
                     id: id.clone(),
                     title: topic.title.clone(),
                     status: status_of(view.learned, view.due, view.attempts, locked),
-                    recall: view.recall,
                     due_in_days: view.due_in_days,
                     successes: view.successes,
                     attempts: view.attempts,
@@ -268,9 +226,7 @@ impl Course {
         }
         cards.sort_by(|left, right| left.0.cmp(&right.0).then(left.1.title.cmp(&right.1.title)));
         Ok(CourseSnapshot {
-            root: self.root.display().to_string(),
             title: self.title.clone(),
-            retention: self.retention,
             topics: cards.into_iter().map(|(_, card)| card).collect(),
         })
     }
@@ -289,20 +245,19 @@ impl Course {
         let topic = &self.topics[topic_id];
         let view = &progress.topics[topic_id];
         Ok(Some(Step {
-            kind: kind_name(chosen.task.kind).to_string(),
-            continuing: chosen.continuing,
+            kind: chosen.task.kind,
             show_lesson: chosen.task.kind == Kind::Teach && view.attempts == 0,
+            has_lesson: !topic.lesson.is_empty(),
             topic: topic_id.clone(),
             title: topic.title.clone(),
-            lesson: topic.lesson.clone(),
             lesson_path: format!("{}/{TOPIC_FILE}", topic.dir),
             question_id: question.id.clone(),
-            prompt: question.prompt.clone(),
             prompt_path: question.file.clone(),
             check: check_view(question),
             refreshes: chosen.refreshes,
             successes: view.successes,
             attempts: view.attempts,
+            passes: PASSES,
         }))
     }
 
@@ -320,11 +275,10 @@ impl Course {
         if reply.revealed {
             return Ok(outcome_of(false, None, None, criterion_of(question)));
         }
-        let (rating, correct, criterion, pending) = grade(question, reply)?;
-        if pending {
-            return Ok(outcome_of(false, None, None, criterion));
-        }
-        let rating = rating.ok_or_else(|| err("the attempt did not produce a rating"))?;
+        let graded = grade(question, reply)?;
+        let Some(rating) = graded.rating else {
+            return Ok(outcome_of(false, None, None, graded.criterion));
+        };
         let attempt = Attempt {
             at: now,
             question: reply.question_id.clone(),
@@ -332,59 +286,91 @@ impl Course {
         };
         append_log(&self.log_path, &attempt)?;
         self.log.push(attempt);
-        Ok(outcome_of(true, Some(rating), correct, criterion))
+        Ok(outcome_of(true, Some(rating), graded.correct, graded.criterion))
     }
 }
 
-/// The rating for a reply, whether it was right when the app can tell, what
-/// to show beside it, and whether the person still has to rate it.
-fn grade(
-    question: &QuestionFile,
-    reply: &Reply,
-) -> Result<(Option<Rating>, Option<bool>, Option<String>, bool), Error> {
+fn build_graph(
+    topics: &BTreeMap<String, TopicFile>,
+    question_order: &BTreeMap<String, Vec<String>>,
+) -> Result<Graph, Error> {
+    let mut specs = Vec::new();
+    let mut practice = Vec::new();
+    for (id, topic) in topics {
+        let questions = question_order.get(id).cloned().unwrap_or_default();
+        if questions.is_empty() {
+            return Err(err(format!("topic `{id}` has no questions")));
+        }
+        specs.push(TopicSpec {
+            id: id.clone(),
+            requires: topic.requires.clone(),
+            questions,
+            order: topic.order.clone(),
+        });
+        for earlier in &topic.practice {
+            practice.push(PracticeSpec {
+                topic: id.clone(),
+                earlier: earlier.clone(),
+            });
+        }
+    }
+    Graph::new(specs, practice)
+}
+
+/// A reply, graded.
+struct Graded {
+    /// `None` while the person still has to rate their own answer.
+    rating: Option<Rating>,
+    /// Whether it was right, when the app can tell.
+    correct: Option<bool>,
+    /// What to show beside the reply.
+    criterion: Option<String>,
+}
+
+fn grade(question: &QuestionFile, reply: &Reply) -> Result<Graded, Error> {
     // The app can tell right from wrong and nothing finer, so a right answer
     // is Good and a wrong one is Again.
-    let marked = |correct: bool| if correct { Rating::Good } else { Rating::Again };
+    let marked = |correct: bool, shown: String| Graded {
+        rating: Some(if correct { Rating::Good } else { Rating::Again }),
+        correct: Some(correct),
+        criterion: Some(shown),
+    };
+    let written = |value: &Option<String>| {
+        value
+            .as_deref()
+            .map(str::trim)
+            .filter(|text| !text.is_empty())
+            .map(str::to_string)
+    };
     match &question.check {
         Check::Exact { accept } => {
-            let text = reply
-                .text
-                .as_deref()
-                .map(str::trim)
-                .filter(|text| !text.is_empty())
-                .ok_or_else(|| err("write an answer first"))?;
-            let correct = accept.iter().any(|expected| equivalent(text, expected));
-            Ok((Some(marked(correct)), Some(correct), Some(accept.join("\n")), false))
+            let text = written(&reply.text).ok_or_else(|| err("write an answer first"))?;
+            let correct = accept.iter().any(|expected| equivalent(&text, expected));
+            Ok(marked(correct, accept.join("\n")))
         }
         Check::Choice { choices: _, answer } => {
-            let choice = reply
-                .choice
-                .as_deref()
-                .map(str::trim)
-                .filter(|choice| !choice.is_empty())
-                .ok_or_else(|| err("choose an answer first"))?;
-            let correct = equivalent(choice, answer);
-            Ok((Some(marked(correct)), Some(correct), Some(answer.clone()), false))
+            let choice = written(&reply.choice).ok_or_else(|| err("choose an answer first"))?;
+            Ok(marked(equivalent(&choice, answer), answer.clone()))
         }
         Check::SelfRate { criterion } => {
-            if reply.rating.is_none() {
-                let produced = reply
-                    .text
-                    .as_deref()
-                    .map(str::trim)
-                    .is_some_and(|text| !text.is_empty());
-                if !produced {
-                    return Err(err("write an answer first"));
-                }
-                return Ok((None, None, Some(criterion.clone()), true));
+            if reply.rating.is_none() && written(&reply.text).is_none() {
+                return Err(err("write an answer first"));
             }
-            Ok((reply.rating, None, Some(criterion.clone()), false))
+            Ok(Graded {
+                rating: reply.rating,
+                correct: None,
+                criterion: Some(criterion.clone()),
+            })
         }
         Check::Custom => {
             let rating = reply
                 .rating
                 .ok_or_else(|| err("the question did not report a rating"))?;
-            Ok((Some(rating), None, None, false))
+            Ok(Graded {
+                rating: Some(rating),
+                correct: None,
+                criterion: None,
+            })
         }
     }
 }
@@ -398,12 +384,7 @@ fn criterion_of(question: &QuestionFile) -> Option<String> {
     }
 }
 
-fn outcome_of(
-    logged: bool,
-    rating: Option<Rating>,
-    correct: Option<bool>,
-    criterion: Option<String>,
-) -> Outcome {
+fn outcome_of(logged: bool, rating: Option<Rating>, correct: Option<bool>, criterion: Option<String>) -> Outcome {
     Outcome {
         logged,
         rating,
@@ -437,33 +418,6 @@ fn status_of(learned: bool, due: bool, attempts: u32, locked: bool) -> Status {
     }
 }
 
-fn kind_name(kind: Kind) -> &'static str {
-    match kind {
-        Kind::Teach => "teach",
-        Kind::Review => "review",
-    }
-}
-
-/// A line of the log. A line written before ratings has a `score` from -1 to
-/// 1 in place of the rating, and is still read.
-#[derive(Deserialize)]
-struct LogLine {
-    at: u64,
-    question: String,
-    rating: Option<Rating>,
-    score: Option<f32>,
-}
-
-fn from_score(score: f32) -> Rating {
-    if score >= 1.0 {
-        Rating::Good
-    } else if score > 0.0 {
-        Rating::Hard
-    } else {
-        Rating::Again
-    }
-}
-
 fn read_log(path: &Path) -> Result<Vec<Attempt>, Error> {
     if !path.exists() {
         return Ok(Vec::new());
@@ -480,25 +434,9 @@ fn read_log(path: &Path) -> Result<Vec<Attempt>, Error> {
         if line.is_empty() {
             continue;
         }
-        match serde_json::from_str::<LogLine>(line) {
-            Ok(line) => attempts.push(Attempt {
-                at: line.at,
-                question: line.question,
-                rating: match (line.rating, line.score) {
-                    (Some(rating), _) => rating,
-                    (None, Some(score)) => from_score(score),
-                    (None, None) => {
-                        return Err(err(format!("attempt log line {} has no rating", index + 1)));
-                    }
-                },
-            }),
-            Err(error) => {
-                return Err(err(format!(
-                    "attempt log line {} is not an attempt: {error}",
-                    index + 1
-                )));
-            }
-        }
+        let attempt = serde_json::from_str::<Attempt>(line)
+            .map_err(|error| err(format!("attempt log line {} is not an attempt: {error}", index + 1)))?;
+        attempts.push(attempt);
     }
     Ok(attempts)
 }
@@ -521,6 +459,32 @@ fn append_log(path: &Path, attempt: &Attempt) -> Result<(), Error> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The log of a course a test wrote is inside it. An example course is
+    /// only read, so its log is a file that does not exist.
+    fn log_of(root: &Path) -> PathBuf {
+        if root.starts_with(std::env::temp_dir()) {
+            root.join(".anneal/attempts.jsonl")
+        } else {
+            std::env::temp_dir().join("anneal-no-log/attempts.jsonl")
+        }
+    }
+
+    fn open(root: &Path) -> Result<Course, Error> {
+        Course::open(root, &log_of(root), 0.9)
+    }
+
+    fn snapshot(root: &Path, now: u64) -> Result<CourseSnapshot, Error> {
+        open(root)?.snapshot(now)
+    }
+
+    fn current_step(root: &Path, now: u64) -> Result<Option<Step>, Error> {
+        open(root)?.current_step(now)
+    }
+
+    fn submit_attempt(root: &Path, reply: &Reply, now: u64) -> Result<Outcome, Error> {
+        open(root)?.submit_attempt(reply, now)
+    }
 
     /// A private log in an example course can be from a real sitting.
     /// Replay rejects an attempt dated after `now`.
@@ -559,7 +523,12 @@ mod tests {
             "requires = [\"early\"]\npractice = [\"early\"]\n",
             "Use the sum inside a larger problem.",
         );
-        question(root, "early/01-sum", "kind = \"exact\"\naccept = [\"5\"]\n", "What is 2 + 3?");
+        question(
+            root,
+            "early/01-sum",
+            "kind = \"exact\"\naccept = [\"5\"]\n",
+            "What is 2 + 3?",
+        );
         question(
             root,
             "early/02-sign",
@@ -572,7 +541,12 @@ mod tests {
             "kind = \"self\"\ncriterion = \"The same operation is done to both sides.\"\n",
             "Explain the step.",
         );
-        question(root, "late/02-tap", "kind = \"custom\"\n", "import Tap from \"@course/components/Tap\"\n\n<Tap />");
+        question(
+            root,
+            "late/02-tap",
+            "kind = \"custom\"\n",
+            "import Tap from \"@course/components/Tap\"\n\n<Tap />",
+        );
     }
 
     #[test]
@@ -581,7 +555,7 @@ mod tests {
         write_course(&root);
         let step = current_step(&root, 1_000).unwrap().unwrap();
         assert_eq!(step.topic, "early");
-        assert_eq!(step.kind, "teach");
+        assert_eq!(step.kind, Kind::Teach);
         assert!(step.show_lesson);
         let revealed = submit_attempt(
             &root,
@@ -682,7 +656,7 @@ mod tests {
         }
         let step = current_step(&root, now).unwrap().unwrap();
         assert_eq!(step.topic, "late");
-        assert_eq!(step.kind, "teach");
+        assert_eq!(step.kind, Kind::Teach);
         let self_pending = submit_attempt(
             &root,
             &Reply {
@@ -708,23 +682,28 @@ mod tests {
         let now = wall_now();
         let snap = snapshot(&root, now).unwrap();
         assert_eq!(snap.topics.len(), 6);
-        let course = Course::load(&root).unwrap();
+        let course = open(&root).unwrap();
         assert_eq!(course.topics["solving/one-step"].practice, vec!["foundations/equality"]);
         assert_eq!(course.topics["solving/both-sides"].practice, vec!["solving/two-step"]);
-        assert!(course.topics["solving/two-step"].practice.iter().all(|earlier| earlier != "solving/like-terms"));
+        assert!(
+            course.topics["solving/two-step"]
+                .practice
+                .iter()
+                .all(|earlier| earlier != "solving/like-terms")
+        );
         // The folder is `02-solving/01-one-step`. The numbers order it and are not in its name.
         assert_eq!(course.topics["solving/one-step"].dir, "topics/02-solving/01-one-step");
-        assert!(matches!(course.questions["foundations/equality/keep-it-level"].check, Check::Custom));
+        assert!(matches!(
+            course.questions["foundations/equality/keep-it-level"].check,
+            Check::Custom
+        ));
         assert!(!course.topics.contains_key("solving/inequalities"));
         assert_eq!(course.topics["solving/one-step"].title, "One-step equations");
-        let step = current_step(&root, now).unwrap();
-        if !root.join(".anneal/attempts.jsonl").exists() {
-            let step = step.unwrap();
-            assert_eq!(step.topic, "foundations/integers");
-            assert_eq!(step.kind, "teach");
-            assert!(step.show_lesson);
-            assert!(matches!(step.check, CheckView::Exact));
-        }
+        let step = current_step(&root, now).unwrap().unwrap();
+        assert_eq!(step.topic, "foundations/integers");
+        assert_eq!(step.kind, Kind::Teach);
+        assert!(step.show_lesson);
+        assert!(matches!(step.check, CheckView::Exact));
     }
 
     #[test]
@@ -733,28 +712,22 @@ mod tests {
         let now = wall_now();
         let snap = snapshot(&root, now).unwrap();
         assert_eq!(snap.topics.len(), 4);
-        let course = Course::load(&root).unwrap();
+        let course = open(&root).unwrap();
         assert!(course.question_order.values().all(|questions| questions.len() == 3));
         assert_eq!(course.topics["frame"].practice, vec!["fifth", "octave"]);
         assert!(course.topics["fifth"].practice.is_empty());
         assert!(matches!(course.questions["higher/03"].check, Check::Custom));
         assert!(matches!(course.questions["fifth/03"].check, Check::Custom));
-        if !root.join(".anneal/attempts.jsonl").exists() {
-            let step = current_step(&root, now).unwrap().unwrap();
-            assert_eq!(step.topic, "higher");
-            assert_eq!(step.kind, "teach");
-            assert!(step.show_lesson);
-            assert!(step.lesson.contains("392 Hz"));
-            assert_eq!(step.lesson_path, "topics/01-higher/topic.mdx");
-            assert_eq!(step.prompt_path, "topics/01-higher/questions/01.mdx");
-            assert!(matches!(step.check, CheckView::Exact));
-            let octave = snap
-                .topics
-                .iter()
-                .find(|card| card.id == "octave")
-                .unwrap();
-            assert_eq!(octave.status, Status::Locked);
-        }
+        let step = current_step(&root, now).unwrap().unwrap();
+        assert_eq!(step.topic, "higher");
+        assert_eq!(step.kind, Kind::Teach);
+        assert!(step.show_lesson);
+        assert!(step.has_lesson);
+        assert_eq!(step.lesson_path, "topics/01-higher/topic.mdx");
+        assert_eq!(step.prompt_path, "topics/01-higher/questions/01.mdx");
+        assert!(matches!(step.check, CheckView::Exact));
+        let octave = snap.topics.iter().find(|card| card.id == "octave").unwrap();
+        assert_eq!(octave.status, Status::Locked);
     }
 
     #[test]
@@ -765,7 +738,7 @@ mod tests {
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(
             &path,
-            "{\"at\":1,\"question\":\"early/01-sum\",\"score\":1.0}\n{\"at\":2,\"question\":\"early/01-sum\",\"score\":1.0}",
+            "{\"at\":1,\"question\":\"early/01-sum\",\"rating\":3}\n{\"at\":2,\"question\":\"early/01-sum\",\"rating\":3}",
         )
         .unwrap();
         let early = snapshot(&root, 10)
@@ -787,12 +760,17 @@ mod tests {
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(
             &path,
-            "{\"at\":1,\"question\":\"early/01-sum\",\"score\":1.0}\n{\"at\":2,\"question\":\"gone/01\",\"score\":1.0}\n",
+            "{\"at\":1,\"question\":\"early/01-sum\",\"rating\":3}\n{\"at\":2,\"question\":\"gone/01\",\"rating\":3}\n",
         )
         .unwrap();
         fs::rename(root.join("topics/early"), root.join("topics/sums")).unwrap();
         topic(&root, "sums", "aliases = [\"early\"]\n", "Add small numbers.");
-        topic(&root, "late", "requires = [\"sums\"]\npractice = [\"sums\"]\n", "Later.");
+        topic(
+            &root,
+            "late",
+            "requires = [\"sums\"]\npractice = [\"sums\"]\n",
+            "Later.",
+        );
         let snap = snapshot(&root, 10).unwrap();
         let sums = snap.topics.iter().find(|card| card.id == "sums").unwrap();
         // The line under the old name counts. The line for a topic that is
@@ -810,11 +788,7 @@ mod tests {
         write_course(&root);
         let path = root.join(".anneal/attempts.jsonl");
         fs::create_dir_all(path.parent().unwrap()).unwrap();
-        fs::write(
-            &path,
-            "{\"at\":1,\"question\":\"early/02-sign\",\"rating\":3}\n",
-        )
-        .unwrap();
+        fs::write(&path, "{\"at\":1,\"question\":\"early/02-sign\",\"rating\":3}\n").unwrap();
         fs::remove_file(root.join("topics/early/questions/02-sign.mdx")).unwrap();
         let early = snapshot(&root, 10)
             .unwrap()

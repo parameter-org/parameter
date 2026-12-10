@@ -22,6 +22,7 @@ export function useAttempt(): Attempt {
 }
 
 /** Gets a key press. Returning true takes the key, and the app does nothing with it. */
+// biome-ignore lint/suspicious/noConfusingVoidType: a handler that returns nothing leaves the key to the app
 export type KeyHandler = (event: KeyboardEvent) => boolean | void;
 
 export interface Keys {
@@ -43,5 +44,8 @@ export function useKeys(handler: KeyHandler): void {
   useEffect(() => keys.subscribe((event) => latest.current(event)), [keys]);
 }
 
-/** What course code receives for `import ... from "anneal"`. */
-export const courseModule = { Rating, useAttempt, useKeys };
+/**
+ * What course code receives for `import ... from "anneal"`. `types/anneal.d.ts` describes
+ * that module to a course, and this has to be what it describes.
+ */
+export const courseModule: typeof import("anneal") = { Rating, useAttempt, useKeys };

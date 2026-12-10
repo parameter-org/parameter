@@ -1,7 +1,7 @@
-// The app checking itself. Started with ANNEAL_SMOKE set, the app opens the example
-// course, goes through whatever the scheduler gives it first, reports what it saw to the
-// process, and exits. It is the one check that runs the real window: the build, the
-// course scheme, and the session together.
+// The app checking itself. Started with ANNEAL_SMOKE set, the app starts with no course,
+// chooses the Intervals example, goes through whatever the scheduler gives it first,
+// reports what it saw to the process, and exits. It is the one check that runs the real
+// window: the chooser, the build, the course scheme, and the session together.
 
 import { explain, smokeEnabled, smokeReport } from "./api";
 
@@ -23,7 +23,21 @@ export async function smoke(): Promise<void> {
   if (!(await smokeEnabled())) return;
   const lines: string[] = [];
   try {
-    await until(() => current(".paper p, .prompt p"), "the first card");
+    const first = await until(
+      () => current(".paper p, .prompt p") ?? document.querySelector<HTMLElement>(".courses button"),
+      "the chooser or the first card",
+    );
+    if (first instanceof HTMLButtonElement) {
+      // Choosing a course opens it and reloads the page. The check starts again there.
+      const intervals = [...document.querySelectorAll<HTMLButtonElement>(".courses button")].find((button) =>
+        button.textContent?.includes("Intervals"),
+      );
+      if (!intervals) throw new Error("the chooser does not list the Intervals example");
+      sessionStorage.setItem("anneal-smoke", "chose Intervals from the chooser");
+      intervals.click();
+      return;
+    }
+    lines.push(sessionStorage.getItem("anneal-smoke") ?? "opened the course without the chooser");
     if (current("article.paper:not(.aside-lesson)") && !current("div.prompt")) {
       lines.push(`lesson: ${current(".paper p")?.textContent?.slice(0, 60)}`);
       // Enter moves from the lesson to its first question.

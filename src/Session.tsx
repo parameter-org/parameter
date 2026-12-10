@@ -9,62 +9,12 @@
 // own elements and can ask for the keyboard with `useKeys`.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AttemptContext, KeysContext, type Attempt, type KeyHandler, type Keys } from "./anneal";
+import { type Attempt, AttemptContext, type KeyHandler, type Keys, KeysContext } from "./anneal";
 import { explain, loadStep, submitAttempt } from "./api";
+import { type AskCard, type Card, cardsFor, progressOf, same, scheduleNote, verdict } from "./cards";
 import { CourseContent } from "./content";
-import { choiceForKey, dueIn, modifierLabel, ratingForKey, RATINGS } from "./text";
-import type { Outcome, Rating, Step, TopicCard } from "./types";
-
-const PASSES = 3;
-
-type Phase = "ask" | "rate" | "revealed" | "result";
-
-interface LessonCard {
-  id: string;
-  kind: "lesson";
-  step: Step;
-}
-
-interface AskCard {
-  id: string;
-  kind: "ask";
-  step: Step;
-  phase: Phase;
-  text: string;
-  picked: string | null;
-  outcome: Outcome | null;
-  /** The lesson is open above the question. */
-  lessonOpen: boolean;
-  /** The course was re-read after this attempt, so the schedule on the card is current. */
-  settled: boolean;
-}
-
-interface EmptyCard {
-  id: string;
-  kind: "empty";
-}
-
-type Card = LessonCard | AskCard | EmptyCard;
-
-let serial = 0;
-const uid = () => `card-${(serial += 1)}`;
-
-// What comes after a verdict is the scheduler's next piece, not a list made in advance.
-function cardsFor(next: Step | null): Card[] {
-  if (!next) return [{ id: uid(), kind: "empty" }];
-  const ask: AskCard = {
-    id: uid(),
-    kind: "ask",
-    step: next,
-    phase: "ask",
-    text: "",
-    picked: null,
-    outcome: null,
-    lessonOpen: false,
-    settled: false,
-  };
-  return next.showLesson && next.lesson ? [{ id: uid(), kind: "lesson", step: next }, ask] : [ask];
-}
+import { choiceForKey, dueIn, modifierLabel, RATINGS, ratingForKey } from "./text";
+import type { Rating, Step, TopicCard } from "./types";
 
 function typing(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
@@ -73,7 +23,6 @@ function typing(target: EventTarget | null): boolean {
 }
 
 export interface SessionProps {
-  retention: number;
   topics: TopicCard[];
   /** Called after each logged attempt, to re-read the course. */
   onLogged: () => Promise<void>;
@@ -117,6 +66,7 @@ export function Session({ topics, onLogged }: SessionProps) {
     const el = elements.current.get(currentId);
     el?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [currentId]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new phase can bring a new field to put the caret in
   useEffect(() => {
     if (!currentId) return;
     const field = elements.current.get(currentId)?.querySelector<HTMLElement>(".field:not(:disabled)");
@@ -131,7 +81,7 @@ export function Session({ topics, onLogged }: SessionProps) {
       return;
     }
     const card = cards[at];
-    if (!card || card.kind !== "ask" || card.phase !== "result") return;
+    if (card?.kind !== "ask" || card.phase !== "result") return;
     const pending = upcoming.current;
     upcoming.current = null;
     setBusy(true);
@@ -208,10 +158,15 @@ export function Session({ topics, onLogged }: SessionProps) {
       if (busy) return;
 
       if (withMod) {
-        if (event.key.toLowerCase() === "l" && card.kind === "ask" && card.step.lesson) {
+        if (event.key.toLowerCase() === "l" && card.kind === "ask" && card.step.hasLesson) {
           event.preventDefault();
           patch(card.id, { lessonOpen: !card.lessonOpen });
-        } else if (event.key === "Enter" && card.kind === "ask" && card.step.check.kind === "self" && card.phase !== "rate") {
+        } else if (
+          event.key === "Enter" &&
+          card.kind === "ask" &&
+          card.step.check.kind === "self" &&
+          card.phase !== "rate"
+        ) {
           event.preventDefault();
           void send(card.id, {});
         }
@@ -257,7 +212,7 @@ export function Session({ topics, onLogged }: SessionProps) {
   }, []);
 
   return (
-    <div className="study" aria-label="Study">
+    <main className="study" aria-label="Study">
       {cards.map((card, index) => (
         <section
           key={card.id}
@@ -292,7 +247,7 @@ export function Session({ topics, onLogged }: SessionProps) {
           {error}
         </p>
       ) : null}
-    </div>
+    </main>
   );
 }
 
@@ -370,51 +325,13 @@ function Labelled({ label, text }: { label: string; text: string | null | undefi
   );
 }
 
-const same = (left: string, right: string) => {
-  const fold = (value: string) => value.trim().toLowerCase().replace(/\s+/g, " ");
-  return fold(left) === fold(right);
-};
-
-function verdict(outcome: Outcome): { word: string; tone: "met" | "part" | "miss" } {
-  if (outcome.correct === true) return { word: "Correct", tone: "met" };
-  if (outcome.correct === false || outcome.rating === 1) return { word: "Missed", tone: "miss" };
-  if (outcome.rating === 2) return { word: "Hard", tone: "part" };
-  return { word: outcome.rating === 4 ? "Easy" : "Good", tone: "met" };
-}
-
-// A counted success adds one. A logged miss takes the latest one back.
-function progressOf(card: AskCard): number {
-  const rating = card.phase === "result" && card.outcome?.logged ? card.outcome.rating : null;
-  const change = rating == null ? 0 : rating > 1 ? 1 : -1;
-  return Math.max(0, Math.min(PASSES, card.step.successes + change));
-}
-
-function scheduleNote(card: AskCard, topics: TopicCard[]): string {
-  const outcome = card.outcome;
-  if (!outcome?.logged) return "";
-  const titleOf = (id: string) => topics.find((topic) => topic.id === id)?.title ?? id;
-  const due = card.settled ? (topics.find((topic) => topic.id === card.step.topic)?.dueInDays ?? null) : null;
-  let note = "";
-  if (card.step.kind === "teach") {
-    const done = progressOf(card);
-    if (done >= PASSES) note = due != null && due > 0 ? `Learned. Back for review ${dueIn(due)}.` : "Learned.";
-    else if ((outcome.rating ?? 1) > 1) {
-      note = done === PASSES - 1 ? "One more correct answer and this is learned." : `${PASSES - done} more correct answers to learn this.`;
-    } else note = card.step.successes > 0 ? "A miss takes back one correct answer." : `${PASSES} correct answers to learn this.`;
-  } else if (due != null) {
-    note = due > 0 ? `Next review ${dueIn(due)}.` : "Still due. It will come around again.";
-  }
-  const others = card.step.refreshes.filter((id) => id !== card.step.topic);
-  if (others.length && (outcome.rating ?? 1) > 1) note += ` Also reviews ${others.map(titleOf).join(", ")}.`;
-  return note.trim();
-}
-
 function Ask({ card, topics, busy, keys, onForward, onSend, onPatch }: CardProps & { card: AskCard }) {
   const { step, phase } = card;
   const check = step.check;
   const mod = useMemo(modifierLabel, []);
   const teach = step.kind === "teach";
-  const answer = check.kind === "exact" ? (card.outcome?.criterion?.split("\n")[0] ?? null) : (card.outcome?.criterion ?? null);
+  const answer =
+    check.kind === "exact" ? (card.outcome?.criterion?.split("\n")[0] ?? null) : (card.outcome?.criterion ?? null);
   const asking = phase === "ask" || phase === "revealed";
 
   // A custom check is a component in the prompt. Its report counts while this card is
@@ -429,6 +346,7 @@ function Ask({ card, topics, busy, keys, onForward, onSend, onPatch }: CardProps
 
   const area = useRef<HTMLTextAreaElement>(null);
   // A writing area grows with its text instead of scrolling inside a small box.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the height is measured again whenever the text changes
   useEffect(() => {
     if (!area.current) return;
     area.current.style.height = "auto";
@@ -445,14 +363,15 @@ function Ask({ card, topics, busy, keys, onForward, onSend, onPatch }: CardProps
           <span className="title">{step.title}</span>
           <span className="status">{teach ? "Learning" : "Review"}</span>
           {teach ? (
-            <span className="pips" role="img" aria-label={`${progressOf(card)} of ${PASSES} correct`}>
-              {Array.from({ length: PASSES }, (_, n) => (
+            <span className="pips" role="img" aria-label={`${progressOf(card)} of ${step.passes} correct`}>
+              {Array.from({ length: step.passes }, (_, n) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: the pips are a fixed row, told apart only by position
                 <span key={n} className={n < progressOf(card) ? "pip on" : "pip"} />
               ))}
             </span>
           ) : null}
         </span>
-        {step.lesson ? (
+        {step.hasLesson ? (
           <button
             type="button"
             className="text lesson"
@@ -514,7 +433,9 @@ function Ask({ card, topics, busy, keys, onForward, onSend, onPatch }: CardProps
             const right = answer != null && same(option, answer);
             const picked = card.picked != null && same(option, card.picked);
             const settled = phase === "result";
-            const classes = [picked && "picked", right && "right", settled && picked && !right && "wrong"].filter(Boolean).join(" ");
+            const classes = [picked && "picked", right && "right", settled && picked && !right && "wrong"]
+              .filter(Boolean)
+              .join(" ");
             return (
               <button
                 key={option}
@@ -576,8 +497,12 @@ function Ask({ card, topics, busy, keys, onForward, onSend, onPatch }: CardProps
       {phase === "revealed" && check.kind !== "choice" ? (
         <Labelled label={check.kind === "self" ? "Criterion" : "Answer"} text={answer} />
       ) : null}
-      {phase === "result" && check.kind === "self" ? <Labelled label="Criterion" text={card.outcome?.criterion} /> : null}
-      {phase === "result" && check.kind === "exact" && mark?.tone !== "met" ? <Labelled label="Answer" text={answer} /> : null}
+      {phase === "result" && check.kind === "self" ? (
+        <Labelled label="Criterion" text={card.outcome?.criterion} />
+      ) : null}
+      {phase === "result" && check.kind === "exact" && mark?.tone !== "met" ? (
+        <Labelled label="Answer" text={answer} />
+      ) : null}
 
       {asking && (check.kind === "exact" || check.kind === "self") ? (
         <div className="actions">

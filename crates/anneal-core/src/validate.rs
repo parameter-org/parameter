@@ -11,16 +11,19 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
+use ts_rs::TS;
 
 use crate::error::{Error, err};
 use crate::files::{import_target, link_target, resolve};
 use crate::parse::{
-    Check, CourseFile, QUESTION_FILE, QuestionFile, Reference, TOPIC_FILE, TopicFile, load_course,
-    load_topic, ordered_name, read_question, references, valid_id,
+    Check, CourseFile, QUESTION_FILE, QuestionFile, Reference, TOPIC_FILE, TopicFile, load_course, load_topic,
+    ordered_name, read_question, references, valid_id,
 };
 use crate::scheduler::{Graph, PracticeSpec, TopicSpec};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
 pub enum Severity {
     /// The app does not open the course.
     Error,
@@ -28,7 +31,9 @@ pub enum Severity {
     Warning,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// One thing wrong with a course, and the file it is in.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
 pub struct Diagnostic {
     pub severity: Severity,
     pub message: String,
@@ -60,12 +65,13 @@ pub(crate) struct Files {
     pub question_order: BTreeMap<String, Vec<String>>,
 }
 
-/// One MDX body the app has to build: a lesson or a prompt.
-#[derive(Debug, Clone, Serialize)]
+/// One MDX file of a course: a lesson, a prompt, or a snippet.
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export)]
 pub struct CourseBody {
-    /// The file the body is in, relative to the course.
+    /// The file, relative to the course.
     pub path: String,
-    /// The body, without its header.
+    /// Its text.
     pub source: String,
 }
 
@@ -143,9 +149,7 @@ pub(crate) fn read(root: &Path) -> (Files, Vec<Diagnostic>) {
     }
     pass.check_graph();
     let Pass {
-        files,
-        mut diagnostics,
-        ..
+        files, mut diagnostics, ..
     } = pass;
     diagnostics.sort_by(|left, right| {
         left.severity
@@ -252,10 +256,7 @@ impl Pass<'_> {
                     topic.dir = dir.to_string();
                     // The order counts only when the author numbered something.
                     if numbers.iter().any(Option::is_some) {
-                        topic.order = numbers
-                            .iter()
-                            .map(|number| number.unwrap_or(u32::MAX))
-                            .collect();
+                        topic.order = numbers.iter().map(|number| number.unwrap_or(u32::MAX)).collect();
                     }
                     for alias in &topic.aliases {
                         if let Some(other) = self.aliases.insert(alias.clone(), name.to_string()) {
@@ -322,8 +323,7 @@ impl Pass<'_> {
             return;
         }
         found.sort_by(|left, right| {
-            (left.number.unwrap_or(u32::MAX), &left.stem)
-                .cmp(&(right.number.unwrap_or(u32::MAX), &right.stem))
+            (left.number.unwrap_or(u32::MAX), &left.stem).cmp(&(right.number.unwrap_or(u32::MAX), &right.stem))
         });
         let mut stems = BTreeSet::new();
         for question in found {
@@ -336,10 +336,7 @@ impl Pass<'_> {
                 continue;
             }
             if !stems.insert(question.stem.clone()) {
-                self.fault(
-                    Some(question.file),
-                    format!("question `{id}` is in two files"),
-                );
+                self.fault(Some(question.file), format!("question `{id}` is in two files"));
                 continue;
             }
             let text = match fs::read_to_string(self.root.join(&question.file)) {
@@ -439,8 +436,7 @@ impl Pass<'_> {
                     Err(message) => self.fault(Some(file.into()), message),
                 },
                 Reference::Image { address, described } => {
-                    let found = link_target(dir, &address)
-                        .filter(|path| self.root.join(path).is_file());
+                    let found = link_target(dir, &address).filter(|path| self.root.join(path).is_file());
                     if found.is_none() {
                         self.fault(Some(file.into()), format!("image `{address}` is missing"));
                     } else if !described {
@@ -463,8 +459,7 @@ impl Pass<'_> {
         let mut specs = Vec::new();
         let mut practice = Vec::new();
         for (name, topic) in &self.files.topics {
-            let checkable =
-                |other: &String| self.files.topics.contains_key(other) || !self.placed.contains_key(other);
+            let checkable = |other: &String| self.files.topics.contains_key(other) || !self.placed.contains_key(other);
             // A topic with no usable questions still takes part in the graph
             // check, so that its missing questions do not hide a cycle. The
             // placeholder is not a name a file can have: `valid_id` rejects `:`.
@@ -501,10 +496,10 @@ impl Pass<'_> {
             let mut earlier_names = BTreeSet::new();
             let mut pending: Vec<&String> = topic.requires.iter().collect();
             while let Some(required) = pending.pop() {
-                if earlier_names.insert(required) {
-                    if let Some(next) = self.files.topics.get(required) {
-                        pending.extend(next.requires.iter());
-                    }
+                if earlier_names.insert(required)
+                    && let Some(next) = self.files.topics.get(required)
+                {
+                    pending.extend(next.requires.iter());
                 }
             }
             for earlier in &topic.practice {
@@ -602,7 +597,10 @@ mod tests {
         let report = validate(root);
         let found = messages(&report);
         for wanted in expected {
-            assert!(found.iter().any(|message| message.contains(wanted)), "{wanted}: {found:?}");
+            assert!(
+                found.iter().any(|message| message.contains(wanted)),
+                "{wanted}: {found:?}"
+            );
         }
     }
 
@@ -618,7 +616,11 @@ mod tests {
     #[test]
     fn a_small_course_is_clean() {
         let root = course("clean");
-        assert!(validate(&root).diagnostics.is_empty(), "{:?}", validate(&root).diagnostics);
+        assert!(
+            validate(&root).diagnostics.is_empty(),
+            "{:?}",
+            validate(&root).diagnostics
+        );
         let _ = fs::remove_dir_all(&root);
     }
 
@@ -626,16 +628,34 @@ mod tests {
     fn topics_nest_in_groups_and_numbers_order_them_without_naming_them() {
         let root = course("nested");
         fs::remove_dir_all(root.join("topics/early")).unwrap();
-        topic(&root, "02-algebra/01-one-step", "requires = [\"arithmetic/integers\"]\n", "Undo it.");
+        topic(
+            &root,
+            "02-algebra/01-one-step",
+            "requires = [\"arithmetic/integers\"]\n",
+            "Undo it.",
+        );
         topic(&root, "01-arithmetic/integers", "", "Add them.");
         question(&root, "02-algebra/01-one-step/questions/02-second", EXACT, "Second?");
         question(&root, "02-algebra/01-one-step/questions/01-first", EXACT, "First?");
-        question(&root, "02-algebra/01-one-step/questions/weigh-it/question", EXACT, "Weigh it.");
+        question(
+            &root,
+            "02-algebra/01-one-step/questions/weigh-it/question",
+            EXACT,
+            "Weigh it.",
+        );
         question(&root, "01-arithmetic/integers/questions/01", EXACT, "What is 2 + 3?");
         // A draft topic, a snippet, and notes are the author's own.
         topic(&root, "02-algebra/_fractions", "requires = [\"nowhere\"]\n", "Not yet.");
-        fs::write(root.join("topics/02-algebra/01-one-step/_worked.mdx"), "A worked example.\n").unwrap();
-        fs::write(root.join("topics/02-algebra/01-one-step/questions/_notes.mdx"), "Ideas.\n").unwrap();
+        fs::write(
+            root.join("topics/02-algebra/01-one-step/_worked.mdx"),
+            "A worked example.\n",
+        )
+        .unwrap();
+        fs::write(
+            root.join("topics/02-algebra/01-one-step/questions/_notes.mdx"),
+            "Ideas.\n",
+        )
+        .unwrap();
         fs::write(root.join("topics/02-algebra/notes.txt"), "Plan.\n").unwrap();
 
         let (files, diagnostics) = read(&root);
@@ -650,13 +670,20 @@ mod tests {
         assert_eq!(files.topics["arithmetic/integers"].order, vec![1, u32::MAX]);
         assert_eq!(
             files.question_order["algebra/one-step"],
-            vec!["algebra/one-step/first", "algebra/one-step/second", "algebra/one-step/weigh-it"]
+            vec![
+                "algebra/one-step/first",
+                "algebra/one-step/second",
+                "algebra/one-step/weigh-it"
+            ]
         );
         assert_eq!(
             files.questions["algebra/one-step/weigh-it"].file,
             "topics/02-algebra/01-one-step/questions/weigh-it/question.mdx"
         );
-        assert_eq!(files.questions["arithmetic/integers/01"].file, "topics/01-arithmetic/integers/questions/01.mdx");
+        assert_eq!(
+            files.questions["arithmetic/integers/01"].file,
+            "topics/01-arithmetic/integers/questions/01.mdx"
+        );
         let found = bodies(&root).unwrap();
         assert_eq!(found.len(), 6);
         assert_eq!(found[0].path, "topics/01-arithmetic/integers/questions/01.mdx");
@@ -699,7 +726,10 @@ mod tests {
         );
         fs::create_dir_all(root.join("topics/empty")).unwrap();
         fs::write(root.join("topics/empty/topic.mdx"), "Nothing to ask.\n").unwrap();
-        expect(&root, &["does not use `accept`", "repeats choice", "`empty` has no questions"]);
+        expect(
+            &root,
+            &["does not use `accept`", "repeats choice", "`empty` has no questions"],
+        );
         assert!(!validate(&root).ok());
         let _ = fs::remove_dir_all(&root);
     }
@@ -709,9 +739,17 @@ mod tests {
         let root = course("links");
         fs::create_dir_all(root.join("components")).unwrap();
         fs::create_dir_all(root.join("media")).unwrap();
-        fs::write(root.join("components/Ear.tsx"), "export default function Ear() { return null }\n").unwrap();
+        fs::write(
+            root.join("components/Ear.tsx"),
+            "export default function Ear() { return null }\n",
+        )
+        .unwrap();
         fs::write(root.join("media/beads.svg"), "<svg/>\n").unwrap();
-        fs::write(root.join("topics/early/Abacus.tsx"), "export default function Abacus() { return null }\n").unwrap();
+        fs::write(
+            root.join("topics/early/Abacus.tsx"),
+            "export default function Abacus() { return null }\n",
+        )
+        .unwrap();
         fs::write(root.join("topics/early/_worked.mdx"), "Worked.\n").unwrap();
         fs::write(root.join("topics/early/rods.svg"), "<svg/>\n").unwrap();
         topic(
@@ -721,8 +759,17 @@ mod tests {
             "import Abacus from \"./Abacus\"\nimport Ear from \"@course/components/Ear\"\nimport Worked from \"./_worked.mdx\"\nimport { useAttempt } from \"anneal\"\nimport { useState } from \"react\"\n\n<Abacus />\n\n![Rods](rods.svg) ![Beads](@course/media/beads.svg)",
         );
         // A question reaches its topic's component with `..`.
-        question(&root, "early/questions/02", "kind = \"custom\"\n", "import Abacus from \"../Abacus\"\n\n<Abacus />");
-        assert!(validate(&root).diagnostics.is_empty(), "{:?}", validate(&root).diagnostics);
+        question(
+            &root,
+            "early/questions/02",
+            "kind = \"custom\"\n",
+            "import Abacus from \"../Abacus\"\n\n<Abacus />",
+        );
+        assert!(
+            validate(&root).diagnostics.is_empty(),
+            "{:?}",
+            validate(&root).diagnostics
+        );
 
         topic(
             &root,
@@ -764,10 +811,14 @@ mod tests {
         let report = validate(&root);
         assert!(report.ok());
         assert!(report.diagnostics.iter().any(|diagnostic| {
-            diagnostic.severity == Severity::Warning
-                && diagnostic.message.contains("not one of its prerequisites")
+            diagnostic.severity == Severity::Warning && diagnostic.message.contains("not one of its prerequisites")
         }));
-        topic(&root, "late", "requires = [\"early\"]\npractice = [\"early\"]\n", "Later.");
+        topic(
+            &root,
+            "late",
+            "requires = [\"early\"]\npractice = [\"early\"]\n",
+            "Later.",
+        );
         assert!(validate(&root).diagnostics.is_empty());
         let _ = fs::remove_dir_all(&root);
     }

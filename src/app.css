@@ -17,15 +17,33 @@
   background: var(--bg);
 }
 
-* { box-sizing: border-box; }
+* {
+  box-sizing: border-box;
+}
 
-html, body { height: 100%; margin: 0; }
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
 
-body { min-height: 100%; background: var(--bg); overflow: hidden; }
+body {
+  min-height: 100%;
+  background: var(--bg);
+  overflow: hidden;
+}
 
-::selection { background: var(--ink); color: var(--bg); }
+::selection {
+  background: var(--ink);
+  color: var(--bg);
+}
 
-button, input, textarea { font: inherit; color: inherit; }
+button,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+}
 
 button {
   border: 1px solid var(--line);
@@ -35,14 +53,21 @@ button {
   cursor: pointer;
 }
 
-button:hover:not(:disabled) { border-color: var(--ink); }
+button:hover:not(:disabled) {
+  border-color: var(--ink);
+}
 
-button:focus-visible, input:focus-visible, textarea:focus-visible {
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 3px;
 }
 
-button:disabled { opacity: 0.45; cursor: default; }
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
 
 button.primary {
   background: var(--ink);
@@ -51,7 +76,9 @@ button.primary {
   font-weight: 600;
 }
 
-button.primary:hover:not(:disabled) { background: #2a2a28; }
+button.primary:hover:not(:disabled) {
+  background: #2a2a28;
+}
 
 button.text {
   border: none;
@@ -60,7 +87,9 @@ button.text {
   padding: 0.7rem 0.2rem;
 }
 
-button.text:hover:not(:disabled) { color: var(--ink); }
+button.text:hover:not(:disabled) {
+  color: var(--ink);
+}
 
 /* Layout: a fixed drag strip, then the window splits into an optional report and the study area. */
 
@@ -98,7 +127,9 @@ button.text:hover:not(:disabled) { color: var(--ink); }
 }
 
 /* A card that is not the current one can be read and not answered. */
-.card[inert] { opacity: 0.5; }
+.card[inert] {
+  opacity: 0.5;
+}
 
 .aside-lesson {
   margin: 0 0 1.6rem;
@@ -112,25 +143,48 @@ button.text:hover:not(:disabled) { color: var(--ink); }
   padding: 3.6rem 0 4rem;
 }
 
-.study .work { padding-top: 0; padding-bottom: 3rem; }
-
-.beat { animation: beat 160ms ease-out; }
-
-@keyframes beat {
-  from { transform: translateY(4px); }
-  to { transform: none; }
+.study .work {
+  padding-top: 0;
+  padding-bottom: 3rem;
 }
 
-.rise { animation: rise 220ms ease-out; }
+.beat {
+  animation: beat 160ms ease-out;
+}
+
+@keyframes beat {
+  from {
+    transform: translateY(4px);
+  }
+  to {
+    transform: none;
+  }
+}
+
+.rise {
+  animation: rise 220ms ease-out;
+}
 
 @keyframes rise {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: none; }
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .beat, .rise { animation: none; }
-  .choices button, .card { transition: none; }
+  .beat,
+  .rise {
+    animation: none;
+  }
+  .choices button,
+  .card {
+    transition: none;
+  }
 }
 
 /* The line above a card: where you are, how far along, and the way to the lesson. */
@@ -174,7 +228,10 @@ button.text:hover:not(:disabled) { color: var(--ink); }
   letter-spacing: 0;
 }
 
-.eyebrow .status:first-child::before { content: none; margin: 0; }
+.eyebrow .status:first-child::before {
+  content: none;
+  margin: 0;
+}
 
 .eyebrow button.text {
   flex: none;
@@ -197,7 +254,10 @@ button.text:hover:not(:disabled) { color: var(--ink); }
   border: 1px solid var(--muted);
 }
 
-.pip.on { background: var(--ink); border-color: var(--ink); }
+.pip.on {
+  background: var(--ink);
+  border-color: var(--ink);
+}
 
 /* Type */
 
@@ -211,7 +271,12 @@ button.text:hover:not(:disabled) { color: var(--ink); }
 
 /* A question's prompt is MDX from the course. Its text reads large, like the headings
    above. Whatever a course component draws inside it is body size. */
-div.prompt { font-family: inherit; font-weight: inherit; font-size: 1rem; line-height: 1.5; }
+div.prompt {
+  font-family: inherit;
+  font-weight: inherit;
+  font-size: 1rem;
+  line-height: 1.5;
+}
 div.prompt > p {
   font-family: var(--serif);
   font-weight: 500;
@@ -219,11 +284,21 @@ div.prompt > p {
   line-height: 1.16;
   margin: 0 0 1.35rem;
 }
-div.prompt img, .paper img { max-width: 100%; height: auto; }
+div.prompt img,
+.paper img {
+  max-width: 100%;
+  height: auto;
+}
 
-.quiet { color: var(--muted); margin: 0 0 0.9rem; }
+.quiet {
+  color: var(--muted);
+  margin: 0 0 0.9rem;
+}
 
-.center { margin: 20vh auto 0; text-align: center; }
+.center {
+  margin: 20vh auto 0;
+  text-align: center;
+}
 
 .label {
   display: block;
@@ -236,9 +311,12 @@ div.prompt img, .paper img { max-width: 100%; height: auto; }
   text-transform: uppercase;
 }
 
-.keyed { margin: 1.1rem 0 0; }
+.keyed {
+  margin: 1.1rem 0 0;
+}
 
-.keyed .paper p, .echo {
+.keyed .paper p,
+.echo {
   font-family: var(--serif);
   font-size: 1.15rem;
   line-height: 1.5;
@@ -246,11 +324,14 @@ div.prompt img, .paper img { max-width: 100%; height: auto; }
   white-space: pre-line;
 }
 
-.echo { color: var(--muted); }
+.echo {
+  color: var(--muted);
+}
 
 /* Fields */
 
-.line, .writing {
+.line,
+.writing {
   display: block;
   width: 100%;
   margin: 0.2rem 0 0;
@@ -264,7 +345,10 @@ div.prompt img, .paper img { max-width: 100%; height: auto; }
   padding: 0.45rem 0 0.5rem;
 }
 
-.line:focus, .writing:focus { outline: none; }
+.line:focus,
+.writing:focus {
+  outline: none;
+}
 
 .writing {
   min-height: 2.9rem;
@@ -272,9 +356,14 @@ div.prompt img, .paper img { max-width: 100%; height: auto; }
   overflow: hidden;
 }
 
-.writing:disabled { color: var(--muted); border-bottom-color: var(--line); }
+.writing:disabled {
+  color: var(--muted);
+  border-bottom-color: var(--line);
+}
 
-.writing::placeholder { color: var(--faint); }
+.writing::placeholder {
+  color: var(--faint);
+}
 
 /* Choices */
 
@@ -296,30 +385,49 @@ div.prompt img, .paper img { max-width: 100%; height: auto; }
   padding: 0.95rem 1.1rem;
   background: transparent;
   border-color: var(--line);
-  transition: border-color 80ms linear, background 80ms linear, transform 80ms ease-out;
+  transition:
+    border-color 80ms linear,
+    background 80ms linear,
+    transform 80ms ease-out;
 }
 
-.choices button:active:not(:disabled) { transform: scale(0.985); }
+.choices button:active:not(:disabled) {
+  transform: scale(0.985);
+}
 
 .choices button.picked {
   border-color: var(--ink);
   background: var(--wash);
 }
 
-.choices button.right { border-color: var(--ink); }
+.choices button.right {
+  border-color: var(--ink);
+}
 
 .choices button .label {
   margin: 0 0 0 auto;
   flex: none;
 }
 
-.choices button:disabled { opacity: 1; cursor: default; }
+.choices button:disabled {
+  opacity: 1;
+  cursor: default;
+}
 
-.choices.settled button:not(.right):not(.picked) { opacity: 0.4; }
+.choices.settled button:not(.right):not(.picked) {
+  opacity: 0.4;
+}
 
-.choices.settled button.wrong { background: transparent; color: var(--muted); border-color: var(--line); }
+.choices.settled button.wrong {
+  background: transparent;
+  color: var(--muted);
+  border-color: var(--line);
+}
 
-.choices.settled button.wrong span:not(.label):not(.mark) { text-decoration: line-through; text-decoration-thickness: 1px; }
+.choices.settled button.wrong span:not(.label):not(.mark) {
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
 
 .choices .mark {
   display: inline-flex;
@@ -376,30 +484,66 @@ button.primary kbd {
   gap: 0.5rem;
 }
 
-.actions button.primary { padding: 0.62rem 0.8rem 0.62rem 1.1rem; line-height: 1; }
+.actions button.primary {
+  padding: 0.62rem 0.8rem 0.62rem 1.1rem;
+  line-height: 1;
+}
 
-.actions.rate { margin-top: 1rem; }
+.actions.rate {
+  margin-top: 1rem;
+}
 
-.actions.rate button { padding: 0.6rem 1rem 0.6rem 0.7rem; }
+.actions.rate button {
+  padding: 0.6rem 1rem 0.6rem 0.7rem;
+}
 
-.ask-rate { margin: 1.1rem 0 0; }
+.ask-rate {
+  margin: 1.1rem 0 0;
+}
 
 /* Prose */
 
-.paper { color: var(--ink); padding: 0; }
+.paper {
+  color: var(--ink);
+  padding: 0;
+}
 
-.paper h1, .paper h2, .paper h3 {
+.paper h1,
+.paper h2,
+.paper h3 {
   font-family: var(--serif);
   font-weight: 500;
 }
 
-.paper h1 { font-size: 1.7rem; line-height: 1.2; margin: 1.2rem 0 0.45rem; }
-.paper h2 { font-size: 1.3rem; margin: 1.2rem 0 0.4rem; }
-.paper p, .paper li { font-family: var(--serif); font-size: 1.15rem; line-height: 1.5; }
-.paper p { margin: 0.7rem 0; }
-.paper p:first-child { margin-top: 0; }
-.paper p:last-child { margin-bottom: 0; }
-.paper ul, .paper ol { margin: 0.4rem 0 0.6rem; padding-left: 1.3rem; }
+.paper h1 {
+  font-size: 1.7rem;
+  line-height: 1.2;
+  margin: 1.2rem 0 0.45rem;
+}
+.paper h2 {
+  font-size: 1.3rem;
+  margin: 1.2rem 0 0.4rem;
+}
+.paper p,
+.paper li {
+  font-family: var(--serif);
+  font-size: 1.15rem;
+  line-height: 1.5;
+}
+.paper p {
+  margin: 0.7rem 0;
+}
+.paper p:first-child {
+  margin-top: 0;
+}
+.paper p:last-child {
+  margin-bottom: 0;
+}
+.paper ul,
+.paper ol {
+  margin: 0.4rem 0 0.6rem;
+  padding-left: 1.3rem;
+}
 .paper code {
   font-family: var(--mono);
   font-size: 0.9em;
@@ -408,7 +552,9 @@ button.primary kbd {
   border-radius: 4px;
 }
 
-.paper.answer p { white-space: pre-line; }
+.paper.answer p {
+  white-space: pre-line;
+}
 
 /* Verdict */
 
@@ -437,12 +583,28 @@ button.primary kbd {
   font-weight: 700;
 }
 
-.verdict.met::before { content: "✓"; background: var(--ink); color: var(--bg); }
-.verdict.part { color: var(--muted); }
-.verdict.part::before { content: "½"; border: 1.5px solid var(--muted); color: var(--muted); }
-.verdict.miss::before { content: "✗"; border: 1.5px solid var(--ink); color: var(--ink); }
+.verdict.met::before {
+  content: "✓";
+  background: var(--ink);
+  color: var(--bg);
+}
+.verdict.part {
+  color: var(--muted);
+}
+.verdict.part::before {
+  content: "½";
+  border: 1.5px solid var(--muted);
+  color: var(--muted);
+}
+.verdict.miss::before {
+  content: "✗";
+  border: 1.5px solid var(--ink);
+  color: var(--ink);
+}
 
-.schedule { margin-top: 0.6rem; }
+.schedule {
+  margin-top: 0.6rem;
+}
 
 /* Notices, reports */
 
@@ -455,7 +617,9 @@ button.primary kbd {
   font-size: 0.95rem;
 }
 
-.error.center { width: min(40rem, calc(100% - 4.5rem)); }
+.error.center {
+  width: min(40rem, calc(100% - 4.5rem));
+}
 
 .banner {
   flex: none;
@@ -502,4 +666,27 @@ button.primary kbd {
   font-size: 0.95rem;
 }
 
-.report.aside li { padding: 0.5rem 0; }
+.report.aside li {
+  padding: 0.5rem 0;
+}
+
+/* Choosing a course. */
+
+.choices.courses button {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+}
+.choices.courses button .label {
+  margin: 0;
+}
+
+button.text.switch {
+  position: fixed;
+  top: 0;
+  right: 0.9rem;
+  z-index: 5;
+  height: var(--bar);
+  padding: 0 0.4rem;
+  font-size: 0.85rem;
+}

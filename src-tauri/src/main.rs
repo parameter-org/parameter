@@ -3,16 +3,22 @@
 
 mod commands;
 mod protocol;
+mod settings;
 
 fn main() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .manage(commands::Open::default())
         .manage(commands::AppModules::default())
         .register_uri_scheme_protocol("course", |context, request| {
             protocol::respond(context.app_handle(), &request)
         })
         .invoke_handler(tauri::generate_handler![
+            commands::list_examples,
             commands::open_example,
+            commands::open_course,
+            commands::reopen_course,
+            commands::close_course,
             commands::course_snapshot,
             commands::current_step,
             commands::submit_attempt,

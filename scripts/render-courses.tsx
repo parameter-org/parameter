@@ -11,13 +11,13 @@
 // project's compiler. The library links the result, compiles the components, and writes
 // every module to a folder, which Node then imports.
 
-import { compile } from "@mdx-js/mdx";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import * as React from "react";
 import { renderToString } from "react-dom/server";
+import { compileMdx } from "../src/mdx";
 
 const library = (...args: string[]) =>
   execFileSync("cargo", ["run", "-q", "-p", "anneal-core", "--bin", "anneal-validate", "--", ...args], {
@@ -29,11 +29,36 @@ const library = (...args: string[]) =>
 const message = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason));
 
 // What a course gets for `anneal` here: a question that has not been answered, and a
-// keyboard nobody is pressing.
-const ANNEAL = `export const Rating = { Again: 1, Hard: 2, Good: 3, Easy: 4 };
-export function useAttempt() { return { submit() {}, done: false }; }
-export function useKeys() {}
-`;
+// keyboard nobody is pressing. It is checked against the description a course is given,
+// and a built module reaches it the way it reaches the app's own in the window.
+const anneal: typeof import("anneal") = {
+  Rating: { Again: 1, Hard: 2, Good: 3, Easy: 4 },
+  useAttempt: () => ({ submit() {}, done: false }),
+  useKeys() {},
+};
+(globalThis as { __anneal_check?: unknown }).__anneal_check = anneal;
+const ANNEAL = `export const { ${Object.keys(anneal).join(", ")} } = globalThis.__anneal_check;\n`;
+
+// The types of a course's components, when the course has a tsconfig.json. The build
+// only removes types, so this is the one place a type error in a component is found.
+function typeProblems(course: string): Problem[] {
+  if (!existsSync(join(course, "tsconfig.json"))) return [];
+  try {
+    execFileSync(resolve("node_modules/.bin/tsc"), ["--noEmit", "--pretty", "false", "-p", course], {
+      encoding: "utf8",
+    });
+    return [];
+  } catch (reason) {
+    const output = (reason as { stdout?: string }).stdout ?? message(reason);
+    return output
+      .split("\n")
+      .filter((line) => line.includes("): error "))
+      .map((line) => {
+        const [where, ...rest] = line.split(": error ");
+        return { path: where.replace(/^.*?(?=topics\/|components\/|snippets\/)/, ""), message: rest.join(": error ") };
+      });
+  }
+}
 
 interface Problem {
   path: string;
@@ -41,7 +66,7 @@ interface Problem {
 }
 
 async function check(course: string, index: number): Promise<{ count: number; problems: Problem[] }> {
-  const problems: Problem[] = [];
+  const problems: Problem[] = typeProblems(course);
   // Inside node_modules, so that a built module finds `react` the way any module does.
   const out = resolve("node_modules/.cache/anneal-check", String(index));
   rmSync(out, { recursive: true, force: true });
@@ -53,7 +78,7 @@ async function check(course: string, index: number): Promise<{ count: number; pr
   const compiled: { path: string; code: string }[] = [];
   for (const { path, source } of sources) {
     try {
-      compiled.push({ path, code: String(await compile(source, { jsx: false, development: false })) });
+      compiled.push({ path, code: await compileMdx(source) });
     } catch (reason) {
       problems.push({ path, message: message(reason) });
     }

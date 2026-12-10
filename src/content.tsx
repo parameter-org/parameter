@@ -7,64 +7,44 @@ import { courseUrl, linkUrl } from "./course";
 
 type Body = React.ComponentType<{ components?: Record<string, unknown> }>;
 
-// The page's module loader keeps a module once it is imported. This keeps the promise,
-// so a body that is opened again does not wait.
-const bodies = new Map<string, Promise<Body>>();
+// One lazy component for each body, so a body that is opened again does not wait.
+const bodies = new Map<string, React.LazyExoticComponent<Body>>();
 
-function load(path: string): Promise<Body> {
-  let pending = bodies.get(path);
-  if (!pending) {
-    pending = import(/* @vite-ignore */ courseUrl(path)).then((module: { default?: unknown }) => {
+function bodyAt(path: string): React.LazyExoticComponent<Body> {
+  let body = bodies.get(path);
+  if (!body) {
+    body = React.lazy(async () => {
+      const module = (await import(/* @vite-ignore */ courseUrl(path))) as { default?: unknown };
       if (typeof module.default !== "function") throw new Error("it is not something that can be shown");
-      return module.default as Body;
+      return { default: module.default as Body };
     });
-    bodies.set(path, pending);
-    pending.catch(() => bodies.delete(path));
+    bodies.set(path, body);
   }
-  return pending;
+  return body;
 }
 
-function describe(reason: unknown): string {
-  return reason instanceof Error ? reason.message : String(reason);
-}
-
-const AUDIO = /\.(mp3|wav|ogg|m4a)$/i;
+const AUDIO = /\.(mp3|wav|ogg|m4a|flac)$/i;
 const VIDEO = /\.(mp4|webm|mov)$/i;
 
+/** Shows what went wrong in place of a body that did not load or threw while rendering. */
 class Boundary extends React.Component<{ path: string; children: React.ReactNode }, { failed: string | null }> {
   state = { failed: null as string | null };
   static getDerivedStateFromError(reason: unknown) {
-    return { failed: describe(reason) };
+    return { failed: reason instanceof Error ? reason.message : String(reason) };
   }
   render() {
-    if (this.state.failed != null) return <Failure path={this.props.path} message={this.state.failed} />;
-    return this.props.children;
+    if (this.state.failed == null) return this.props.children;
+    return (
+      <p className="error" role="alert">
+        {this.props.path} could not be shown: {this.state.failed}
+      </p>
+    );
   }
-}
-
-function Failure({ path, message }: { path: string; message: string }) {
-  return (
-    <p className="error" role="alert">
-      {path} could not be shown: {message}
-    </p>
-  );
 }
 
 /** One lesson or prompt of the open course. `path` is the course path of its file. */
 export const CourseContent = React.memo(function CourseContent({ path }: { path: string }) {
-  const [state, setState] = React.useState<{ Body: Body | null; failed: string | null }>({ Body: null, failed: null });
-
-  React.useEffect(() => {
-    let current = true;
-    load(path).then(
-      (Body) => current && setState({ Body, failed: null }),
-      (reason) => current && setState({ Body: null, failed: describe(reason) }),
-    );
-    return () => {
-      current = false;
-    };
-  }, [path]);
-
+  const Body = bodyAt(path);
   // A Markdown image names a file in the course, from the file the image is written in.
   // A sound or a video becomes a player.
   const components = React.useMemo(
@@ -79,13 +59,11 @@ export const CourseContent = React.memo(function CourseContent({ path }: { path:
     }),
     [path],
   );
-
-  if (state.failed != null) return <Failure path={path} message={state.failed} />;
-  if (!state.Body) return null;
-  const { Body } = state;
   return (
-    <Boundary path={path}>
-      <Body components={components} />
+    <Boundary key={path} path={path}>
+      <React.Suspense fallback={null}>
+        <Body components={components} />
+      </React.Suspense>
     </Boundary>
   );
 });

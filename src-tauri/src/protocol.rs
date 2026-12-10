@@ -7,9 +7,13 @@
 //! how a player seeks. The page loads all of them the way it loads anything:
 //! `import()` for a module, `src` for media.
 
+use std::fs::File;
+use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
 
-use anneal_core::{FileKind, course_file, kind_of};
+use anneal_core::{FileKind, course_path, kind_of};
+use http_range::HttpRange;
+use percent_encoding::percent_decode_str;
 use tauri::http::{Request, Response, StatusCode, header};
 use tauri::{AppHandle, Manager};
 
@@ -18,16 +22,14 @@ use crate::commands::{AppModules, Open};
 const SCRIPT: &str = "text/javascript; charset=utf-8";
 
 pub fn respond(app: &AppHandle, request: &Request<Vec<u8>>) -> Response<Vec<u8>> {
-    let path = decode(request.uri().path());
+    let path = percent_decode_str(request.uri().path()).decode_utf8_lossy();
     let path = path.trim_start_matches('/');
     let found = if let Some(module) = path.strip_prefix("@app/") {
         app_module(app, module)
     } else {
         course(app, path, request)
     };
-    found.unwrap_or_else(|message| {
-        reply(StatusCode::NOT_FOUND, "text/plain; charset=utf-8", message.into_bytes())
-    })
+    found.unwrap_or_else(|message| reply(StatusCode::NOT_FOUND, "text/plain; charset=utf-8", message.into_bytes()))
 }
 
 fn reply(status: StatusCode, content_type: &str, body: Vec<u8>) -> Response<Vec<u8>> {
@@ -63,7 +65,9 @@ fn app_module(app: &AppHandle, module: &str) -> Result<Response<Vec<u8>>, String
 
 fn is_identifier(name: &str) -> bool {
     let mut chars = name.chars();
-    chars.next().is_some_and(|c| c.is_ascii_alphabetic() || c == '_' || c == '$')
+    chars
+        .next()
+        .is_some_and(|c| c.is_ascii_alphabetic() || c == '_' || c == '$')
         && chars.all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '$')
 }
 
@@ -91,87 +95,99 @@ fn course(app: &AppHandle, path: &str, request: &Request<Vec<u8>>) -> Result<Res
     }
 }
 
+/// The most of a file sent in answer to one range request. A player asks
+/// for the next part when it wants it.
+const CHUNK: u64 = 1024 * 1024;
+
+/// An image, a sound, or a video. A request for a range reads only that
+/// range from the file, so a long video is never held in memory whole.
 fn media(root: &Path, path: &str, media_type: &str, request: &Request<Vec<u8>>) -> Result<Response<Vec<u8>>, String> {
-    let bytes = course_file(root, path).map_err(|error| error.to_string())?.bytes;
-    let total = bytes.len();
-    let range = request
+    let on_disk = course_path(root, path).map_err(|error| error.to_string())?;
+    let mut file = File::open(on_disk).map_err(|error| error.to_string())?;
+    let total = file.metadata().map_err(|error| error.to_string())?.len();
+    let wanted = request
         .headers()
         .get(header::RANGE)
-        .and_then(|value| value.to_str().ok())
-        .and_then(|value| byte_range(value, total));
-    let Some((start, end)) = range else {
+        .and_then(|value| value.to_str().ok());
+    let Some(wanted) = wanted else {
+        let mut bytes = Vec::with_capacity(total as usize);
+        file.read_to_end(&mut bytes).map_err(|error| error.to_string())?;
         let mut response = reply(StatusCode::OK, media_type, bytes);
-        response.headers_mut().insert(header::ACCEPT_RANGES, "bytes".parse().map_err(|_| "bad header")?);
+        response
+            .headers_mut()
+            .insert(header::ACCEPT_RANGES, header::HeaderValue::from_static("bytes"));
         return Ok(response);
     };
-    let mut response = reply(StatusCode::PARTIAL_CONTENT, media_type, bytes[start..=end].to_vec());
+    let content_range = |value: String| header::HeaderValue::from_str(&value).map_err(|_| "bad header".to_string());
+    let Some(range) = HttpRange::parse(wanted, total)
+        .ok()
+        .and_then(|ranges| ranges.into_iter().next())
+    else {
+        let mut response = reply(StatusCode::RANGE_NOT_SATISFIABLE, media_type, Vec::new());
+        response
+            .headers_mut()
+            .insert(header::CONTENT_RANGE, content_range(format!("bytes */{total}"))?);
+        return Ok(response);
+    };
+    let length = range.length.min(CHUNK);
+    let mut bytes = vec![0; length as usize];
+    file.seek(SeekFrom::Start(range.start))
+        .map_err(|error| error.to_string())?;
+    file.read_exact(&mut bytes).map_err(|error| error.to_string())?;
+    let mut response = reply(StatusCode::PARTIAL_CONTENT, media_type, bytes);
     let headers = response.headers_mut();
-    headers.insert(header::ACCEPT_RANGES, "bytes".parse().map_err(|_| "bad header")?);
+    headers.insert(header::ACCEPT_RANGES, header::HeaderValue::from_static("bytes"));
+    let last = range.start + length - 1;
     headers.insert(
         header::CONTENT_RANGE,
-        format!("bytes {start}-{end}/{total}").parse().map_err(|_| "bad header")?,
+        content_range(format!("bytes {}-{last}/{total}", range.start))?,
     );
     Ok(response)
-}
-
-/// `bytes=a-b`, `bytes=a-`, or `bytes=-n`, as the first and last byte.
-fn byte_range(value: &str, total: usize) -> Option<(usize, usize)> {
-    let (first, last) = value.strip_prefix("bytes=")?.split(',').next()?.trim().split_once('-')?;
-    if total == 0 {
-        return None;
-    }
-    let (start, end) = match (first.is_empty(), last.is_empty()) {
-        (true, false) => (total.saturating_sub(last.parse().ok()?), total - 1),
-        (false, true) => (first.parse().ok()?, total - 1),
-        (false, false) => (first.parse().ok()?, last.parse::<usize>().ok()?.min(total - 1)),
-        (true, true) => return None,
-    };
-    (start <= end && start < total).then_some((start, end))
-}
-
-/// A URL path with its `%XX` escapes turned back into bytes.
-fn decode(path: &str) -> String {
-    let bytes = path.as_bytes();
-    let mut out = Vec::with_capacity(bytes.len());
-    let mut at = 0;
-    while at < bytes.len() {
-        let escaped = (bytes[at] == b'%')
-            .then(|| bytes.get(at + 1..at + 3))
-            .flatten()
-            .and_then(|hex| std::str::from_utf8(hex).ok())
-            .and_then(|hex| u8::from_str_radix(hex, 16).ok());
-        match escaped {
-            Some(byte) => {
-                out.push(byte);
-                at += 3;
-            }
-            None => {
-                out.push(bytes[at]);
-                at += 1;
-            }
-        }
-    }
-    String::from_utf8_lossy(&out).into_owned()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    #[test]
-    fn a_range_is_the_first_and_last_byte() {
-        assert_eq!(byte_range("bytes=0-9", 100), Some((0, 9)));
-        assert_eq!(byte_range("bytes=90-", 100), Some((90, 99)));
-        assert_eq!(byte_range("bytes=-10", 100), Some((90, 99)));
-        assert_eq!(byte_range("bytes=50-500", 100), Some((50, 99)));
-        assert_eq!(byte_range("bytes=100-", 100), None);
-        assert_eq!(byte_range("items=0-9", 100), None);
+    fn ask(root: &Path, range: Option<&str>) -> Response<Vec<u8>> {
+        let mut request = Request::builder().uri("course://localhost/clip.mp4");
+        if let Some(range) = range {
+            request = request.header(header::RANGE, range);
+        }
+        media(root, "clip.mp4", "video/mp4", &request.body(Vec::new()).unwrap()).unwrap()
     }
 
     #[test]
-    fn a_path_is_decoded() {
-        assert_eq!(decode("/topics/a%20b/Pick.tsx"), "/topics/a b/Pick.tsx");
-        assert_eq!(decode("/plain"), "/plain");
-        assert_eq!(decode("/odd%"), "/odd%");
+    fn a_range_request_gets_only_that_range() {
+        let root = std::env::temp_dir().join(format!("anneal-media-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let bytes: Vec<u8> = (0..=255).cycle().take(3 * CHUNK as usize).collect();
+        std::fs::write(root.join("clip.mp4"), &bytes).unwrap();
+        let total = bytes.len();
+
+        let whole = ask(&root, None);
+        assert_eq!(whole.status(), StatusCode::OK);
+        assert_eq!(whole.body().len(), total);
+
+        let part = ask(&root, Some("bytes=10-19"));
+        assert_eq!(part.status(), StatusCode::PARTIAL_CONTENT);
+        assert_eq!(part.body().as_slice(), &bytes[10..20]);
+        assert_eq!(part.headers()[header::CONTENT_RANGE], format!("bytes 10-19/{total}"));
+
+        let tail = ask(&root, Some("bytes=-5"));
+        assert_eq!(tail.body().as_slice(), &bytes[total - 5..]);
+
+        // An open-ended range is answered a part at a time.
+        let open = ask(&root, Some("bytes=100-"));
+        assert_eq!(open.body().len(), CHUNK as usize);
+        assert_eq!(
+            open.headers()[header::CONTENT_RANGE],
+            format!("bytes 100-{}/{total}", 100 + CHUNK - 1)
+        );
+
+        let past = ask(&root, Some(&format!("bytes={total}-")));
+        assert_eq!(past.status(), StatusCode::RANGE_NOT_SATISFIABLE);
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

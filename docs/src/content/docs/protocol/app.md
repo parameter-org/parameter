@@ -15,7 +15,7 @@ When the desktop app opens a course, it first calls `validate_course`, which ret
 
 The target is a probability in `0.5` through `0.99`, inclusive. The library default is `0.9`.
 
-The target belongs to the person, not to a course. The app reads it from `$XDG_CONFIG_HOME/anneal/config.toml`, or `~/.config/anneal/config.toml` when `XDG_CONFIG_HOME` is unset. The file is TOML, and the only key is `retention`. A missing file leaves the default. A file that exists and is not that record, names an unknown key, or sets `retention` outside the range fails the course load. The target is an argument of the replay. It is never written into the log, and it does not change strength.
+The target belongs to the person, not to a course. The app reads it from `config.toml` in its config folder, the one the operating system gives each app. The library takes the target as an argument and reads no file. The file is TOML, and the only key is `retention`. A missing file leaves the default. A file that exists and is not that record, names an unknown key, or sets `retention` outside the range fails the course load. The target is an argument of the replay. It is never written into the log, and it does not change strength.
 
 ```toml
 retention = 0.9
@@ -102,11 +102,15 @@ The app labels a topic for display. The label is not stored and it is not an inp
 
 ## Desktop boundary
 
-The app asks the process for `current_step` and sends `submit_attempt`. The step includes the kind (`teach` or `review`), `continuing`, whether to show the lesson, the topic, the title, the lesson and the prompt as MDX source with the course path of the file each is in, the question path, the check, `refreshes`, the successes, and the attempts. The reply sends that same question path back.
+The app asks the process for `current_step` and sends `submit_attempt`. The step includes the kind (`teach` or `review`), whether the topic has a lesson and whether to show it first, the topic, the title, the course paths of the lesson's file and the prompt's file, the question path, the check, `refreshes`, the successes, the attempts, and how many successes a topic needs. The page loads the lesson and the prompt by their paths, so no source is sent. The reply sends that same question path back.
 
 The check the app receives is `exact`, `choice` with its choice strings, `self`, or `custom`. The answer key for `exact` and `choice` stays in the process until a reveal or a graded outcome.
 
-A course is opened once, with `open_example`, and it is then held in memory: its files read, its graph built, and its log replayed from. Every command after that works on the open course, and no command takes a folder from the page. The course folder is not read again for a step or an answer.
+A course is opened once and then held in memory: its files read, its graph built, and its log replayed from. `open_example` opens a course that ships with the app, `open_course` opens a folder the person chose, and `reopen_course` opens the one that was open last. Every command after that works on the open course. The course folder is not read again for a step or an answer.
+
+The page shows one course for as long as it lives. Choosing another course opens it and reloads the page, so no module of the course before it is still loaded.
+
+The types of everything that crosses this boundary are written once, in Rust. `cargo test` writes the matching TypeScript into `src/bindings`.
 
 To build, the page asks for `course_mdx`, compiles what it gets, and sends it back with `course_build`. After that every file of the course is at an address on the `course` scheme, as the [builder](/design/builder/) page describes.
 

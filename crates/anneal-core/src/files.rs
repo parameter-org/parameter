@@ -7,21 +7,10 @@
 //! names are the modules the app provides, `anneal` and `react`. Nothing
 //! reaches outside the course, and nothing reaches into a hidden directory.
 
-use std::fs;
-use std::path::Path;
-
-use serde::Serialize;
+use std::path::{Path, PathBuf};
 
 use crate::error::{Error, err};
 use crate::parse::{APP_MODULES, COURSE_PREFIX, SOURCE_EXTENSIONS};
-
-/// One file of a course, for the app to build or show.
-#[derive(Debug, Clone, Serialize)]
-pub struct CourseFileBody {
-    /// The file that was read, with its extension.
-    pub path: String,
-    pub bytes: Vec<u8>,
-}
 
 /// A path with `.` and `..` resolved. `None` when it is absolute, climbs out
 /// of the course, uses a backslash, or enters a hidden directory such as
@@ -83,14 +72,13 @@ pub fn resolve(root: &Path, path: &str) -> Option<String> {
         .find(|candidate| root.join(candidate).is_file())
 }
 
-/// Read one course file for the app. The path is checked the same way a link
-/// is, so the app cannot be asked for a file outside the course.
-pub fn course_file(root: &Path, path: &str) -> Result<CourseFileBody, Error> {
+/// Where one course file is on disk, for the app to serve. The path is
+/// checked the same way a link is, so the app cannot be asked for a file
+/// outside the course.
+pub fn course_path(root: &Path, path: &str) -> Result<PathBuf, Error> {
     let wanted = clean(path).ok_or_else(|| err(format!("`{path}` is not a path in the course")))?;
-    let found =
-        resolve(root, &wanted).ok_or_else(|| err(format!("`{wanted}` is not in the course")))?;
-    let bytes = fs::read(root.join(&found)).map_err(|error| err(error.to_string()))?;
-    Ok(CourseFileBody { path: found, bytes })
+    let found = resolve(root, &wanted).ok_or_else(|| err(format!("`{wanted}` is not in the course")))?;
+    Ok(root.join(found))
 }
 
 #[cfg(test)]
@@ -99,10 +87,7 @@ mod tests {
 
     #[test]
     fn a_path_stays_inside_the_course() {
-        assert_eq!(
-            clean("topics/./fifth/Tuner").as_deref(),
-            Some("topics/fifth/Tuner")
-        );
+        assert_eq!(clean("topics/./fifth/Tuner").as_deref(), Some("topics/fifth/Tuner"));
         assert_eq!(
             clean("topics/fifth/questions/../Tuner").as_deref(),
             Some("topics/fifth/Tuner")

@@ -7,9 +7,7 @@
 
 use std::time::Instant;
 
-use anneal_core::{
-    Attempt, Graph, Kind, Next, PASSES, PracticeSpec, Rating, TopicSpec, next_question, progress,
-};
+use anneal_core::{Attempt, Graph, Kind, Next, PASSES, PracticeSpec, Rating, TopicSpec, next_question, progress};
 
 fn comp(id: &str, requires: &[&str], questions: &[&str]) -> TopicSpec {
     TopicSpec {
@@ -29,9 +27,7 @@ fn pass(question: &str, t: u64) -> Attempt {
 }
 
 fn master(question: &str, start: u64) -> Vec<Attempt> {
-    (0..PASSES)
-        .map(|i| pass(question, start + u64::from(i)))
-        .collect()
+    (0..PASSES).map(|i| pass(question, start + u64::from(i))).collect()
 }
 
 struct Rng(u64);
@@ -237,11 +233,7 @@ fn replaying_a_long_chain_stays_interactive() {
     let mut practice = Vec::new();
     for i in 0..n {
         let id = format!("c{i:04}");
-        let requires = if i == 0 {
-            vec![]
-        } else {
-            vec![format!("c{:04}", i - 1)]
-        };
+        let requires = if i == 0 { vec![] } else { vec![format!("c{:04}", i - 1)] };
         specs.push(TopicSpec {
             id: id.clone(),
             requires,
@@ -286,8 +278,7 @@ fn replaying_a_long_chain_stays_interactive() {
 fn a_mixed_question_pool_can_master_a_skill_it_never_tested() {
     // q0, q1, q2 probe latent A. q3 probes latent B. The scheduler treats them
     // as one topic, so three successes on A write a memory for both.
-    let graph =
-        Graph::new(vec![comp("skill", &[], &["q0", "q1", "q2", "q3"])], vec![]).unwrap();
+    let graph = Graph::new(vec![comp("skill", &[], &["q0", "q1", "q2", "q3"])], vec![]).unwrap();
     let mut log = Vec::new();
     let mut now = 10_u64;
     let mut latent_a = Latent {
@@ -326,19 +317,13 @@ fn a_mixed_question_pool_can_master_a_skill_it_never_tested() {
     assert!(claimed > 0.95, "claimed recall {claimed}");
     assert_eq!(latent_b.successes, 0);
     assert!(latent_a.successes >= PASSES);
-    assert!(
-        claimed - probe_b > 0.7,
-        "claimed {claimed} vs held-out {probe_b}"
-    );
+    assert!(claimed - probe_b > 0.7, "claimed {claimed} vs held-out {probe_b}");
 }
 
 #[test]
 fn our_schedule_reviews_a_foreign_learner_late() {
     let graph = Graph::new(
-        vec![
-            comp("a", &[], &["a0", "a1"]),
-            comp("b", &["a"], &["b0", "b1"]),
-        ],
+        vec![comp("a", &[], &["a0", "a1"]), comp("b", &["a"], &["b0", "b1"])],
         vec![],
     )
     .unwrap();
@@ -373,8 +358,7 @@ fn our_schedule_reviews_a_foreign_learner_late() {
             let index = if chosen.task.topic == "a" { 0 } else { 1 };
             let open = index == 0 || latent[0].successes >= PASSES;
             let p_true = true_p(&latent[index], now, open);
-            let our = progress(&graph, &log, now, 0.9).unwrap().topics
-                [&chosen.task.topic]
+            let our = progress(&graph, &log, now, 0.9).unwrap().topics[&chosen.task.topic]
                 .recall
                 .unwrap_or(0.0);
             let success = rng.unit() < p_true;
@@ -433,10 +417,7 @@ fn a_false_order_is_invisible_until_a_probe_bypasses_the_gate() {
     )
     .unwrap();
     let flat = Graph::new(
-        vec![
-            comp("z_early", &[], &["early-q"]),
-            comp("a_late", &[], &["late-q"]),
-        ],
+        vec![comp("z_early", &[], &["early-q"]), comp("a_late", &[], &["late-q"])],
         vec![],
     )
     .unwrap();
@@ -514,11 +495,7 @@ fn failures_before_both_latents(graph: &Graph, seed: u64) -> GateRun {
 
 #[test]
 fn the_same_next_question_twice_is_the_same_value() {
-    let graph = Graph::new(
-        vec![comp("a", &[], &["a0", "a1"]), comp("b", &[], &["b0"])],
-        vec![],
-    )
-    .unwrap();
+    let graph = Graph::new(vec![comp("a", &[], &["a0", "a1"]), comp("b", &[], &["b0"])], vec![]).unwrap();
     let log = vec![pass("a0", 1), pass("b0", 2)];
     let first: Option<Next> = next_question(&graph, &log, 50, 0.9).unwrap();
     let second = next_question(&graph, &log, 50, 0.9).unwrap();

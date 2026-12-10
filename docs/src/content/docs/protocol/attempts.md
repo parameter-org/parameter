@@ -5,7 +5,11 @@ description: The private log. One JSON object per rated try.
 
 The attempt log is a file named `attempts.jsonl`. It is the learner's, and it is not part of the course. A course folder is only source.
 
-The desktop app keeps one log per course in its own data folder, under a name made from where the course is. Deleting or replacing the course folder does not touch the log. The library can also be told to keep the log at `.anneal/attempts.jsonl` inside the course folder, which is what its tests and the command-line tools do. A log found there is copied to the app's folder the first time the app opens that course.
+The desktop app keeps one log per course in its own data folder. Deleting or replacing the course folder does not touch the log.
+
+A course that sets `id` in `course.toml` keeps its log under that name, at `progress/courses/<id>/attempts.jsonl`. The folder can move, or be cloned again somewhere else, and the progress is still found. A course with no `id` is known only by where its folder is, at `progress/folders/<a hash of the path>/attempts.jsonl`, so moving the folder starts it over.
+
+The library itself takes the path of the log as an argument and does not choose one.
 
 A missing file is an empty log. The app creates the file when it appends the first line.
 
@@ -38,7 +42,7 @@ The retention target is not on the line. The topic name, the lesson, the edges, 
 
 The reader uses these field names and ignores extra JSON fields. A missing field, or a value of the wrong JSON type, is an error on that line. A rating outside 1 through 4 is an error.
 
-A line written before ratings has a `score` from `-1` to `1` in place of `rating`. It is still read: `1` is Good, a smaller positive score is Hard, and a negative score is Again.
+A line with no `rating`, or with a rating that is not one of the four, is an error that names the line.
 
 ## Reading
 

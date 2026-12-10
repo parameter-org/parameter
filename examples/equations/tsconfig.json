@@ -10,5 +10,5 @@
     "skipLibCheck": true,
     "paths": { "@course/*": ["./*"] }
   },
-  "include": ["**/*.ts", "**/*.tsx"]
+  "include": ["**/*.ts", "**/*.tsx", "../../types/anneal.d.ts"]
 }

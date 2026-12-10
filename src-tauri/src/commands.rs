@@ -1,18 +1,22 @@
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use anneal_core::{
-    Addresses, Course, CourseBody, CourseSnapshot, FileKind, Outcome, Reply, Severity, Step,
-    compile_script, default_log_path, kind_of, link_mdx, mdx_sources, validate,
+    Addresses, CompiledMdx, Course, CourseBody, CourseSnapshot, Diagnostic, FileKind, Outcome, Reply, Severity, Step,
+    build_course, load_course, mdx_sources, validate,
 };
-use serde::{Deserialize, Serialize};
+use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
+use serde::Serialize;
+use tauri::path::BaseDirectory;
 use tauri::{AppHandle, Manager, State};
+use ts_rs::TS;
 
-/// The course that is open, in memory. Every command works on this course
-/// and on no other. The page never names a folder, so course code cannot ask
-/// for a file outside the course it belongs to.
+use crate::settings;
+
+/// The course that is open, in memory. Every command after opening works on
+/// this course and on no other.
 pub struct Session {
     pub course: Course,
     /// Built modules by course path: each lesson, prompt, snippet, and
@@ -27,14 +31,10 @@ pub struct Open(pub Mutex<Option<Session>>);
 #[derive(Default)]
 pub struct AppModules(pub Mutex<BTreeMap<String, Vec<String>>>);
 
-fn with_session<T>(
-    open: &State<Open>,
-    action: impl FnOnce(&mut Session) -> Result<T, String>,
-) -> Result<T, String> {
-    let mut guard = open
-        .0
-        .lock()
-        .map_err(|_| "the open course is not available".to_string())?;
+const UNAVAILABLE: &str = "the open course is not available";
+
+fn with_session<T>(open: &State<Open>, action: impl FnOnce(&mut Session) -> Result<T, String>) -> Result<T, String> {
+    let mut guard = open.0.lock().map_err(|_| UNAVAILABLE)?;
     action(guard.as_mut().ok_or("no course is open")?)
 }
 
@@ -45,19 +45,17 @@ fn now_secs() -> u64 {
         .unwrap_or(0)
 }
 
-#[derive(Serialize)]
-pub struct CourseDiagnostic {
-    pub severity: &'static str,
-    pub message: String,
-    pub path: Option<String>,
-}
-
-fn failure(path: &str, message: String) -> CourseDiagnostic {
-    eprintln!("error: {message}\n  --> {path}");
-    CourseDiagnostic {
-        severity: "error",
-        message,
-        path: Some(path.to_string()),
+/// Print what is wrong with a course where its author will look first.
+fn print(diagnostics: &[Diagnostic]) {
+    for diagnostic in diagnostics {
+        let severity = match diagnostic.severity {
+            Severity::Error => "error",
+            Severity::Warning => "warning",
+        };
+        match &diagnostic.path {
+            Some(path) => eprintln!("{severity}: {}\n  --> {path}", diagnostic.message),
+            None => eprintln!("{severity}: {}", diagnostic.message),
+        }
     }
 }
 
@@ -81,72 +79,95 @@ impl Addresses for Web {
     }
 }
 
+/// Everything in a URL path is escaped but letters, digits, and these.
+const PATH: &AsciiSet = &NON_ALPHANUMERIC
+    .remove(b'-')
+    .remove(b'_')
+    .remove(b'.')
+    .remove(b'~')
+    .remove(b'/');
+
 /// A course path as the path of a URL.
 pub fn encode(path: &str) -> String {
-    let mut out = String::new();
-    for byte in path.bytes() {
-        match byte {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' | b'/' => {
-                out.push(byte as char);
-            }
-            other => out.push_str(&format!("%{other:02X}")),
-        }
-    }
-    out
+    utf8_percent_encode(path, PATH).to_string()
 }
 
-/// Where a course's progress is kept: in the app's own data folder, under a
-/// name made from the course's location. A course folder is only source.
+/// Where a course's progress is kept: in the app's own data folder. A course
+/// folder is only source.
+///
+/// A course that names itself with `id` in `course.toml` keeps its progress
+/// under that name, wherever its folder is. A course with no `id` is known
+/// only by where its folder is, so moving the folder starts it over.
 fn log_path(app: &AppHandle, root: &Path) -> Result<PathBuf, String> {
-    let base = match std::env::var_os("ANNEAL_PROGRESS_DIR") {
-        Some(dir) => PathBuf::from(dir),
-        None => app
-            .path()
-            .app_data_dir()
-            .map_err(|error| error.to_string())?
-            .join("progress"),
-    };
-    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
-    for byte in root.to_string_lossy().bytes() {
-        hash ^= u64::from(byte);
-        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
-    }
-    let path = base.join(format!("{hash:016x}")).join("attempts.jsonl");
-    // Progress made before the log moved out of the course folder comes along.
-    let old = default_log_path(root);
-    if !path.exists() && old.is_file() {
-        if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
+    let base = settings::data_dir(app)?.join("progress");
+    let id = load_course(root).ok().and_then(|course| course.id);
+    let folder = match id {
+        Some(id) => base.join("courses").join(id),
+        None => {
+            // FNV-1a, which gives the same name on every run and every build.
+            let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+            for byte in root.to_string_lossy().bytes() {
+                hash ^= u64::from(byte);
+                hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+            }
+            base.join("folders").join(format!("{hash:016x}"))
         }
-        std::fs::copy(&old, &path).map_err(|error| error.to_string())?;
-    }
-    Ok(path)
+    };
+    Ok(folder.join("attempts.jsonl"))
 }
 
-/// Open one of the courses that ship with this build, and say what the pass
-/// over it found. A course with an error is not opened.
-#[tauri::command]
-pub fn open_example(
-    name: String,
-    app: AppHandle,
-    open: State<Open>,
-) -> Result<Vec<CourseDiagnostic>, String> {
-    if name.is_empty() || !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
-        return Err("Unknown example course.".into());
+/// The courses that ship with the app. A development build reads them from
+/// the source tree, so an edit shows without a rebuild.
+fn examples_dir(app: &AppHandle) -> Result<PathBuf, String> {
+    if cfg!(debug_assertions) {
+        return Ok(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../examples"));
     }
-    let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    let found = [
-        manifest.join("../examples").join(&name),
-        manifest.join("../../examples").join(&name),
-    ]
-    .into_iter()
-    .find(|candidate| candidate.join("topics").is_dir())
-    .ok_or_else(|| format!("The {name} example is not in this build."))?;
-    let root = std::fs::canonicalize(&found).unwrap_or(found);
+    app.path()
+        .resolve("examples", BaseDirectory::Resource)
+        .map_err(|error| error.to_string())
+}
 
+#[derive(Serialize, TS)]
+#[ts(export)]
+pub struct Example {
+    name: String,
+    title: String,
+    description: String,
+}
+
+/// The courses that ship with the app, by name.
+#[tauri::command]
+pub fn list_examples(app: AppHandle) -> Result<Vec<Example>, String> {
+    let mut found = Vec::new();
+    let Ok(entries) = std::fs::read_dir(examples_dir(&app)?) else {
+        return Ok(found);
+    };
+    for entry in entries.flatten() {
+        let Some(name) = entry.file_name().to_str().map(str::to_string) else {
+            continue;
+        };
+        if let Ok(course) = load_course(&entry.path()) {
+            found.push(Example {
+                name,
+                title: course.title,
+                description: course.description,
+            });
+        }
+    }
+    found.sort_by(|left, right| left.title.cmp(&right.title));
+    Ok(found)
+}
+
+/// Open the course in `root`, and say what the pass over it found. A course
+/// with an error is not opened.
+fn open_root(app: &AppHandle, open: &State<Open>, root: &Path) -> Result<Vec<Diagnostic>, String> {
+    let root =
+        std::fs::canonicalize(root).map_err(|error| format!("{} could not be opened: {error}", root.display()))?;
     let report = validate(&root);
+    print(&report.diagnostics);
     let session = if report.ok() {
-        let course = Course::open(&root, &log_path(&app, &root)?).map_err(|e| e.to_string())?;
+        let log = log_path(app, &root)?;
+        let course = Course::open(&root, &log, settings::retention(app)?).map_err(|error| error.to_string())?;
         Some(Session {
             course,
             modules: BTreeMap::new(),
@@ -154,29 +175,47 @@ pub fn open_example(
     } else {
         None
     };
-    *open
-        .0
-        .lock()
-        .map_err(|_| "the open course is not available".to_string())? = session;
-    Ok(report
-        .diagnostics
-        .into_iter()
-        .map(|diagnostic| {
-            let severity = match diagnostic.severity {
-                Severity::Error => "error",
-                Severity::Warning => "warning",
-            };
-            match &diagnostic.path {
-                Some(path) => eprintln!("{severity}: {}\n  --> {path}", diagnostic.message),
-                None => eprintln!("{severity}: {}", diagnostic.message),
-            }
-            CourseDiagnostic {
-                severity,
-                message: diagnostic.message,
-                path: diagnostic.path,
-            }
-        })
-        .collect())
+    if session.is_some() {
+        settings::remember_course(app, Some(&root))?;
+    }
+    *open.0.lock().map_err(|_| UNAVAILABLE)? = session;
+    Ok(report.diagnostics)
+}
+
+/// Open one of the courses that ship with the app.
+#[tauri::command]
+pub fn open_example(name: String, app: AppHandle, open: State<Open>) -> Result<Vec<Diagnostic>, String> {
+    if name.is_empty() || !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
+        return Err("Unknown example course.".into());
+    }
+    let root = examples_dir(&app)?.join(&name);
+    if !root.join("course.toml").is_file() {
+        return Err(format!("The {name} example is not in this build."));
+    }
+    open_root(&app, &open, &root)
+}
+
+/// Open the course in a folder the person chose.
+#[tauri::command]
+pub fn open_course(path: String, app: AppHandle, open: State<Open>) -> Result<Vec<Diagnostic>, String> {
+    open_root(&app, &open, Path::new(&path))
+}
+
+/// Open the course that was open last. `None` when there is none, and the
+/// person has to choose one.
+#[tauri::command]
+pub fn reopen_course(app: AppHandle, open: State<Open>) -> Result<Option<Vec<Diagnostic>>, String> {
+    match settings::last_course(&app) {
+        Some(root) => open_root(&app, &open, &root).map(Some),
+        None => Ok(None),
+    }
+}
+
+/// Close the open course, so the person can choose another.
+#[tauri::command]
+pub fn close_course(app: AppHandle, open: State<Open>) -> Result<(), String> {
+    *open.0.lock().map_err(|_| UNAVAILABLE)? = None;
+    settings::remember_course(&app, None)
 }
 
 #[tauri::command]
@@ -211,74 +250,22 @@ pub fn course_mdx(open: State<Open>) -> Result<Vec<CourseBody>, String> {
     })
 }
 
-#[derive(Deserialize)]
-pub struct Compiled {
-    path: String,
-    code: String,
-}
-
-/// Build the open course from the MDX the page compiled. Each compiled file
-/// is linked, and every component any of them imports is compiled and linked
-/// too, so a course that builds has every module it will ever ask for.
-/// Returns what did not build.
+/// Build the open course from the MDX the page compiled, and keep the
+/// modules to serve. Returns what did not build.
 #[tauri::command]
-pub fn course_build(compiled: Vec<Compiled>, open: State<Open>) -> Result<Vec<CourseDiagnostic>, String> {
+pub fn course_build(compiled: Vec<CompiledMdx>, open: State<Open>) -> Result<Vec<Diagnostic>, String> {
     with_session(&open, |session| {
-        let root = session.course.root().to_path_buf();
-        let mut modules = BTreeMap::new();
-        let mut failures = Vec::new();
-        let mut wanted = VecDeque::new();
-        for file in compiled {
-            match link_mdx(&root, &file.path, &file.code, &Web) {
-                Ok(module) => {
-                    wanted.extend(module.imports.into_iter().map(|path| (path, file.path.clone())));
-                    modules.insert(file.path, module.code);
-                }
-                Err(error) => failures.push(failure(&file.path, error.to_string())),
-            }
-        }
-        let mut failed = Vec::new();
-        while let Some((path, importer)) = wanted.pop_front() {
-            if modules.contains_key(&path) || failed.contains(&path) {
-                continue;
-            }
-            match kind_of(&path) {
-                Some(FileKind::Script) => match compile_script(&root, &path, &Web) {
-                    Ok(module) => {
-                        wanted.extend(module.imports.into_iter().map(|next| (next, path.clone())));
-                        modules.insert(path, module.code);
-                    }
-                    Err(error) => {
-                        failures.push(failure(&path, error.to_string()));
-                        failed.push(path);
-                    }
-                },
-                // Every MDX file was compiled by the page. One that is
-                // missing here did not compile, and is already reported.
-                Some(FileKind::Mdx) => {
-                    if !failures.iter().any(|f| f.path.as_deref() == Some(path.as_str())) {
-                        failures.push(failure(
-                            &importer,
-                            format!("it imports `{path}`, which is not part of the course"),
-                        ));
-                    }
-                    failed.push(path);
-                }
-                _ => {}
-            }
-        }
-        session.modules = modules;
-        Ok(failures)
+        let built = build_course(session.course.root(), compiled, &Web);
+        print(&built.failures);
+        session.modules = built.modules;
+        Ok(built.failures)
     })
 }
 
 /// The names the page's own modules export, so that a course module can
 /// import them by name.
 #[tauri::command]
-pub fn register_app_modules(
-    modules: BTreeMap<String, Vec<String>>,
-    known: State<AppModules>,
-) -> Result<(), String> {
+pub fn register_app_modules(modules: BTreeMap<String, Vec<String>>, known: State<AppModules>) -> Result<(), String> {
     *known
         .0
         .lock()
@@ -289,12 +276,26 @@ pub fn register_app_modules(
 /// True when the app was started to check itself and then exit.
 #[tauri::command]
 pub fn smoke_enabled() -> bool {
-    std::env::var_os("ANNEAL_SMOKE").is_some()
+    settings::self_check()
 }
 
 /// The end of a self-check: print what the page saw and exit.
 #[tauri::command]
 pub fn smoke_report(passed: bool, report: String, app: AppHandle) {
+    if !settings::self_check() {
+        return;
+    }
     println!("SMOKE {}\n{report}", if passed { "PASS" } else { "FAIL" });
     app.exit(if passed { 0 } else { 1 });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_course_path_is_escaped_for_a_url() {
+        assert_eq!(encode("topics/a b/Pick.tsx"), "topics/a%20b/Pick.tsx");
+        assert_eq!(encode("topics/é/x_y-z~.mdx"), "topics/%C3%A9/x_y-z~.mdx");
+    }
 }

@@ -8,7 +8,7 @@
 use std::fs;
 use std::path::Path;
 
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 
 use crate::error::{Error, err};
 
@@ -20,23 +20,18 @@ pub const QUESTION_FILE: &str = "question.mdx";
 /// What a course file may import besides its own files: the app's module,
 /// and React, which the app provides.
 pub const APP_MODULES: [&str; 2] = ["anneal", "react"];
+/// The module compiled JSX imports. A course never writes this import.
+pub const JSX_RUNTIME: &str = "react/jsx-runtime";
 /// The course root, for a link that does not depend on where it is written.
 pub const COURSE_PREFIX: &str = "@course/";
 /// The extensions tried, in order, for an import that names no extension.
 pub const SOURCE_EXTENSIONS: [&str; 4] = ["tsx", "ts", "jsx", "js"];
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Status {
-    Locked,
-    New,
-    Learning,
-    Due,
-    Retained,
-}
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CourseFile {
+    /// A name for the course that stays the same wherever its folder is.
+    /// The app keeps the learner's progress under it.
+    pub id: Option<String>,
     pub title: String,
     pub description: String,
 }
@@ -77,10 +72,7 @@ pub enum Check {
     /// The app shows a text field and compares the reply to `accept`.
     Exact { accept: Vec<String> },
     /// The app shows one button per choice.
-    Choice {
-        choices: Vec<String>,
-        answer: String,
-    },
+    Choice { choices: Vec<String>, answer: String },
     /// The person writes an answer, sees the criterion, and rates it.
     SelfRate { criterion: String },
     /// A component in the body reports the score.
@@ -93,6 +85,8 @@ const COURSE_FORMAT: u64 = 3;
 #[serde(deny_unknown_fields)]
 struct CourseToml {
     format: u64,
+    #[serde(default)]
+    id: Option<String>,
     title: String,
     #[serde(default)]
     description: String,
@@ -139,8 +133,8 @@ pub fn load_course(root: &Path) -> Result<CourseFile, Error> {
         return Err(err("course.toml is missing"));
     }
     let text = fs::read_to_string(&path).map_err(|error| err(error.to_string()))?;
-    let parsed: CourseToml = toml::from_str(&text)
-        .map_err(|error| err(format!("course.toml is not a course record: {error}")))?;
+    let parsed: CourseToml =
+        toml::from_str(&text).map_err(|error| err(format!("course.toml is not a course record: {error}")))?;
     if parsed.format != COURSE_FORMAT {
         return Err(err(format!(
             "course.toml format {} is not supported; this app reads format {COURSE_FORMAT}",
@@ -151,7 +145,16 @@ pub fn load_course(root: &Path) -> Result<CourseFile, Error> {
     if title.is_empty() {
         return Err(err("course.toml has an empty title"));
     }
+    if let Some(id) = &parsed.id {
+        let plain = |c: char| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | '/');
+        if !valid_id(id) || !id.chars().all(plain) {
+            return Err(err(
+                "course.toml has an unusable id. Use letters, digits, `-`, `_`, `.`, and `/`, as in `someone/intervals`",
+            ));
+        }
+    }
     Ok(CourseFile {
+        id: parsed.id,
         title,
         description: parsed.description.trim().to_string(),
     })
@@ -163,10 +166,7 @@ pub fn load_course(root: &Path) -> Result<CourseFile, Error> {
 /// `+++`. A file that does not start with `+++` has an empty header.
 pub fn split_header(text: &str) -> Result<(&str, &str), Error> {
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
-    let Some(rest) = text
-        .strip_prefix("+++\n")
-        .or_else(|| text.strip_prefix("+++\r\n"))
-    else {
+    let Some(rest) = text.strip_prefix("+++\n").or_else(|| text.strip_prefix("+++\r\n")) else {
         return Ok(("", text));
     };
     let mut offset = 0;
@@ -181,13 +181,9 @@ pub fn split_header(text: &str) -> Result<(&str, &str), Error> {
 
 /// Read a topic file. `id` is the topic's name.
 pub fn load_topic(id: &str, text: &str) -> Result<TopicFile, Error> {
-    let (header, body) =
-        split_header(text).map_err(|error| err(format!("topic `{id}`: {error}")))?;
-    let parsed: TopicToml = toml::from_str(header).map_err(|error| {
-        err(format!(
-            "topic `{id}` has a header that is not a topic record: {error}"
-        ))
-    })?;
+    let (header, body) = split_header(text).map_err(|error| err(format!("topic `{id}`: {error}")))?;
+    let parsed: TopicToml = toml::from_str(header)
+        .map_err(|error| err(format!("topic `{id}` has a header that is not a topic record: {error}")))?;
     let mut aliases = Vec::new();
     for alias in parsed.aliases {
         if !valid_id(&alias) {
@@ -301,10 +297,7 @@ fn read_check(id: &str, check: CheckToml) -> (Option<Check>, Vec<String>) {
             let mut problems = stray_check_fields(id, kind, &check, &["choices", "answer"]);
             let choices = check.choices.unwrap_or_default();
             let answer = check.answer.unwrap_or_default();
-            if choices.len() < 2
-                || answer.is_empty()
-                || !choices.iter().any(|choice| choice == &answer)
-            {
+            if choices.len() < 2 || answer.is_empty() || !choices.iter().any(|choice| choice == &answer) {
                 problems.push(format!(
                     "question `{id}` needs at least two choices and an answer that is one of them"
                 ));
@@ -321,10 +314,7 @@ fn read_check(id: &str, check: CheckToml) -> (Option<Check>, Vec<String>) {
             }
             (Some(Check::SelfRate { criterion }), problems)
         }
-        "custom" => (
-            Some(Check::Custom),
-            stray_check_fields(id, kind, &check, &[]),
-        ),
+        "custom" => (Some(Check::Custom), stray_check_fields(id, kind, &check, &[])),
         _ => (
             None,
             vec![format!(
@@ -372,8 +362,7 @@ pub fn references(body: &str) -> Vec<Reference> {
         if fenced {
             continue;
         }
-        if line.starts_with("import ") || line.starts_with("import\"") || line.starts_with("import'")
-        {
+        if line.starts_with("import ") || line.starts_with("import\"") || line.starts_with("import'") {
             if let Some(specifier) = last_quoted(line) {
                 found.push(Reference::Import(specifier));
             }
@@ -480,10 +469,7 @@ mod tests {
 
     #[test]
     fn a_header_is_split_from_its_body() {
-        assert_eq!(
-            split_header("+++\na = 1\n+++\nBody\n").unwrap(),
-            ("a = 1\n", "Body\n")
-        );
+        assert_eq!(split_header("+++\na = 1\n+++\nBody\n").unwrap(), ("a = 1\n", "Body\n"));
         assert_eq!(split_header("Body only\n").unwrap(), ("", "Body only\n"));
         assert_eq!(split_header("+++\n+++\n").unwrap(), ("", ""));
         assert!(split_header("+++\na = 1\nBody\n").is_err());
@@ -530,10 +516,8 @@ mod tests {
 
     #[test]
     fn exact_choice_self_and_custom() {
-        let exact = question(
-            "+++\n[check]\nkind = \"exact\"\naccept = [\"5\", \"x = 5\"]\n+++\nWhat is −3 + 8?\n",
-        )
-        .unwrap();
+        let exact =
+            question("+++\n[check]\nkind = \"exact\"\naccept = [\"5\", \"x = 5\"]\n+++\nWhat is −3 + 8?\n").unwrap();
         assert_eq!(exact.prompt, "What is −3 + 8?");
         match exact.check {
             Check::Exact { accept } => {
@@ -561,10 +545,8 @@ mod tests {
             }
         );
 
-        let custom = question(
-            "+++\n[check]\nkind = \"custom\"\n+++\nimport Ear from \"@course/Ear\"\n\n<Ear />\n",
-        )
-        .unwrap();
+        let custom =
+            question("+++\n[check]\nkind = \"custom\"\n+++\nimport Ear from \"@course/Ear\"\n\n<Ear />\n").unwrap();
         assert_eq!(custom.check, Check::Custom);
 
         assert!(
@@ -577,11 +559,7 @@ mod tests {
                 .unwrap_err()
                 .contains("does not use `accept`")
         );
-        assert!(
-            question("What is 2 + 3?\n")
-                .unwrap_err()
-                .contains("has no header")
-        );
+        assert!(question("What is 2 + 3?\n").unwrap_err().contains("has no header"));
         assert!(
             question("+++\n[check]\nkind = \"exact\"\naccept = [\"5\"]\n+++\n\n")
                 .unwrap_err()
@@ -592,10 +570,7 @@ mod tests {
                 .unwrap_err()
                 .contains("exact, choice, self, or custom")
         );
-        assert!(
-            question("+++\nprompt = \"Old\"\n[check]\nkind = \"exact\"\naccept = [\"5\"]\n+++\nNew\n")
-                .is_err()
-        );
+        assert!(question("+++\nprompt = \"Old\"\n[check]\nkind = \"exact\"\naccept = [\"5\"]\n+++\nNew\n").is_err());
     }
 
     #[test]

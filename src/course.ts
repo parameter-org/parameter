@@ -5,18 +5,19 @@
 // compiles the components, and from then on serves each file of the course as a module
 // at an address of its own. This file knows nothing about how a link resolves.
 
-import { compile } from "@mdx-js/mdx";
+import { convertFileSrc } from "@tauri-apps/api/core";
 import * as React from "react";
 import * as jsxRuntime from "react/jsx-runtime";
 import { courseModule } from "./anneal";
 import { courseBuild, courseMdx, registerAppModules } from "./api";
-import type { CourseDiagnostic } from "./types";
+import { compileMdx } from "./mdx";
+import type { CompiledMdx, Diagnostic } from "./types";
 
 /** What a course gets for the three modules the app provides. */
 const MODULES: Record<string, object> = { anneal: courseModule, react: React, "react/jsx-runtime": jsxRuntime };
 
-// The course scheme is written one way on Windows and another everywhere else.
-const BASE = /windows/i.test(navigator.userAgent) ? "http://course.localhost/" : "course://localhost/";
+// The root of the `course` scheme, which is written differently on each platform.
+const BASE = convertFileSrc("", "course");
 
 /** The address of one file of the open course. `path` is relative to the course. */
 export function courseUrl(path: string): string {
@@ -35,18 +36,20 @@ function message(reason: unknown): string {
 }
 
 /** Build the open course. Returns every lesson, prompt, snippet, or component that did not build. */
-export async function prepareCourse(): Promise<CourseDiagnostic[]> {
+export async function prepareCourse(): Promise<Diagnostic[]> {
   // A built module imports `react` and `anneal` by name. The process serves those names,
   // and each one hands on the copy this page already has, so every lesson shares one React.
   (globalThis as { __anneal_modules?: unknown }).__anneal_modules = MODULES;
-  await registerAppModules(Object.fromEntries(Object.entries(MODULES).map(([name, module]) => [name, Object.keys(module)])));
+  await registerAppModules(
+    Object.fromEntries(Object.entries(MODULES).map(([name, module]) => [name, Object.keys(module)])),
+  );
 
-  const failures: CourseDiagnostic[] = [];
-  const compiled: { path: string; code: string }[] = [];
+  const failures: Diagnostic[] = [];
+  const compiled: CompiledMdx[] = [];
   await Promise.all(
     (await courseMdx()).map(async ({ path, source }) => {
       try {
-        compiled.push({ path, code: String(await compile(source, { jsx: false, development: false })) });
+        compiled.push({ path, code: await compileMdx(source) });
       } catch (reason) {
         failures.push({ severity: "error", message: message(reason), path });
       }
