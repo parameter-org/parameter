@@ -17,14 +17,17 @@ percent/
   topics/
     01-percent-of/
       topic.mdx
-      questions/
-        ten-percent.mdx
-        a-quarter.mdx
+      ten-percent/
+        question.mdx
+      a-quarter/
+        question.mdx
     02-discount/
       topic.mdx
-      questions/
-        explain.mdx
+      explain/
+        question.mdx
 ```
+
+Two file names do the work. A folder that holds `topic.mdx` is a topic. A folder inside it that holds `question.mdx` is one of its questions. The folder names are yours.
 
 `course.toml`:
 
@@ -51,9 +54,9 @@ Worked example: 10% of 80 is 8, so 30% of 80 is three of those, 24.
 
 ## 3. Two questions
 
-A question is a file in the topic's `questions/` folder. Its header says how the answer is checked, and its body is the prompt.
+A question is a folder inside the topic, holding `question.mdx`. The header says how the answer is checked, and the body is the prompt.
 
-`questions/ten-percent.mdx` takes a typed answer:
+`ten-percent/question.mdx` takes a typed answer:
 
 ```mdx
 +++
@@ -65,7 +68,7 @@ accept = ["6"]
 What is 10% of 60?
 ```
 
-`questions/a-quarter.mdx` shows one button per choice:
+`a-quarter/question.mdx` shows one button per choice:
 
 ```mdx
 +++
@@ -101,7 +104,7 @@ percent-of ──── requires ───▶ discount        discount is not ta
 percent-of ◀─── practice ──── discount        a right answer on discount also reviews percent-of
 ```
 
-`questions/explain.mdx` asks the learner to grade themself against a criterion:
+`topics/02-discount/explain/question.mdx` asks the learner to grade themself against a criterion:
 
 ```mdx
 +++
@@ -132,11 +135,13 @@ Choose **Open a course folder…** and pick `percent`. The app shows the first l
 
 ## 7. A question with a component
 
-A question can be anything a React component can draw. When a question needs files of its own, it becomes a folder with the same name, holding `question.mdx`.
+A question can be anything a React component can draw. A file that only one question uses goes in that question's folder.
 
 ```
-topics/02-discount/questions/
-  explain.mdx
+topics/02-discount/
+  topic.mdx
+  explain/
+    question.mdx
   pick-the-price/
     question.mdx
     Pick.tsx
@@ -190,6 +195,6 @@ title = "Percentages"
 
 ## Next
 
-- [Layout and names](/course/layout/): groups, drafts, renaming a topic without losing progress.
+- [Layout and names](/course/layout/): the three rules, groups, drafts, and renaming a topic without losing progress.
 - [Topics and questions](/course/topics-and-questions/): every header field, and how a typed answer is compared.
 - [Components and media](/course/components/): images, sound, shared components, the keyboard, and editor setup.

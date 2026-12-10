@@ -1,6 +1,7 @@
 //! The one pass over a course folder.
 //!
-//! The pass finds every topic and question, reads their headers, checks that
+//! The pass finds every topic and question by its file, `topic.mdx` or
+//! `question.mdx`, reads their headers, checks that
 //! every link in a body leads to a file in the course, and checks the graph.
 //! It keeps going after a problem so that one bad file does not hide the
 //! next. The app loads a course from the same pass and refuses the course
@@ -59,7 +60,8 @@ impl Report {
 pub(crate) struct Files {
     pub course: Option<CourseFile>,
     pub topics: BTreeMap<String, TopicFile>,
-    /// Question path, `topic/stem`, to its record.
+    /// Question name, the topic's name and then the question's path under
+    /// the topic, to its record.
     pub questions: BTreeMap<String, QuestionFile>,
     /// Topic name to its question paths, in the order they are asked.
     pub question_order: BTreeMap<String, Vec<String>>,
@@ -125,6 +127,14 @@ pub(crate) fn read(root: &Path) -> (Files, Vec<Diagnostic>) {
         Err(error) => pass.fault(Some("course.toml".into()), error.message),
     }
     if root.join("topics").is_dir() {
+        for marker in [TOPIC_FILE, QUESTION_FILE] {
+            if root.join("topics").join(marker).is_file() {
+                pass.fault(
+                    Some(format!("topics/{marker}")),
+                    format!("{marker} goes in a folder of its own. `topics/` is where topics are kept"),
+                );
+            }
+        }
         pass.group("topics", &[], &[]);
         if pass.placed.is_empty() {
             pass.fault(
@@ -172,13 +182,14 @@ struct Pass<'a> {
     aliases: BTreeMap<String, String>,
 }
 
-/// A question file, before it is read.
+/// A question, before it is read.
 struct Found {
-    number: Option<u32>,
+    /// One `(number, name)` for each folder from the topic down to the
+    /// question. Questions are asked in this order.
+    order: Vec<(u32, String)>,
+    /// Its path under the topic, without the order numbers.
     stem: String,
-    /// The `.mdx` file, relative to the course.
-    file: String,
-    /// The directory its links are relative to.
+    /// Its folder, relative to the course. Its links are relative to it.
     dir: String,
 }
 
@@ -199,7 +210,7 @@ impl Pass<'_> {
         });
     }
 
-    /// A directory that is not a topic: `topics/` itself, or a group inside
+    /// A directory above the topics: `topics/` itself, or a group inside
     /// it. `names` and `numbers` are the path so far, without and with the
     /// order numbers.
     fn group(&mut self, dir: &str, names: &[String], numbers: &[Option<u32>]) {
@@ -209,12 +220,6 @@ impl Pass<'_> {
             };
             let relative = format!("{dir}/{entry}");
             if !path.is_dir() {
-                if entry.ends_with(".mdx") {
-                    self.fault(
-                        Some(relative),
-                        format!("this file is not in a topic. A topic is a folder that holds {TOPIC_FILE}"),
-                    );
-                }
                 continue;
             }
             let (number, name) = ordered_name(&entry);
@@ -228,6 +233,11 @@ impl Pass<'_> {
             numbers.push(number);
             if path.join(TOPIC_FILE).is_file() {
                 self.topic(&relative, &names.join("/"), &numbers);
+            } else if path.join(QUESTION_FILE).is_file() {
+                self.fault(
+                    Some(format!("{relative}/{QUESTION_FILE}")),
+                    format!("this question is not in a topic. A topic is a folder that holds {TOPIC_FILE}"),
+                );
             } else {
                 self.group(&relative, &names, &numbers);
             }
@@ -243,11 +253,10 @@ impl Pass<'_> {
             );
             return;
         }
-        for inner in topics_inside(&self.root.join(dir)) {
-            let inner = rel(self.root, &inner);
+        if self.root.join(dir).join(QUESTION_FILE).is_file() {
             self.fault(
-                Some(inner),
-                format!("this topic is inside topic `{name}`. A topic cannot contain another topic"),
+                Some(format!("{dir}/{QUESTION_FILE}")),
+                format!("this folder is topic `{name}`. A question is a folder of its own inside the topic"),
             );
         }
         match fs::read_to_string(self.root.join(&record)) {
@@ -283,81 +292,59 @@ impl Pass<'_> {
         self.questions(dir, name);
     }
 
-    /// The questions of one topic. A question is an `.mdx` file in
-    /// `questions/`, or a folder there that holds `question.mdx`.
+    /// The questions of one topic: every folder below it that holds
+    /// `question.mdx`, at any depth. A folder on the way that holds neither
+    /// file is a group.
     fn questions(&mut self, topic_dir: &str, topic: &str) {
-        let dir = format!("{topic_dir}/questions");
         let mut found = Vec::new();
-        for path in entries(&self.root.join(&dir)) {
-            let Some(entry) = content_name(&path) else {
-                continue;
-            };
-            let relative = format!("{dir}/{entry}");
-            if path.is_dir() {
-                if !path.join(QUESTION_FILE).is_file() {
-                    self.fault(
-                        Some(relative),
-                        format!("this folder has no {QUESTION_FILE}. Start its name with `_` if it is not a question"),
-                    );
-                    continue;
-                }
-                let (number, stem) = ordered_name(&entry);
-                found.push(Found {
-                    number,
-                    stem: stem.to_string(),
-                    file: format!("{relative}/{QUESTION_FILE}"),
-                    dir: relative,
-                });
-            } else if let Some(base) = entry.strip_suffix(".mdx") {
-                let (number, stem) = ordered_name(base);
-                found.push(Found {
-                    number,
-                    stem: stem.to_string(),
-                    file: relative,
-                    dir: dir.clone(),
-                });
-            }
-        }
+        self.below(topic, topic_dir, &[], &mut found);
         if found.is_empty() {
-            self.fault(Some(dir), format!("topic `{topic}` has no questions"));
+            self.fault(
+                Some(topic_dir.into()),
+                format!(
+                    "topic `{topic}` has no questions. A question is a folder inside it that holds {QUESTION_FILE}"
+                ),
+            );
             return;
         }
-        found.sort_by(|left, right| {
-            (left.number.unwrap_or(u32::MAX), &left.stem).cmp(&(right.number.unwrap_or(u32::MAX), &right.stem))
-        });
+        found.sort_by(|left, right| left.order.cmp(&right.order));
+        let found: Vec<(Found, String)> = found
+            .into_iter()
+            .map(|question| {
+                let file = format!("{}/{QUESTION_FILE}", question.dir);
+                (question, file)
+            })
+            .collect();
         let mut stems = BTreeSet::new();
-        for question in found {
+        for (question, file) in found {
             let id = format!("{topic}/{}", question.stem);
             if !valid_id(&question.stem) {
-                self.fault(
-                    Some(question.file),
-                    format!("question name `{}` is not usable", question.stem),
-                );
+                self.fault(Some(file), format!("question name `{}` is not usable", question.stem));
                 continue;
             }
             if !stems.insert(question.stem.clone()) {
-                self.fault(Some(question.file), format!("question `{id}` is in two files"));
+                self.fault(Some(file), format!("question `{id}` is in two places"));
                 continue;
             }
-            let text = match fs::read_to_string(self.root.join(&question.file)) {
+            let text = match fs::read_to_string(self.root.join(&file)) {
                 Ok(text) => text,
                 Err(error) => {
-                    self.fault(Some(question.file), error.to_string());
+                    self.fault(Some(file), error.to_string());
                     continue;
                 }
             };
             let read = read_question(&id, &text);
             let before = self.diagnostics.len();
             for message in read.problems {
-                self.fault(Some(question.file.clone()), message);
+                self.fault(Some(file.clone()), message);
             }
             let Some(mut record) = read.file else {
                 continue;
             };
-            record.file = question.file.clone();
+            record.file = file.clone();
             self.note_question(&record);
             let prompt = record.prompt.clone();
-            self.check_references(&question.dir, &prompt, &question.file);
+            self.check_references(&question.dir, &prompt, &file);
             let broken = self.diagnostics[before..]
                 .iter()
                 .any(|diagnostic| diagnostic.severity == Severity::Error);
@@ -369,6 +356,51 @@ impl Pass<'_> {
                     .push(id.clone());
                 self.files.questions.insert(id, record);
             }
+        }
+    }
+
+    /// Walk the folders below a topic, or below a group inside it, and
+    /// collect the questions. `order` is the path from the topic so far.
+    fn below(&mut self, topic: &str, dir: &str, order: &[(u32, String)], found: &mut Vec<Found>) {
+        for path in entries(&self.root.join(dir)) {
+            let Some(entry) = content_name(&path) else {
+                continue;
+            };
+            if !path.is_dir() {
+                continue;
+            }
+            let relative = format!("{dir}/{entry}");
+            if path.join(TOPIC_FILE).is_file() {
+                self.fault(
+                    Some(format!("{relative}/{TOPIC_FILE}")),
+                    format!("this topic is inside topic `{topic}`. A topic cannot contain another topic"),
+                );
+                continue;
+            }
+            let (number, name) = ordered_name(&entry);
+            let mut order = order.to_vec();
+            order.push((number.unwrap_or(u32::MAX), name.to_string()));
+            if !path.join(QUESTION_FILE).is_file() {
+                self.below(topic, &relative, &order, found);
+                continue;
+            }
+            for inner in markers_inside(&path) {
+                let inner = rel(self.root, &inner);
+                self.fault(
+                    Some(inner),
+                    format!("this is inside the question at `{relative}`. A question cannot contain a topic or another question"),
+                );
+            }
+            let stem = order
+                .iter()
+                .map(|(_, name)| name.as_str())
+                .collect::<Vec<_>>()
+                .join("/");
+            found.push(Found {
+                order,
+                stem,
+                dir: relative,
+            });
         }
     }
 
@@ -539,16 +571,19 @@ fn content_name(path: &Path) -> Option<String> {
     (!name.starts_with('.') && !name.starts_with('_')).then(|| name.to_string())
 }
 
-/// The topic files below a topic directory, which should not be there.
-fn topics_inside(dir: &Path) -> Vec<PathBuf> {
+/// The topic and question files below a question's folder, which should
+/// not be there.
+fn markers_inside(dir: &Path) -> Vec<PathBuf> {
     let mut found = Vec::new();
     let mut pending: Vec<PathBuf> = entries(dir);
     while let Some(path) = pending.pop() {
         if content_name(&path).is_none() || !path.is_dir() {
             continue;
         }
-        if path.join(TOPIC_FILE).is_file() {
-            found.push(path.join(TOPIC_FILE));
+        for marker in [TOPIC_FILE, QUESTION_FILE] {
+            if path.join(marker).is_file() {
+                found.push(path.join(marker));
+            }
         }
         pending.extend(entries(&path));
     }
@@ -570,13 +605,13 @@ mod tests {
     /// Write a topic. `dir` is its folder under `topics/`, as it is on disk.
     fn topic(root: &Path, dir: &str, header: &str, lesson: &str) {
         let dir = root.join("topics").join(dir);
-        fs::create_dir_all(dir.join("questions")).unwrap();
+        fs::create_dir_all(&dir).unwrap();
         fs::write(dir.join(TOPIC_FILE), format!("+++\n{header}+++\n\n{lesson}\n")).unwrap();
     }
 
-    /// Write a question. `file` is its path under `topics/`, without `.mdx`.
-    fn question(root: &Path, file: &str, check: &str, prompt: &str) {
-        let file = root.join(format!("topics/{file}.mdx"));
+    /// Write a question. `dir` is its folder under `topics/`, as it is on disk.
+    fn question(root: &Path, dir: &str, check: &str, prompt: &str) {
+        let file = root.join(format!("topics/{dir}/{QUESTION_FILE}"));
         fs::create_dir_all(file.parent().unwrap()).unwrap();
         fs::write(file, format!("+++\n[check]\n{check}+++\n\n{prompt}\n")).unwrap();
     }
@@ -589,7 +624,7 @@ mod tests {
         fs::create_dir_all(&root).unwrap();
         fs::write(root.join("course.toml"), "format = 3\ntitle = \"Sums\"\n").unwrap();
         topic(&root, "early", "", "Add small numbers.");
-        question(&root, "early/questions/01", EXACT, "What is 2 + 3?");
+        question(&root, "early/01", EXACT, "What is 2 + 3?");
         root
     }
 
@@ -629,7 +664,7 @@ mod tests {
     }
 
     #[test]
-    fn topics_nest_in_groups_and_numbers_order_them_without_naming_them() {
+    fn topics_and_questions_are_found_by_their_file_at_any_depth() {
         let root = course("nested");
         fs::remove_dir_all(root.join("topics/early")).unwrap();
         topic(
@@ -639,28 +674,31 @@ mod tests {
             "Undo it.",
         );
         topic(&root, "01-arithmetic/integers", "", "Add them.");
-        question(&root, "02-algebra/01-one-step/questions/02-second", EXACT, "Second?");
-        question(&root, "02-algebra/01-one-step/questions/01-first", EXACT, "First?");
+        question(&root, "02-algebra/01-one-step/02-second", EXACT, "Second?");
+        question(&root, "02-algebra/01-one-step/01-first", EXACT, "First?");
+        question(&root, "02-algebra/01-one-step/weigh-it", EXACT, "Weigh it.");
+        // A folder with neither file is a group, under a topic as above one.
+        question(&root, "02-algebra/01-one-step/03-harder/02-fractions", EXACT, "Halves?");
         question(
             &root,
-            "02-algebra/01-one-step/questions/weigh-it/question",
+            "02-algebra/01-one-step/03-harder/01-negatives",
             EXACT,
-            "Weigh it.",
+            "Below zero?",
         );
-        question(&root, "01-arithmetic/integers/questions/01", EXACT, "What is 2 + 3?");
-        // A draft topic, a snippet, and notes are the author's own.
-        topic(&root, "02-algebra/_fractions", "requires = [\"nowhere\"]\n", "Not yet.");
+        question(&root, "01-arithmetic/integers/01", EXACT, "What is 2 + 3?");
+        // Anything else is the author's: a snippet, a folder of pictures, notes.
         fs::write(
-            root.join("topics/02-algebra/01-one-step/_worked.mdx"),
+            root.join("topics/02-algebra/01-one-step/worked.mdx"),
             "A worked example.\n",
         )
         .unwrap();
-        fs::write(
-            root.join("topics/02-algebra/01-one-step/questions/_notes.mdx"),
-            "Ideas.\n",
-        )
-        .unwrap();
+        fs::write(root.join("topics/02-algebra/shared.mdx"), "For the group.\n").unwrap();
+        fs::create_dir_all(root.join("topics/02-algebra/01-one-step/weigh-it/pictures")).unwrap();
+        fs::create_dir_all(root.join("topics/02-algebra/01-one-step/pictures")).unwrap();
         fs::write(root.join("topics/02-algebra/notes.txt"), "Plan.\n").unwrap();
+        // A name that starts with `_` is a draft, and is not read.
+        topic(&root, "02-algebra/_fractions", "requires = [\"nowhere\"]\n", "Not yet.");
+        question(&root, "02-algebra/01-one-step/_draft", "kind = \"nothing\"\n", "Later.");
 
         let (files, diagnostics) = read(&root);
         assert!(diagnostics.is_empty(), "{diagnostics:?}");
@@ -672,50 +710,60 @@ mod tests {
         assert_eq!(one_step.dir, "topics/02-algebra/01-one-step");
         assert_eq!(one_step.order, vec![2, 1]);
         assert_eq!(files.topics["arithmetic/integers"].order, vec![1, u32::MAX]);
+        // Numbered first, in number order, then by name.
         assert_eq!(
             files.question_order["algebra/one-step"],
             vec![
                 "algebra/one-step/first",
                 "algebra/one-step/second",
+                "algebra/one-step/harder/negatives",
+                "algebra/one-step/harder/fractions",
                 "algebra/one-step/weigh-it"
             ]
         );
         assert_eq!(
-            files.questions["algebra/one-step/weigh-it"].file,
-            "topics/02-algebra/01-one-step/questions/weigh-it/question.mdx"
+            files.questions["algebra/one-step/harder/negatives"].file,
+            "topics/02-algebra/01-one-step/03-harder/01-negatives/question.mdx"
         );
         assert_eq!(
             files.questions["arithmetic/integers/01"].file,
-            "topics/01-arithmetic/integers/questions/01.mdx"
+            "topics/01-arithmetic/integers/01/question.mdx"
         );
         let found = bodies(&root).unwrap();
-        assert_eq!(found.len(), 6);
-        assert_eq!(found[0].path, "topics/01-arithmetic/integers/questions/01.mdx");
+        assert_eq!(found.len(), 8);
+        assert_eq!(found[0].path, "topics/01-arithmetic/integers/01/question.mdx");
         let _ = fs::remove_dir_all(&root);
     }
 
     #[test]
-    fn a_topic_is_in_one_place_and_holds_no_other_topic() {
+    fn a_topic_holds_no_topic_and_a_question_holds_no_question() {
         let root = course("places");
         topic(&root, "late", "", "Later.");
-        question(&root, "late/questions/01", EXACT, "Later?");
+        question(&root, "late/01", EXACT, "Later?");
         topic(&root, "02-late", "", "Again.");
-        question(&root, "02-late/questions/01", EXACT, "Again?");
+        question(&root, "02-late/01", EXACT, "Again?");
         topic(&root, "early/deeper", "", "Inside.");
-        question(&root, "early/questions/01-same", EXACT, "One.");
-        question(&root, "early/questions/02-same", EXACT, "Two.");
-        fs::create_dir_all(root.join("topics/early/questions/pictures")).unwrap();
-        fs::write(root.join("topics/loose.mdx"), "Lost.\n").unwrap();
+        question(&root, "early/01-same", EXACT, "One.");
+        question(&root, "early/02-same", EXACT, "Two.");
+        question(&root, "early/outer/part/inner", EXACT, "Inside a question.");
+        question(&root, "early/outer", EXACT, "Outer.");
+        question(&root, "group/stray", EXACT, "No topic above.");
+        question(&root, "early", EXACT, "In the folder of the topic itself.");
         expect(
             &root,
             &[
                 "topic `late` is in two places",
                 "A topic cannot contain another topic",
-                "question `early/same` is in two files",
-                "has no question.mdx",
-                "this file is not in a topic",
+                "question `early/same` is in two places",
+                "A question cannot contain a topic or another question",
+                "this question is not in a topic",
+                "A question is a folder of its own inside the topic",
             ],
         );
+        // The question that holds another is still a question. The one inside is not.
+        let (files, _) = read(&root);
+        assert!(files.questions.contains_key("early/outer"));
+        assert!(!files.questions.contains_key("early/outer/part/inner"));
         let _ = fs::remove_dir_all(&root);
     }
 
@@ -724,7 +772,7 @@ mod tests {
         let root = course("many");
         question(
             &root,
-            "early/questions/02",
+            "early/02",
             "kind = \"choice\"\nchoices = [\"5\", \"5\"]\nanswer = \"5\"\naccept = [\"5\"]\n",
             "Which?",
         );
@@ -754,18 +802,18 @@ mod tests {
             "export default function Abacus() { return null }\n",
         )
         .unwrap();
-        fs::write(root.join("topics/early/_worked.mdx"), "Worked.\n").unwrap();
+        fs::write(root.join("topics/early/worked.mdx"), "Worked.\n").unwrap();
         fs::write(root.join("topics/early/rods.svg"), "<svg/>\n").unwrap();
         topic(
             &root,
             "early",
             "",
-            "import Abacus from \"./Abacus\"\nimport Ear from \"@course/components/Ear\"\nimport Worked from \"./_worked.mdx\"\nimport { useAttempt } from \"anneal\"\nimport { useState } from \"react\"\n\n<Abacus />\n\n![Rods](rods.svg) ![Beads](@course/media/beads.svg)",
+            "import Abacus from \"./Abacus\"\nimport Ear from \"@course/components/Ear\"\nimport Worked from \"./worked.mdx\"\nimport { useAttempt } from \"anneal\"\nimport { useState } from \"react\"\n\n<Abacus />\n\n![Rods](rods.svg) ![Beads](@course/media/beads.svg)",
         );
         // A question reaches its topic's component with `..`.
         question(
             &root,
-            "early/questions/02",
+            "early/02",
             "kind = \"custom\"\n",
             "import Abacus from \"../Abacus\"\n\n<Abacus />",
         );
@@ -781,7 +829,7 @@ mod tests {
             "",
             "import Gone from \"./Gone\"\nimport _ from \"lodash\"\nimport Up from \"../../../Up\"\n\n![Lost](./lost.svg) ![](rods.svg)",
         );
-        question(&root, "early/questions/02", "kind = \"custom\"\n", "Tap the right one.");
+        question(&root, "early/02", "kind = \"custom\"\n", "Tap the right one.");
         expect(
             &root,
             &[
@@ -801,8 +849,8 @@ mod tests {
         let root = course("cycle");
         topic(&root, "early", "requires = [\"late\"]\n", "Add small numbers.");
         topic(&root, "late", "requires = [\"early\"]\n", "Later.");
-        question(&root, "late/questions/01", EXACT, "Later?");
-        question(&root, "early/questions/bad id", EXACT, "No.");
+        question(&root, "late/01", EXACT, "Later?");
+        question(&root, "early/bad id", EXACT, "No.");
         expect(&root, &["cycle", "not usable"]);
         let _ = fs::remove_dir_all(&root);
     }
@@ -811,7 +859,7 @@ mod tests {
     fn practice_off_the_prerequisite_chain_is_a_warning() {
         let root = course("practice");
         topic(&root, "late", "practice = [\"early\"]\n", "Later.");
-        question(&root, "late/questions/01", EXACT, "Later?");
+        question(&root, "late/01", EXACT, "Later?");
         let report = validate(&root);
         assert!(report.ok());
         assert!(report.diagnostics.iter().any(|diagnostic| {

@@ -3,7 +3,7 @@ title: Topics and questions
 description: The header of a topic file and of a question file, the four ways a question is graded, and how a typed answer is compared.
 ---
 
-A topic file and a question file are each one `.mdx` file in two parts.
+A topic is a folder that holds `topic.mdx`, and a question is a folder that holds `question.mdx`. [Layout and names](/course/layout/) says where they go. Each of the two files has two parts.
 
 The **header** is TOML between two lines of `+++`. It holds everything the scheduler needs: the edges of the graph, and how a question is graded. The library reads headers and never runs course code.
 
@@ -55,6 +55,8 @@ Neither kind of edge may form a cycle, name a topic that does not exist, or name
 [Scheduling](/reference/scheduling/) says exactly what each edge does to memory and to the order of questions, and why.
 
 ## Question file
+
+`question.mdx`, in a folder of its own inside the topic:
 
 ```mdx
 +++

@@ -389,7 +389,7 @@ mod tests {
     fn a_component_loses_its_types_and_its_jsx() {
         let module = compile_script(
             &equations(),
-            "topics/01-foundations/02-equality/questions/keep-it-level/Pick.tsx",
+            "topics/01-foundations/02-equality/04-keep-it-level/Pick.tsx",
             &Marked,
         )
         .unwrap();
@@ -410,7 +410,7 @@ mod tests {
         let paths: Vec<&str> = sources.iter().map(|body| body.path.as_str()).collect();
         assert!(paths.contains(&"snippets/both-sides.mdx"), "{paths:?}");
         assert!(paths.contains(&"topics/02-solving/01-one-step/topic.mdx"));
-        assert!(paths.contains(&"topics/01-foundations/02-equality/questions/keep-it-level/question.mdx"));
+        assert!(paths.contains(&"topics/01-foundations/02-equality/04-keep-it-level/question.mdx"));
         assert!(!paths.iter().any(|path| path.contains("_inequalities")), "{paths:?}");
         // The whole file is compiled, so a line number is a line of the file.
         let lesson = sources

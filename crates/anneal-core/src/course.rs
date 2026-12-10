@@ -121,7 +121,7 @@ pub struct Course {
     title: String,
     retention: f32,
     topics: BTreeMap<String, TopicFile>,
-    /// Question path, `topic/stem`, to its file.
+    /// Question name to its file.
     questions: BTreeMap<String, QuestionFile>,
     /// A name a topic used to have, to the name it has now.
     renamed: BTreeMap<String, String>,
@@ -211,8 +211,8 @@ impl Course {
 
     /// The log, with each line joined to a question in the current course.
     ///
-    /// The logged string is `topic/stem`. A question that is still there is
-    /// itself. A topic that was renamed is found through its aliases. A
+    /// The logged string is the question's name: its topic's name, then its
+    /// path under the topic. A question that is still there is itself. A topic that was renamed is found through its aliases. A
     /// question that is gone still names its topic, so the line credits that
     /// topic through the topic's first question. A line whose topic is gone
     /// stays in the file and takes no part in replay.
@@ -232,9 +232,15 @@ impl Course {
         if self.questions.contains_key(logged) {
             return Some(logged.to_string());
         }
-        let (topic, stem) = logged.rsplit_once('/')?;
-        let topic = self.renamed.get(topic).map(String::as_str).unwrap_or(topic);
-        let moved = format!("{topic}/{stem}");
+        // The longest start of the path that names a topic, now or once.
+        let (topic, rest) = logged.rmatch_indices('/').find_map(|(at, _)| {
+            let name = &logged[..at];
+            let topic = self.renamed.get(name).map(String::as_str).unwrap_or(name);
+            self.question_order
+                .contains_key(topic)
+                .then_some((topic, &logged[at + 1..]))
+        })?;
+        let moved = format!("{topic}/{rest}");
         if self.questions.contains_key(&moved) {
             return Some(moved);
         }
@@ -541,13 +547,13 @@ mod tests {
 
     fn topic(root: &Path, name: &str, header: &str, lesson: &str) {
         let dir = root.join("topics").join(name);
-        fs::create_dir_all(dir.join("questions")).unwrap();
+        fs::create_dir_all(&dir).unwrap();
         fs::write(dir.join(TOPIC_FILE), format!("+++\n{header}+++\n\n{lesson}\n")).unwrap();
     }
 
     fn question(root: &Path, path: &str, check: &str, prompt: &str) {
-        let (topic, stem) = path.rsplit_once('/').unwrap();
-        let file = root.join(format!("topics/{topic}/questions/{stem}.mdx"));
+        let file = root.join(format!("topics/{path}/question.mdx"));
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
         fs::write(file, format!("+++\n[check]\n{check}+++\n\n{prompt}\n")).unwrap();
     }
 
@@ -760,15 +766,18 @@ mod tests {
         assert!(course.question_order.values().all(|questions| questions.len() == 3));
         assert_eq!(course.topics["frame"].practice, vec!["fifth", "octave"]);
         assert!(course.topics["fifth"].practice.is_empty());
-        assert!(matches!(course.questions["higher/03"].check, Check::Custom));
-        assert!(matches!(course.questions["fifth/03"].check, Check::Custom));
+        assert!(matches!(
+            course.questions["higher/hear-the-higher"].check,
+            Check::Custom
+        ));
+        assert!(matches!(course.questions["fifth/hear-the-fifth"].check, Check::Custom));
         let step = current_step(&root, now).unwrap().unwrap();
         assert_eq!(step.topic, "higher");
         assert_eq!(step.kind, Kind::Teach);
         assert!(step.show_lesson);
         assert!(step.has_lesson);
         assert_eq!(step.lesson_path, "topics/01-higher/topic.mdx");
-        assert_eq!(step.prompt_path, "topics/01-higher/questions/01.mdx");
+        assert_eq!(step.prompt_path, "topics/01-higher/01-which-is-higher/question.mdx");
         assert!(matches!(step.check, CheckView::Exact));
         let octave = snap.topics.iter().find(|card| card.id == "octave").unwrap();
         assert_eq!(octave.status, Status::Locked);
@@ -827,13 +836,45 @@ mod tests {
     }
 
     #[test]
+    fn a_question_in_a_group_is_joined_by_its_whole_path() {
+        let root = std::env::temp_dir().join(format!("anneal-deep-{}", std::process::id()));
+        write_course(&root);
+        question(
+            &root,
+            "early/harder/carry",
+            "kind = \"exact\"\naccept = [\"12\"]\n",
+            "What is 7 + 5?",
+        );
+        fs::rename(root.join("topics/early"), root.join("topics/sums")).unwrap();
+        topic(&root, "sums", "aliases = [\"early\"]\n", "Add small numbers.");
+        topic(&root, "late", "requires = [\"sums\"]\n", "Later.");
+        let course = open(&root).unwrap();
+        // Under the name it has now, under the topic's old name, and when the
+        // question itself is gone: the topic is the longest start that names one.
+        assert_eq!(
+            course.resolve_logged("sums/harder/carry").as_deref(),
+            Some("sums/harder/carry")
+        );
+        assert_eq!(
+            course.resolve_logged("early/harder/carry").as_deref(),
+            Some("sums/harder/carry")
+        );
+        assert_eq!(
+            course.resolve_logged("early/harder/gone"),
+            course.question_order["sums"].first().cloned()
+        );
+        assert_eq!(course.resolve_logged("nowhere/harder/carry"), None);
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
     fn a_deleted_question_keeps_credit_on_its_topic() {
         let root = std::env::temp_dir().join(format!("anneal-drop-{}", std::process::id()));
         write_course(&root);
         let path = root.join(".anneal/attempts.jsonl");
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(&path, "{\"at\":1,\"question\":\"early/02-sign\",\"rating\":3}\n").unwrap();
-        fs::remove_file(root.join("topics/early/questions/02-sign.mdx")).unwrap();
+        fs::remove_dir_all(root.join("topics/early/02-sign")).unwrap();
         let early = snapshot(&root, 10)
             .unwrap()
             .topics

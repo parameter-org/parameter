@@ -26,12 +26,12 @@ The app refuses a course with any of these.
 The folder:
 
 - `course.toml` missing, not the [record it should be](/course/layout/#coursetoml), another format, or with an `id` that is not usable
-- no topics
-- an `.mdx` file in a group, which is not in any topic
+- `topics/` missing, or with no topic in it
 - a topic with no question
-- two folders that come to the same topic name, or two files that come to the same question
 - a topic inside a topic
-- a folder in `questions/` with no `question.mdx`
+- a question or a topic inside a question
+- a question that is not inside a topic, or that is in the topic's own folder
+- two folders that come to the same topic name, or to the same question name
 
 A header:
 

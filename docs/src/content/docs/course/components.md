@@ -35,7 +35,7 @@ Two limits. A link stays inside the course folder and does not enter a hidden fo
 ## What a link can lead to
 
 - **A component**: a `.tsx`, `.ts`, `.jsx`, or `.js` file, written for React. The extension may be left off. A component may import other components by the same rules, with `import` or with `import()`. An `import()` names its file as a plain string, so the build can follow it.
-- **A snippet**: another `.mdx` file, used like a component. The extension is written. Name it with a leading `_` when it sits where it could be taken for a question.
+- **A snippet**: another `.mdx` file, used like a component. The extension is written. It can be called anything but `topic.mdx` and `question.mdx`, and it can sit anywhere.
 - **An image, a sound, or a video**: shown with Markdown's image syntax, `![description](file)`. A sound or a video becomes a player. Write a description between the square brackets. An image without one is a warning. A component can also import a media file, and gets its address as the default export.
 
 ## The `anneal` module

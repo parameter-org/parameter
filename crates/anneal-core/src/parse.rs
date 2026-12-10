@@ -14,7 +14,7 @@ use crate::error::{Error, err};
 
 /// The file that makes a directory a topic, and holds its lesson.
 pub const TOPIC_FILE: &str = "topic.mdx";
-/// The file that makes a directory under `questions/` a question.
+/// The file that makes a folder below a topic a question.
 pub const QUESTION_FILE: &str = "question.mdx";
 
 /// What a course file may import besides its own files: the app's module,
@@ -57,7 +57,8 @@ pub struct TopicFile {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct QuestionFile {
-    /// `topic/stem`, the question's path. The log stores it.
+    /// The question's name: its topic's name, then its path under the topic.
+    /// The log stores it.
     pub id: String,
     /// The question's file, relative to the course, as it is on disk.
     pub file: String,
@@ -244,7 +245,7 @@ pub struct QuestionRead {
 }
 
 /// Read a question file without stopping at the first problem. `id` is the
-/// question's path, `topic/stem`.
+/// question's name.
 pub fn read_question(id: &str, text: &str) -> QuestionRead {
     let failed = |problem: String| QuestionRead {
         file: None,

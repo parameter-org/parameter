@@ -67,6 +67,7 @@ npm --prefix docs run build                    the docs site
 - **Headers are TOML.**
 - **Topics are linked by name, which is the path, and not by an id in the file.**
 - **Edges live in the topic file.**
+- **Content is found by file name, the way a site builder finds pages.** A folder with `topic.mdx` is a topic and a folder below it with `question.mdx` is a question, at any depth. The only layout rules are: no topic inside a topic, no question or topic inside a question, and a question is inside a topic. Do not add a required folder or a second form.
 - **The newest stable Rust is fine.**
 - **The scheduler is deterministic, and memory is FSRS's alone.** Do not add a formula for memory or a random source.
 - **The course folder is only source.** The app writes nothing into it.

@@ -20,11 +20,11 @@ A writer writes one JSON object per line, and ends every line with a newline. Th
 | Field | Meaning |
 | --- | --- |
 | `at` | Unix time in seconds, a non-negative integer. |
-| `question` | The question path, `topic/stem`. |
+| `question` | The question's [name](/course/layout/#names): its topic's name, then its path under the topic. |
 | `rating` | `1`, `2`, `3`, or `4`. |
 
 ```
-{"at":1710000000,"question":"intervals/perfect-fifth/hz-to-fifth","rating":3}
+{"at":1710000000,"question":"fifth/a-fifth-up","rating":3}
 ```
 
 The rating is the FSRS rating, with FSRS's numbers:
@@ -54,9 +54,9 @@ Shuffling lines that have distinct timestamps does not change the memory or the 
 
 The log is read against the course as it is now. Each line's `question` is joined to a current question in this order:
 
-1. A question at that path is that question.
-2. Otherwise the part before the last `/` names a topic. If no topic has that name, a topic that lists it in `aliases` is the topic. If that topic has a question with the same stem, the line is that question.
-3. Otherwise, if the topic exists, the line credits the topic. The question file is gone, and the topic is still the thing the attempt was evidence about.
+1. A question with that name is that question.
+2. Otherwise the topic is the longest start of the path, ending at a `/`, that is a topic's name or one of a topic's `aliases`. If that topic has a question at the rest of the path, the line is that question.
+3. Otherwise, if a topic was found, the line credits the topic. The question is gone, and the topic is still the thing the attempt was evidence about.
 4. Otherwise the line takes no part in replay. It stays in the file. A topic that was deleted does not stop the course from loading.
 
 Nothing next to the log records how an old line was joined. The path and the course's `aliases` are enough, so there is no private file to keep in step with the course.

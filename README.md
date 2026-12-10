@@ -15,7 +15,7 @@ The app starts by asking for a course: one of the two that ship with it, or any 
 
 ## A course
 
-A course is a folder with one directory per topic. A topic is an MDX file with a short header, and so is each of its questions. The header is data: what the topic requires, and how a question is graded. The rest of the file is the lesson or the prompt, and it can use components the course brings with it.
+A course is a folder. A topic is a folder that holds `topic.mdx`, and a question is a folder inside it that holds `question.mdx`. Each of those files starts with a short header of data: what the topic requires, and how a question is graded. The rest of the file is the lesson or the prompt, and it can use components the course brings with it.
 
 ```
 course.toml
@@ -25,12 +25,14 @@ topics/
     02-equality/                    a topic: foundations/equality
       topic.mdx                     header, then the lesson
       Balance.tsx
-      questions/
-        what-stays.mdx              a question
-        keep-it-level/question.mdx  a question that owns files
+      01-what-stays/
+        question.mdx                a question
+      02-keep-it-level/
+        question.mdx
+        Pick.tsx                    a file only this question uses
 ```
 
-A number in front of a folder orders it and is not part of its name. A name that starts with `_` is a draft or a snippet, and is not in the course. Links are ordinary relative paths, and `@course/` is the course root.
+Everything else is the author's to arrange: folders nest freely, and any other file can sit beside the content. A number in front of a folder orders it and is not part of its name. A folder that starts with `_` is a draft, and is not in the course. Links are ordinary relative paths, and `@course/` is the course root.
 
 ```mdx
 +++

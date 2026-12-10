@@ -10,7 +10,7 @@ const step: Step = {
   title: "The fifth",
   lessonPath: "topics/fifth/topic.mdx",
   questionId: "fifth/01",
-  promptPath: "topics/fifth/questions/01.mdx",
+  promptPath: "topics/fifth/01/question.mdx",
   check: { kind: "exact" },
   refreshes: [],
   successes: 1,

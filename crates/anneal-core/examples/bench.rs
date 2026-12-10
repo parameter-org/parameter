@@ -53,7 +53,7 @@ fn write_course(root: &Path, topics: usize) {
     for index in 0..topics {
         let name = |index: usize| format!("g{:03}/t{index:04}", index / 20);
         let dir = root.join(format!("topics/g{:03}/t{index:04}", index / 20));
-        fs::create_dir_all(dir.join("questions")).unwrap();
+        fs::create_dir_all(&dir).unwrap();
         let header = if index == 0 {
             String::new()
         } else {
@@ -68,7 +68,9 @@ fn write_course(root: &Path, topics: usize) {
             let text = format!(
                 "+++\n[check]\nkind = \"exact\"\naccept = [\"{question}\"]\n+++\n\nWhat is question {question} of topic {index}?\n"
             );
-            fs::write(dir.join(format!("questions/0{question}.mdx")), text).unwrap();
+            let folder = dir.join(format!("0{question}"));
+            fs::create_dir_all(&folder).unwrap();
+            fs::write(folder.join("question.mdx"), text).unwrap();
         }
     }
 }

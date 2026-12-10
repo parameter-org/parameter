@@ -1,43 +1,62 @@
 ---
 title: Layout and names
-description: The folder a course is, what each file and folder means, and how topics and questions are named.
+description: The folder a course is, the four names that mean something, and how topics and questions are named.
 ---
 
-A course is a folder. This page says where things go and what they are called. What goes inside the files is on [Topics and questions](/course/topics-and-questions/).
+A course is a folder. A topic and a question are each found by one file, and the rest of the layout is the author's. This page says where things go and what they are called. What goes inside the files is on [Topics and questions](/course/topics-and-questions/).
 
 ```
-course.toml
+course.toml                    makes this folder a course
 components/                    shared components, by convention
 media/                         shared images and sound, by convention
 topics/
-  01-foundations/              a group: a folder with no topic.mdx
-    01-integers/               a topic: a folder that holds topic.mdx
-      topic.mdx                header, then the lesson
-      questions/
-        add-negatives.mdx      a question that is one file
+  01-foundations/              a group: a folder with neither file
+    01-integers/
+      topic.mdx                makes this folder a topic
+      01-add-negatives/
+        question.mdx           makes this folder a question
     02-equality/
       topic.mdx
       Balance.tsx              a component this topic and its questions use
       scale.svg
-      questions/
-        what-stays.mdx
-        keep-it-level/         a question that owns files
+      both-sides.mdx           a snippet the lesson imports
+      01-what-stays/
+        question.mdx
+      02-keep-it-level/
+        question.mdx
+        Pick.tsx               a file only this question uses
+      harder/                  a group of questions
+        01-two-moves/
           question.mdx
-          Pick.tsx
-    _fractions/                the author's own: not in the course
+    _fractions/                a draft: not in the course
 ```
 
-## The five names that mean something
+## The four names that mean something
 
 | Name | Meaning |
 | --- | --- |
-| `course.toml` | The course record, at the root. |
-| `topics/` | Where topics live. |
+| `course.toml` | Makes its folder a course. |
+| `topics/` | Where the app looks for topics. |
 | `topic.mdx` | Makes its folder a topic, and holds the topic's lesson. |
-| `questions/` | A topic's questions. |
-| `question.mdx` | Makes its folder, inside `questions/`, a question. |
+| `question.mdx` | Makes its folder a question, and holds the prompt. A question belongs to the topic it is inside. |
 
-Everything else is the author's to arrange. `components/` and `media/` are a convention, used by the examples. The app does not look for them. A file is wherever something [links](/course/components/#links) to it.
+That is the whole layout. The app walks `topics/` and finds every `topic.mdx`, then every `question.mdx` below each topic, at any depth. Every other file and folder is the author's to name and arrange.
+
+This is how a site builder that goes by file names works, such as Next.js with `page.tsx`. A folder is content because of the file in it, and anything else can sit beside that file without being mistaken for content.
+
+## Three rules
+
+1. **A topic cannot be inside a topic.**
+2. **A question cannot be inside a question**, and a topic cannot be inside one either.
+3. **A question is inside a topic.** A `question.mdx` with no topic above it is an error, and so is one in the same folder as a `topic.mdx`.
+
+Everything else is allowed. A folder that holds neither file is a **group**, whether it is above the topics or between a topic and its questions. Groups nest as deep as the author likes. A group has no file of its own and no settings. It is only a part of the names beneath it.
+
+## What else can be in a topic or a question
+
+Anything. A component, an image, a sound, another `.mdx` file used as a snippet, a folder of pictures, notes. The app reads a file only when a lesson or a prompt [links](/course/components/#links) to it.
+
+Keep a file beside the thing that uses it. A component one question uses goes in that question's folder. One the whole topic uses goes in the topic's folder. One that several topics use goes in a folder at the course root. `components/` and `media/` are what the examples call those, and the app does not look for them.
 
 A course folder is only source. The app writes nothing into it: the learner's progress and the built course are kept elsewhere.
 
@@ -59,53 +78,39 @@ description = "Solving for x, from adding integers to an unknown on both sides."
 
 An unknown key is an error.
 
-## One rule for files and folders
-
-A thing is a file until it needs files of its own. Then it is a folder of the same name.
-
-A question that is only a prompt is `questions/what-stays.mdx`. A question that brings a component or a picture is `questions/keep-it-level/question.mdx`, with its files beside it. Both are named the same way, so a question can grow from one form to the other and keep its name and its progress.
-
-A topic always owns other things, its questions, so a topic is always a folder.
-
 ## Names
 
-A topic's name is its path under `topics/`, such as `foundations/equality`. `requires` and `practice` refer to a topic by this name.
+A topic's name is its folder's path under `topics/`, such as `foundations/equality`. `requires` and `practice` refer to a topic by this name.
 
-A question's name is its topic's name and then its own: `foundations/equality/keep-it-level`. That path is the question's identity, and it is what the [attempt log](/reference/attempts/) stores.
+A question's name is its topic's name and then its folder's path under the topic: `foundations/equality/keep-it-level`, or `foundations/equality/harder/two-moves` for one in a group. That name is the question's identity, and it is what the [attempt log](/reference/attempts/) stores.
 
-Identity is the path, in the way a page on a site is its address. There is no id inside a file. A file can be copied to start a new topic or a new question, and the copy is a different thing because it is in a different place.
+Identity is the path, in the way a page on a site is its address. There is no id inside a file. A folder can be copied to start a new topic or a new question, and the copy is a different thing because it is in a different place.
 
 A name is lowercase words joined by hyphens. A component file starts with a capital letter. Each part of a name is non-empty, is not `.` or `..`, and has no whitespace, backslash, or `:`.
 
 ### Numbers order things and are not part of the name
 
-A folder or a question file may start with a number and a hyphen. The number is removed from the name.
+A folder may start with a number and a hyphen. The number is removed from the name.
 
 ```
-topics/01-foundations/02-equality/     the topic foundations/equality
-questions/03-keep-it-level/            the question .../keep-it-level
+topics/01-foundations/02-equality/                     the topic foundations/equality
+topics/01-foundations/02-equality/03-keep-it-level/    the question foundations/equality/keep-it-level
 ```
 
-The number says what comes first among things that are otherwise equal. Renumbering a folder does not rename the topic, so nothing that refers to it changes and no progress is lost. A name that is only a number, such as `01`, stays as it is.
+The number says what comes first among things that are otherwise equal. Renumbering a folder does not rename what is in it, so nothing that refers to it changes and no progress is lost. A name that is only a number, such as `01`, stays as it is.
 
 `requires` is the hard rule and the numbers are not. The scheduler never teaches a topic before its prerequisites, whatever the numbers say. Among topics that are ready at the same time, the lower number is taught first. A topic with a number comes before a topic without one.
 
-Questions are asked in number order, then in name order.
+Questions are asked in number order, then in name order. A group of questions takes its place among them by its own number.
 
 Two folders that come to the same name, such as `01-equality` and `02-equality`, are an error.
 
 ### An underscore keeps something out
 
-A file or folder whose name starts with `_` is not a topic and not a question. It is for a draft topic, a snippet that lessons import, or the author's notes. It can still be linked to. A name that starts with `.` is hidden and is never read.
-
-### Groups
-
-A folder under `topics/` that holds no `topic.mdx` is a group. Groups nest. A group has no file of its own and no settings. It is only a part of the names beneath it.
-
-A topic cannot hold another topic. It is an error for a `topic.mdx` to be anywhere below a folder that already has one.
+A folder whose name starts with `_` is not read for topics or questions, and nothing inside it is. It is for a draft. A file inside it can still be linked to. A name that starts with `.` is hidden and is never read.
 
 ### Renaming
 
 Moving a topic to another group, or renaming its folder, changes its name. A topic that is renamed lists its old names in [`aliases`](/course/topics-and-questions/#topic-file), and attempts logged under an old name still count.
 
-A question that is renamed loses its own name in the log and keeps its credit: the logged path still names the topic, and the scheduler keeps memory by topic. [Attempt log](/reference/attempts/#joining-a-line-to-the-course) gives the exact rule.
+A question that is renamed or moved loses its own name in the log and keeps its credit: the logged path still names the topic, and the scheduler keeps memory by topic. [Attempt log](/reference/attempts/#joining-a-line-to-the-course) gives the exact rule.

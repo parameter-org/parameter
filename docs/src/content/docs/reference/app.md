@@ -82,12 +82,12 @@ A component in a lesson or a question is part of the page. It gets the pointer a
 
 | Topics | Attempts | Open the course | Build components | Next step | Answer and next step |
 | --- | --- | --- | --- | --- | --- |
-| 50 | 1,000 | 5 ms | 1 ms | 0.04 ms | 11 ms |
-| 500 | 10,000 | 51 ms | 11 ms | 0.5 ms | 15 ms |
-| 500 | 100,000 | 94 ms | 11 ms | 0.5 ms | 21 ms |
-| 2,000 | 100,000 | 258 ms | 48 ms | 2 ms | 20 ms |
+| 50 | 1,000 | 6 ms | 1 ms | 0.05 ms | 6 ms |
+| 500 | 10,000 | 58 ms | 11 ms | 0.5 ms | 19 ms |
+| 500 | 100,000 | 99 ms | 11 ms | 0.5 ms | 28 ms |
+| 2,000 | 100,000 | 304 ms | 46 ms | 2 ms | 22 ms |
 
-Opening is reading every file of the course, then one replay. An answer is almost all the write to disk: the line is flushed before the answer counts.
+Opening is reading every file of the course, then one replay. An answer is almost all the write to disk: the line is flushed before the answer counts, and that time varies from run to run.
 
 The table leaves out compiling MDX, which the page does. `npm run check:app` prints how long the real window took to reach the first card. For the Intervals example in a development build that is about 80 ms.
 
