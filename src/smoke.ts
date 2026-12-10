@@ -38,6 +38,12 @@ export async function smoke(): Promise<void> {
       return;
     }
     lines.push(sessionStorage.getItem("anneal-smoke") ?? "opened the course without the chooser");
+    // How long after the page started each stage was done: the course opened, its MDX
+    // compiled, the course built, the session ready, the first step fetched, and the first
+    // lesson or prompt loaded.
+    const marks = performance.getEntriesByType("mark").filter((mark) => mark.name.startsWith("anneal:"));
+    const stages = new Map(marks.map((mark) => [mark.name.slice(7), Math.round(mark.startTime)]));
+    lines.push(`timing in ms: ${[...stages].map(([stage, at]) => `${stage} ${at}`).join(", ")}`);
     if (current("article.paper:not(.aside-lesson)") && !current("div.prompt")) {
       lines.push(`lesson: ${current(".paper p")?.textContent?.slice(0, 60)}`);
       // Enter moves from the lesson to its first question.

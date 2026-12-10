@@ -18,7 +18,7 @@ pub use error::Error;
 pub use files::course_path;
 pub use parse::{CourseFile, load_course};
 pub use scheduler::{
-    Attempt, Graph, Kind, Memory, Next, PASSES, PracticeSpec, Progress, Rating, Task, TopicSpec, TopicView,
+    Attempt, Graph, Kind, Memory, Next, PASSES, PracticeSpec, Progress, Rating, Replay, Task, TopicSpec, TopicView,
     next_question, progress,
 };
 pub use validate::{CourseBody, Diagnostic, Report, Severity, bodies, validate};

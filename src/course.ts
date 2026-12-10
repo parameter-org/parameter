@@ -55,6 +55,8 @@ export async function prepareCourse(): Promise<Diagnostic[]> {
       }
     }),
   );
+  performance.mark("anneal:compiled");
   failures.push(...(await courseBuild(compiled)));
+  performance.mark("anneal:built");
   return failures.sort((left, right) => (left.path ?? "").localeCompare(right.path ?? ""));
 }

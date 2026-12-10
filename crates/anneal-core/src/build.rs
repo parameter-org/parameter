@@ -79,7 +79,11 @@ pub trait Addresses {
 /// course. Each is the whole file, header included, so that a line number
 /// from the MDX compiler is a line of the file.
 pub fn mdx_sources(root: &Path) -> Result<Vec<CourseBody>, Error> {
-    let mut paths: BTreeSet<String> = bodies(root)?.into_iter().map(|body| body.path).collect();
+    sources(root, bodies(root)?.into_iter().map(|body| body.path).collect())
+}
+
+/// The lessons and prompts in `paths`, and every snippet in the folder.
+pub(crate) fn sources(root: &Path, mut paths: BTreeSet<String>) -> Result<Vec<CourseBody>, Error> {
     let mut found = Vec::new();
     walk(root, "", &mut found)?;
     for path in found {

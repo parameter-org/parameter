@@ -6,10 +6,11 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::build;
 use crate::error::{Error, err};
 use crate::parse::{Check, QuestionFile, TOPIC_FILE, TopicFile, equivalent};
-use crate::scheduler::{self, Attempt, Graph, Kind, PASSES, PracticeSpec, Rating, TopicSpec};
-use crate::validate::{self, Severity};
+use crate::scheduler::{self, Attempt, Graph, Kind, PASSES, PracticeSpec, Rating, Replay, TopicSpec};
+use crate::validate::{self, CourseBody, Diagnostic, Severity};
 
 /// Where a topic stands for the learner.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
@@ -131,6 +132,9 @@ pub struct Course {
     /// The log, joined to the questions of this course. It is read once,
     /// when the course is opened, and each new attempt is added to it.
     log: Vec<Attempt>,
+    /// The log, replayed. Each new attempt is added to it, so a step or an
+    /// answer does not replay the log again.
+    replay: Replay,
 }
 
 impl Course {
@@ -143,13 +147,30 @@ impl Course {
     /// `log_path` is the attempt log to replay and append to. `retention` is
     /// the learner's target, from 0.5 through 0.99.
     pub fn open(root: &Path, log_path: &Path, retention: f32) -> Result<Self, Error> {
+        let (course, diagnostics) = Self::open_with_report(root, log_path, retention)?;
+        course.ok_or_else(|| {
+            let first = diagnostics
+                .into_iter()
+                .find(|diagnostic| diagnostic.severity == Severity::Error);
+            err(first.map_or_else(|| "the course did not open".to_string(), |first| first.message))
+        })
+    }
+
+    /// Open a course, and return everything the one pass over the folder
+    /// found. The course is `None` when the pass reports an error. The folder
+    /// is read once for both.
+    pub fn open_with_report(
+        root: &Path,
+        log_path: &Path,
+        retention: f32,
+    ) -> Result<(Option<Self>, Vec<Diagnostic>), Error> {
         scheduler::check_target(retention)?;
         let (files, diagnostics) = validate::read(root);
-        if let Some(first) = diagnostics
+        if diagnostics
             .iter()
-            .find(|diagnostic| diagnostic.severity == Severity::Error)
+            .any(|diagnostic| diagnostic.severity == Severity::Error)
         {
-            return Err(err(first.message.clone()));
+            return Ok((None, diagnostics));
         }
         let mut renamed = BTreeMap::new();
         for (name, topic) in &files.topics {
@@ -166,12 +187,26 @@ impl Course {
             questions: files.questions,
             renamed,
             question_order: files.question_order,
-            graph,
             log_path: log_path.to_path_buf(),
             log: Vec::new(),
+            replay: Replay::new(&graph, &[])?,
+            graph,
         };
         course.log = course.read_log()?;
-        Ok(course)
+        course.replay = Replay::new(&course.graph, &course.log)?;
+        Ok((Some(course), diagnostics))
+    }
+
+    /// Every MDX file of the course that has to be compiled: each lesson,
+    /// prompt, and snippet, as the whole file.
+    pub fn mdx_sources(&self) -> Result<Vec<CourseBody>, Error> {
+        let lessons = self
+            .topics
+            .values()
+            .filter(|topic| !topic.lesson.is_empty())
+            .map(|topic| format!("{}/{TOPIC_FILE}", topic.dir));
+        let prompts = self.questions.values().map(|question| question.file.clone());
+        build::sources(&self.root, lessons.chain(prompts).collect())
     }
 
     /// The log, with each line joined to a question in the current course.
@@ -207,7 +242,7 @@ impl Course {
     }
 
     pub fn snapshot(&self, now: u64) -> Result<CourseSnapshot, Error> {
-        let progress = scheduler::progress(&self.graph, &self.log, now, self.retention)?;
+        let progress = self.replay.progress(&self.graph, now, self.retention)?;
         let mut cards = Vec::new();
         for (id, topic) in &self.topics {
             let view = &progress.topics[id];
@@ -232,18 +267,19 @@ impl Course {
     }
 
     pub fn current_step(&self, now: u64) -> Result<Option<Step>, Error> {
-        let (graph, log) = (&self.graph, &self.log);
-        let Some(chosen) = scheduler::next_question(graph, log, now, self.retention)? else {
+        let Some(chosen) = self.replay.next_question(&self.graph, now, self.retention)? else {
             return Ok(None);
         };
-        let progress = scheduler::progress(graph, log, now, self.retention)?;
         let topic_id = &chosen.task.topic;
+        let view = self
+            .replay
+            .topic(&self.graph, topic_id, now, self.retention)?
+            .ok_or_else(|| err(format!("missing topic `{topic_id}`")))?;
         let question = self
             .questions
             .get(&chosen.task.question)
             .ok_or_else(|| err(format!("missing question `{}`", chosen.task.question)))?;
         let topic = &self.topics[topic_id];
-        let view = &progress.topics[topic_id];
         Ok(Some(Step {
             kind: chosen.task.kind,
             show_lesson: chosen.task.kind == Kind::Teach && view.attempts == 0,
@@ -262,8 +298,9 @@ impl Course {
     }
 
     pub fn submit_attempt(&mut self, reply: &Reply, now: u64) -> Result<Outcome, Error> {
-        let (graph, log) = (&self.graph, &self.log);
-        let chosen = scheduler::next_question(graph, log, now, self.retention)?
+        let chosen = self
+            .replay
+            .next_question(&self.graph, now, self.retention)?
             .ok_or_else(|| err("nothing is due and nothing is ready to learn"))?;
         if reply.question_id != chosen.task.question {
             return Err(err("that is not the current question"));
@@ -285,7 +322,14 @@ impl Course {
             rating,
         };
         append_log(&self.log_path, &attempt)?;
-        self.log.push(attempt);
+        // An attempt dated before the latest one, after the clock was set
+        // back, has its place earlier in the replay.
+        if self.replay.push(&self.graph, &attempt).is_err() {
+            self.log.push(attempt);
+            self.replay = Replay::new(&self.graph, &self.log)?;
+        } else {
+            self.log.push(attempt);
+        }
         Ok(outcome_of(true, Some(rating), graded.correct, graded.criterion))
     }
 }

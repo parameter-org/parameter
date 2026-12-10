@@ -62,7 +62,7 @@ npm run check:courses -- <dir>  type-check, build, and render every lesson and q
 npm run check:app               start the real app, choose a course, go through one lesson and one question, and exit
 ```
 
-`npm run format` formats everything. `cargo test` also writes the TypeScript types in `src/bindings` from the Rust types the app's process sends the page. CI runs all of the above but `check:app`.
+`cargo run --release -p anneal-core --example bench` times opening a course, building it, and answering, at several sizes. `npm run format` formats everything. `cargo test` also writes the TypeScript types in `src/bindings` from the Rust types the app's process sends the page. CI runs all of the above but `check:app`.
 
 ## Docs
 

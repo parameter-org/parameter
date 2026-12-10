@@ -107,11 +107,13 @@ export function App() {
       // The pass over the folder comes first. Then the course is built, and a lesson or a
       // question that does not build is listed the same way. Either stops the session.
       let found = await reopenCourse();
+      performance.mark("anneal:opened");
       if (found == null) return setStage("choosing");
       if (!broken(found)) found = [...found, ...(await prepareCourse())];
       setDiagnostics(found);
       if (broken(found)) return setStage("refused");
       const course = await loadCourse();
+      performance.mark("anneal:ready");
       document.title = `${course.title} · Anneal`;
       setSnapshot(course);
       setStage("studying");

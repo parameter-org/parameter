@@ -15,7 +15,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::LazyLock;
 
-use fsrs::{FSRS, MemoryState};
+use fsrs::{FSRS, FSRSItem, FSRSReview, MemoryState};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -298,165 +298,65 @@ impl Graph {
 
 /// Replay the log. `target` decides `due` and does not change memory.
 pub fn progress(graph: &Graph, attempts: &[Attempt], now: u64, target: f32) -> Result<Progress, Error> {
-    check_target(target)?;
-    let states = replay(graph, attempts, now)?;
-    let mut topics = BTreeMap::new();
-    for (id, topic) in &graph.topics {
-        let state = &states[id];
-        let recall = state.memory.map(|memory| recall_at(memory, now));
-        let due_in_days = state.memory.filter(|_| state.learned).map(|memory| {
-            let whole = MODEL.interval_at_retrievability(memory.state(), target);
-            (whole - days_between(memory.last, now)).max(0.0)
-        });
-        topics.insert(
-            id.clone(),
-            TopicView {
-                id: id.clone(),
-                successes: state.passed.len() as u32,
-                attempts: state.attempts,
-                learned: state.learned,
-                memory: state.memory,
-                recall,
-                due: is_due(state, now, target),
-                due_in_days,
-                depth: topic.depth,
-            },
-        );
-    }
-    Ok(Progress { topics })
+    Replay::new(graph, attempts)?.progress(graph, now, target)
 }
 
 /// The next question to attempt. `None` means nothing is ready to teach and
 /// nothing is due.
 pub fn next_question(graph: &Graph, attempts: &[Attempt], now: u64, target: f32) -> Result<Option<Next>, Error> {
-    check_target(target)?;
-    let states = replay(graph, attempts, now)?;
-    if let Some(topic_id) = open_topic(graph, &states) {
-        let topic = &graph.topics[topic_id];
-        let state = &states[topic_id];
-        return Ok(Some(Next {
-            task: Task {
-                topic: topic_id.to_string(),
-                question: pick_teach(&topic.questions, state.attempts, &state.passed),
-                kind: Kind::Teach,
-            },
-            refreshes: Vec::new(),
-            continuing: true,
-        }));
-    }
+    Replay::new(graph, attempts)?.next_question(graph, now, target)
+}
 
-    // Replay orders by (at, input index). The previous attempt is that last
-    // event, so a shuffled log still interleaves the same topic.
-    let avoid = attempts
-        .iter()
-        .enumerate()
-        .max_by_key(|(index, attempt)| (attempt.at, *index))
-        .map(|(_, attempt)| graph.questions[&attempt.question].as_str());
-    let mut candidates = Vec::new();
-    for (id, topic) in &graph.topics {
-        let state = &states[id];
-        let kind = if state.learned {
-            if !is_due(state, now, target) {
-                continue;
-            }
-            Kind::Review
-        } else if topic.requires.iter().all(|required| states[required].learned) {
-            Kind::Teach
-        } else {
-            continue;
+/// A log that has been replayed: what every topic's memory is after it.
+///
+/// Replaying is the only work that grows with the log. An app that holds a
+/// course open keeps this, asks it for each step, and adds each new attempt
+/// to it, so that an answer costs one review and not the whole log again.
+/// It holds nothing the log does not: [`Replay::new`] over the same attempts
+/// gives the same value.
+#[derive(Debug, Clone)]
+pub struct Replay {
+    states: BTreeMap<String, TopicState>,
+    /// The time of the latest attempt, and its topic.
+    latest: Option<(u64, String)>,
+}
+
+impl Replay {
+    /// Replay `attempts` in order of `(at, position)`.
+    pub fn new(graph: &Graph, attempts: &[Attempt]) -> Result<Self, Error> {
+        let mut ordered: Vec<(usize, &Attempt)> = attempts.iter().enumerate().collect();
+        ordered.sort_by_key(|(index, attempt)| (attempt.at, *index));
+        let mut replay = Replay {
+            states: graph
+                .topics
+                .keys()
+                .map(|id| (id.clone(), TopicState::default()))
+                .collect(),
+            latest: None,
         };
-        candidates.push(Candidate {
-            id: id.clone(),
-            kind,
-            recall: state.memory.map_or(0.0, |memory| recall_at(memory, now)),
-            depth: topic.depth,
-            order: topic.order.clone(),
-            refreshes: refreshes(graph, &states, id, now, target),
-        });
-    }
-    if candidates.is_empty() {
-        return Ok(None);
-    }
-    if let Some(previous) = avoid
-        && candidates.iter().any(|candidate| candidate.id != previous)
-    {
-        candidates.retain(|candidate| candidate.id != previous);
-    }
-    candidates.sort_by(|left, right| {
-        right
-            .refreshes
-            .len()
-            .cmp(&left.refreshes.len())
-            .then_with(|| match (left.kind, right.kind) {
-                (Kind::Teach, Kind::Review) => std::cmp::Ordering::Less,
-                (Kind::Review, Kind::Teach) => std::cmp::Ordering::Greater,
-                _ => std::cmp::Ordering::Equal,
-            })
-            .then_with(|| right.recall.total_cmp(&left.recall))
-            .then_with(|| by_authored_order(&left.order, &right.order))
-            .then_with(|| left.depth.cmp(&right.depth))
-            .then_with(|| left.id.cmp(&right.id))
-    });
-    let chosen = candidates.remove(0);
-    let topic = &graph.topics[&chosen.id];
-    let state = &states[&chosen.id];
-    let question = if state.learned {
-        pick_question(&topic.questions, state.reviews)
-    } else {
-        pick_teach(&topic.questions, state.attempts, &state.passed)
-    };
-    Ok(Some(Next {
-        task: Task {
-            topic: chosen.id,
-            question,
-            kind: chosen.kind,
-        },
-        refreshes: chosen.refreshes,
-        continuing: false,
-    }))
-}
-
-struct Candidate {
-    id: String,
-    kind: Kind,
-    recall: f32,
-    depth: u32,
-    order: Vec<u32>,
-    refreshes: Vec<String>,
-}
-
-/// The author's order. A topic the author numbered comes before one they did
-/// not. Two topics with no number are equal here, and depth decides.
-fn by_authored_order(left: &[u32], right: &[u32]) -> std::cmp::Ordering {
-    match (left.is_empty(), right.is_empty()) {
-        (true, true) => std::cmp::Ordering::Equal,
-        (true, false) => std::cmp::Ordering::Greater,
-        (false, true) => std::cmp::Ordering::Less,
-        (false, false) => left.cmp(right),
-    }
-}
-
-fn replay(graph: &Graph, attempts: &[Attempt], now: u64) -> Result<BTreeMap<String, TopicState>, Error> {
-    let mut ordered: Vec<(usize, &Attempt)> = attempts.iter().enumerate().collect();
-    ordered.sort_by_key(|(index, attempt)| (attempt.at, *index));
-    for (_, attempt) in &ordered {
-        if attempt.at > now {
-            return Err(err("attempt is later than now"));
+        for (_, attempt) in ordered {
+            replay.apply(graph, attempt)?;
         }
-        if !graph.questions.contains_key(&attempt.question) {
-            return Err(err(format!("unknown question '{}'", attempt.question)));
-        }
+        Ok(replay)
     }
 
-    let mut states: BTreeMap<String, TopicState> = graph
-        .topics
-        .keys()
-        .map(|id| (id.clone(), TopicState::default()))
-        .collect();
+    /// Add one attempt made at or after the latest one. An earlier attempt
+    /// is refused, because it would have to be replayed in its place: build
+    /// a new replay from the whole log.
+    pub fn push(&mut self, graph: &Graph, attempt: &Attempt) -> Result<(), Error> {
+        if self.latest.as_ref().is_some_and(|(at, _)| attempt.at < *at) {
+            return Err(err("attempt is earlier than the latest one"));
+        }
+        self.apply(graph, attempt)
+    }
 
-    for (_, attempt) in ordered {
-        let topic = &graph.topics[&graph.questions[&attempt.question]];
-        let state = states.get_mut(&topic.id).expect("every topic has a state");
+    fn apply(&mut self, graph: &Graph, attempt: &Attempt) -> Result<(), Error> {
+        let topic_id = graph
+            .questions
+            .get(&attempt.question)
+            .ok_or_else(|| err(format!("unknown question '{}'", attempt.question)))?;
+        let topic = &graph.topics[topic_id];
+        let state = self.states.get_mut(topic_id).expect("every topic has a state");
         // Every attempt is an FSRS review of the topic, from the first one.
         state.memory = Some(review(state.memory, attempt.rating, attempt.at)?);
         if state.learned {
@@ -484,29 +384,184 @@ fn replay(graph: &Graph, attempts: &[Attempt], now: u64) -> Result<BTreeMap<Stri
         // sitting do not count as three spaced reviews.
         if attempt.rating.recalled() {
             for earlier in &topic.practices {
-                let state = states.get_mut(earlier).expect("every topic has a state");
+                let state = self.states.get_mut(earlier).expect("every topic has a state");
                 if state.learned {
                     state.memory = Some(review(state.memory, Rating::Good, attempt.at)?);
                 }
             }
         }
+        match &mut self.latest {
+            Some((at, latest)) if latest == topic_id => *at = attempt.at,
+            latest => *latest = Some((attempt.at, topic_id.clone())),
+        }
+        Ok(())
     }
-    Ok(states)
+
+    fn check(&self, now: u64, target: f32) -> Result<(), Error> {
+        check_target(target)?;
+        if self.latest.as_ref().is_some_and(|(at, _)| *at > now) {
+            return Err(err("attempt is later than now"));
+        }
+        Ok(())
+    }
+
+    /// Where every topic stands at `now`. `target` decides `due` and does
+    /// not change memory.
+    pub fn progress(&self, graph: &Graph, now: u64, target: f32) -> Result<Progress, Error> {
+        self.check(now, target)?;
+        let topics = graph
+            .topics
+            .keys()
+            .map(|id| (id.clone(), self.view(graph, id, now, target)))
+            .collect();
+        Ok(Progress { topics })
+    }
+
+    /// Where one topic stands at `now`.
+    pub fn topic(&self, graph: &Graph, id: &str, now: u64, target: f32) -> Result<Option<TopicView>, Error> {
+        self.check(now, target)?;
+        Ok(graph.topics.contains_key(id).then(|| self.view(graph, id, now, target)))
+    }
+
+    fn view(&self, graph: &Graph, id: &str, now: u64, target: f32) -> TopicView {
+        let state = &self.states[id];
+        let due_in_days = state.memory.filter(|_| state.learned).map(|memory| {
+            let whole = MODEL.interval_at_retrievability(memory.state(), target);
+            (whole - days_between(memory.last, now)).max(0.0)
+        });
+        TopicView {
+            id: id.to_string(),
+            successes: state.passed.len() as u32,
+            attempts: state.attempts,
+            learned: state.learned,
+            memory: state.memory,
+            recall: state.memory.map(|memory| recall_at(memory, now)),
+            due: is_due(state, now, target),
+            due_in_days,
+            depth: graph.topics[id].depth,
+        }
+    }
+
+    /// The next question to attempt. `None` means nothing is ready to teach
+    /// and nothing is due.
+    pub fn next_question(&self, graph: &Graph, now: u64, target: f32) -> Result<Option<Next>, Error> {
+        self.check(now, target)?;
+        let states = &self.states;
+        if let Some(topic_id) = open_topic(graph, states) {
+            let topic = &graph.topics[topic_id];
+            let state = &states[topic_id];
+            return Ok(Some(Next {
+                task: Task {
+                    topic: topic_id.to_string(),
+                    question: pick_teach(&topic.questions, state.attempts, &state.passed),
+                    kind: Kind::Teach,
+                },
+                refreshes: Vec::new(),
+                continuing: true,
+            }));
+        }
+
+        // The topic just answered is the one to set aside.
+        let avoid = self.latest.as_ref().map(|(_, topic)| topic.as_str());
+        let mut candidates = Vec::new();
+        for (id, topic) in &graph.topics {
+            let state = &states[id];
+            let kind = if state.learned {
+                if !is_due(state, now, target) {
+                    continue;
+                }
+                Kind::Review
+            } else if topic.requires.iter().all(|required| states[required].learned) {
+                Kind::Teach
+            } else {
+                continue;
+            };
+            candidates.push(Candidate {
+                id: id.clone(),
+                kind,
+                recall: state.memory.map_or(0.0, |memory| recall_at(memory, now)),
+                depth: topic.depth,
+                order: topic.order.clone(),
+                refreshes: refreshes(graph, states, id, now, target),
+            });
+        }
+        if candidates.is_empty() {
+            return Ok(None);
+        }
+        if let Some(previous) = avoid
+            && candidates.iter().any(|candidate| candidate.id != previous)
+        {
+            candidates.retain(|candidate| candidate.id != previous);
+        }
+        candidates.sort_by(|left, right| {
+            right
+                .refreshes
+                .len()
+                .cmp(&left.refreshes.len())
+                .then_with(|| match (left.kind, right.kind) {
+                    (Kind::Teach, Kind::Review) => std::cmp::Ordering::Less,
+                    (Kind::Review, Kind::Teach) => std::cmp::Ordering::Greater,
+                    _ => std::cmp::Ordering::Equal,
+                })
+                .then_with(|| right.recall.total_cmp(&left.recall))
+                .then_with(|| by_authored_order(&left.order, &right.order))
+                .then_with(|| left.depth.cmp(&right.depth))
+                .then_with(|| left.id.cmp(&right.id))
+        });
+        let chosen = candidates.remove(0);
+        let topic = &graph.topics[&chosen.id];
+        let state = &states[&chosen.id];
+        let question = if state.learned {
+            pick_question(&topic.questions, state.reviews)
+        } else {
+            pick_teach(&topic.questions, state.attempts, &state.passed)
+        };
+        Ok(Some(Next {
+            task: Task {
+                topic: chosen.id,
+                question,
+                kind: chosen.kind,
+            },
+            refreshes: chosen.refreshes,
+            continuing: false,
+        }))
+    }
+}
+
+struct Candidate {
+    id: String,
+    kind: Kind,
+    recall: f32,
+    depth: u32,
+    order: Vec<u32>,
+    refreshes: Vec<String>,
+}
+
+/// The author's order. A topic the author numbered comes before one they did
+/// not. Two topics with no number are equal here, and depth decides.
+fn by_authored_order(left: &[u32], right: &[u32]) -> std::cmp::Ordering {
+    match (left.is_empty(), right.is_empty()) {
+        (true, true) => std::cmp::Ordering::Equal,
+        (true, false) => std::cmp::Ordering::Greater,
+        (false, true) => std::cmp::Ordering::Less,
+        (false, false) => left.cmp(right),
+    }
 }
 
 /// One FSRS review at `at`.
+///
+/// `memory_state` steps a card through the reviews it is given, from the
+/// state it is given, so one review from the current state is the next
+/// state. It is the same step as `next_states`, which works out all four
+/// ratings and an interval for each, when only one state is wanted.
 fn review(memory: Option<Memory>, rating: Rating, at: u64) -> Result<Memory, Error> {
-    let elapsed = memory.map_or(0.0, |memory| days_between(memory.last, at));
-    let next = MODEL
-        .next_states_with_elapsed_days(memory.map(Memory::state), 0.9, elapsed)
+    let step = FSRSReview {
+        rating: u32::from(u8::from(rating)),
+        delta_t: memory.map_or(0.0, |memory| days_between(memory.last, at)),
+    };
+    let state = MODEL
+        .memory_state(FSRSItem { reviews: vec![step] }, memory.map(Memory::state))
         .map_err(|error| err(format!("the memory model refused a review: {error}")))?;
-    let state = match rating {
-        Rating::Again => next.again,
-        Rating::Hard => next.hard,
-        Rating::Good => next.good,
-        Rating::Easy => next.easy,
-    }
-    .memory;
     Ok(Memory {
         stability: state.stability,
         difficulty: state.difficulty,
@@ -635,6 +690,69 @@ fn depth_of(id: &str, requires: &BTreeMap<String, Vec<String>>, memo: &mut BTree
 mod tests {
     use super::*;
 
+    #[test]
+    fn adding_an_attempt_is_the_same_as_replaying_the_log_with_it() {
+        let graph = Graph::new(
+            vec![
+                TopicSpec {
+                    id: "a".into(),
+                    requires: vec![],
+                    questions: vec!["a/1".into(), "a/2".into()],
+                    order: vec![],
+                },
+                TopicSpec {
+                    id: "b".into(),
+                    requires: vec!["a".into()],
+                    questions: vec!["b/1".into()],
+                    order: vec![],
+                },
+            ],
+            vec![PracticeSpec {
+                topic: "b".into(),
+                earlier: "a".into(),
+            }],
+        )
+        .unwrap();
+        let ratings = [
+            Rating::Good,
+            Rating::Again,
+            Rating::Good,
+            Rating::Hard,
+            Rating::Good,
+            Rating::Easy,
+            Rating::Good,
+        ];
+        let questions = ["a/1", "a/2", "a/1", "a/2", "a/1", "b/1", "b/1"];
+        let log: Vec<Attempt> = (0..ratings.len())
+            .map(|index| Attempt {
+                at: 1_000 + 90_000 * index as u64,
+                question: questions[index].into(),
+                rating: ratings[index],
+            })
+            .collect();
+        let mut grown = Replay::new(&graph, &[]).unwrap();
+        for (count, attempt) in log.iter().enumerate() {
+            grown.push(&graph, attempt).unwrap();
+            let fresh = Replay::new(&graph, &log[..=count]).unwrap();
+            let now = attempt.at + 400 * 86_400;
+            assert_eq!(
+                grown.progress(&graph, now, 0.9).unwrap(),
+                fresh.progress(&graph, now, 0.9).unwrap()
+            );
+            assert_eq!(
+                grown.next_question(&graph, now, 0.9).unwrap(),
+                fresh.next_question(&graph, now, 0.9).unwrap()
+            );
+        }
+        // An attempt from before the latest one has to be replayed in its place.
+        let early = Attempt {
+            at: 5,
+            question: "a/1".into(),
+            rating: Rating::Good,
+        };
+        assert!(grown.push(&graph, &early).is_err());
+    }
+
     const DAY: u64 = 86_400;
 
     fn topic(id: &str, requires: &[&str], questions: &[&str]) -> TopicSpec {
@@ -742,6 +860,37 @@ mod tests {
         assert_eq!(memory.last, 2 * DAY);
         let recall = view(&graph, &log, 5 * DAY, "a").recall.unwrap();
         assert_eq!(recall, model.current_retrievability(second, 3.0));
+
+        // Every rating, as a first review and as a later one, a few hours or
+        // a few months on: one step is the state `next_states` gives.
+        for elapsed in [0, DAY / 6, 3 * DAY, 200 * DAY] {
+            for start in [None, Some(first), Some(second)] {
+                let days = if start.is_some() {
+                    elapsed as f32 / DAY as f32
+                } else {
+                    0.0
+                };
+                let all = model.next_states_with_elapsed_days(start, 0.9, days).unwrap();
+                let expected = [all.again, all.hard, all.good, all.easy];
+                for (rating, expected) in [Rating::Again, Rating::Hard, Rating::Good, Rating::Easy]
+                    .into_iter()
+                    .zip(expected)
+                {
+                    let before = start.map(|state| Memory {
+                        stability: state.stability,
+                        difficulty: state.difficulty,
+                        stability_fast: state.stability_fast,
+                        last: 0,
+                    });
+                    let after = review(before, rating, if start.is_some() { elapsed } else { 0 }).unwrap();
+                    assert_eq!(
+                        after.state(),
+                        expected.memory,
+                        "{rating:?} after {elapsed}s from {start:?}"
+                    );
+                }
+            }
+        }
     }
 
     #[test]

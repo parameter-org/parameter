@@ -50,7 +50,10 @@ export function Session({ topics, onLogged }: SessionProps) {
   useEffect(() => {
     let current = true;
     loadStep().then(
-      (next) => current && setCards(cardsFor(next)),
+      (next) => {
+        performance.mark("anneal:step");
+        if (current) setCards(cardsFor(next));
+      },
       (reason) => current && setError(explain(reason)),
     );
     return () => {

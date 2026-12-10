@@ -58,7 +58,7 @@ The memory model is [FSRS](https://github.com/open-spaced-repetition/fsrs-rs), w
 
 Sort attempts as the log page describes. Walk them in that order.
 
-**Every attempt is an FSRS review of its topic.** The first one gives the topic a memory: a stability, in days, and a difficulty. Each later one updates that memory with the time since the last review and the rating. This is `next_states` in the FSRS library, and the library decides everything about it, including how little a second review counts when it comes minutes after the first.
+**Every attempt is an FSRS review of its topic.** The first one gives the topic a memory: a stability, in days, and a difficulty. Each later one updates that memory with the time since the last review and the rating. This is one step of the FSRS library's model, and the library decides everything about it, including how little a second review counts when it comes minutes after the first.
 
 **A topic is learned after three counted successes.** While a topic is not learned, the app keeps a list of counted successes for it, oldest first. A recall, which is any rating but Again, adds the question to the list, unless that question is already on the list while another question of the topic is not. A repeat of one question therefore counts only after every question has a counted success. Again removes the newest entry and leaves the rest. The attempt that brings the list to 3 (`PASSES`) makes the topic learned. This rule is not part of FSRS. It decides when a topic stops being taught and when the topics that require it may start.
 
@@ -106,7 +106,7 @@ The app asks the process for `current_step` and sends `submit_attempt`. The step
 
 The check the app receives is `exact`, `choice` with its choice strings, `self`, or `custom`. The answer key for `exact` and `choice` stays in the process until a reveal or a graded outcome.
 
-A course is opened once and then held in memory: its files read, its graph built, and its log replayed from. `open_example` opens a course that ships with the app, `open_course` opens a folder the person chose, and `reopen_course` opens the one that was open last. Every command after that works on the open course. The course folder is not read again for a step or an answer.
+A course is opened once and then held in memory: its files read, its graph built, and its log replayed from. `open_example` opens a course that ships with the app, `open_course` opens a folder the person chose, and `reopen_course` opens the one that was open last. Every command after that works on the open course. The course folder is not read again for a step or an answer, and the log is not replayed again: each new attempt is added to the replay the course already holds.
 
 The page shows one course for as long as it lives. Choosing another course opens it and reloads the page, so no module of the course before it is still loaded.
 

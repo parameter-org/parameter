@@ -493,6 +493,10 @@ impl Pass<'_> {
         // to a topic the scheduler may not have taught yet.
         let mut warnings = Vec::new();
         for (name, topic) in &self.files.topics {
+            // The usual edge is to a direct prerequisite, and needs no walk.
+            if topic.practice.iter().all(|earlier| topic.requires.contains(earlier)) {
+                continue;
+            }
             let mut earlier_names = BTreeSet::new();
             let mut pending: Vec<&String> = topic.requires.iter().collect();
             while let Some(required) = pending.pop() {

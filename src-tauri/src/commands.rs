@@ -5,7 +5,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use anneal_core::{
     Addresses, CompiledMdx, Course, CourseBody, CourseSnapshot, Diagnostic, FileKind, Outcome, Reply, Severity, Step,
-    build_course, load_course, mdx_sources, validate,
+    build_course, load_course,
 };
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
 use serde::Serialize;
@@ -163,23 +163,19 @@ pub fn list_examples(app: AppHandle) -> Result<Vec<Example>, String> {
 fn open_root(app: &AppHandle, open: &State<Open>, root: &Path) -> Result<Vec<Diagnostic>, String> {
     let root =
         std::fs::canonicalize(root).map_err(|error| format!("{} could not be opened: {error}", root.display()))?;
-    let report = validate(&root);
-    print(&report.diagnostics);
-    let session = if report.ok() {
-        let log = log_path(app, &root)?;
-        let course = Course::open(&root, &log, settings::retention(app)?).map_err(|error| error.to_string())?;
-        Some(Session {
-            course,
-            modules: BTreeMap::new(),
-        })
-    } else {
-        None
-    };
+    let log = log_path(app, &root)?;
+    let (course, diagnostics) =
+        Course::open_with_report(&root, &log, settings::retention(app)?).map_err(|error| error.to_string())?;
+    print(&diagnostics);
+    let session = course.map(|course| Session {
+        course,
+        modules: BTreeMap::new(),
+    });
     if session.is_some() {
         settings::remember_course(app, Some(&root))?;
     }
     *open.0.lock().map_err(|_| UNAVAILABLE)? = session;
-    Ok(report.diagnostics)
+    Ok(diagnostics)
 }
 
 /// Open one of the courses that ship with the app.
@@ -245,9 +241,7 @@ pub fn submit_attempt(reply: Reply, open: State<Open>) -> Result<Outcome, String
 /// Every MDX file of the open course, for the page to compile.
 #[tauri::command]
 pub fn course_mdx(open: State<Open>) -> Result<Vec<CourseBody>, String> {
-    with_session(&open, |session| {
-        mdx_sources(session.course.root()).map_err(|e| e.to_string())
-    })
+    with_session(&open, |session| session.course.mdx_sources().map_err(|e| e.to_string()))
 }
 
 /// Build the open course from the MDX the page compiled, and keep the

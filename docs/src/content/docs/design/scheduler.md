@@ -25,7 +25,7 @@ A review is a rating and the time since the last review of that card. FSRS keeps
 
 | The scheduler asks | FSRS call |
 | --- | --- |
-| the memory after a review | `next_states_with_elapsed_days`, then the state for the rating |
+| the memory after a review | `memory_state`, stepping one review from the current state |
 | recall now | `current_retrievability` |
 | days until recall reaches the target | `interval_at_retrievability` |
 
@@ -100,7 +100,18 @@ A learner is not the model. `our_schedule_reviews_a_foreign_learner_late` runs a
 
 A gate that never shows a locked topic cannot be found wrong from the log. `a_false_order_is_invisible_until_a_probe_bypasses_the_gate` records that. With a `requires` edge that was not needed, the later topic had no attempts before the earlier one was learned, and the run had 1 failure. Without the edge, it was taught first and failed 71 times in 80 attempts. A probe that shows a locked topic without teaching it would audit an edge. There is no such record.
 
-Replay is cheap. A chain of 600 topics and 1,800 attempts took 35 ms in a debug build for one `progress` and one `next_question`, on 2026-12-01. A practice edge reviews only the topics it names, so the cost of an attempt does not grow with the depth of the course.
+Replay is cheap, and it is done once. A review is one step of the FSRS model, about half a microsecond, and a practice edge reviews only the topics it names, so the cost of an attempt does not grow with the depth of the course. An open course keeps the replayed log as a `Replay` and adds each new attempt to it, so a step or an answer costs the same with a hundred attempts in the log as with a hundred thousand. `adding_an_attempt_is_the_same_as_replaying_the_log_with_it` checks that the kept replay is exactly what a fresh one would be.
+
+`cargo run --release -p anneal-core --example bench` writes courses and logs of several sizes and times the parts a learner waits on. On 2026-12-02, on an Apple M-series laptop:
+
+| Topics | Attempts | Open the course | Build components | Next step | Answer and next step |
+| --- | --- | --- | --- | --- | --- |
+| 50 | 1,000 | 5 ms | 1 ms | 0.04 ms | 11 ms |
+| 500 | 10,000 | 51 ms | 11 ms | 0.5 ms | 15 ms |
+| 500 | 100,000 | 94 ms | 11 ms | 0.5 ms | 21 ms |
+| 2,000 | 100,000 | 258 ms | 48 ms | 2 ms | 20 ms |
+
+Opening is reading every file of the course, then one replay. An answer is almost all the write to disk: the line is flushed before the answer counts.
 
 ## Public API
 
@@ -116,6 +127,14 @@ pub fn progress(graph: &Graph, attempts: &[Attempt], now: u64, target: f32)
 
 pub fn next_question(graph: &Graph, attempts: &[Attempt], now: u64, target: f32)
     -> Result<Option<Next>, Error>;
+
+// The same two, over a log that is replayed once and then added to.
+impl Replay {
+    pub fn new(graph: &Graph, attempts: &[Attempt]) -> Result<Replay, Error>;
+    pub fn push(&mut self, graph: &Graph, attempt: &Attempt) -> Result<(), Error>;
+    pub fn progress(&self, graph: &Graph, now: u64, target: f32) -> Result<Progress, Error>;
+    pub fn next_question(&self, graph: &Graph, now: u64, target: f32) -> Result<Option<Next>, Error>;
+}
 ```
 
 ```rust
@@ -141,6 +160,7 @@ In `scheduler.rs`:
 | Test | Rule |
 | --- | --- |
 | `the_memory_is_the_fsrs_state_for_the_same_reviews` | The memory is what the FSRS library gives for the same reviews |
+| `adding_an_attempt_is_the_same_as_replaying_the_log_with_it` | A kept replay holds nothing the log does not |
 | `a_harder_rating_leaves_a_weaker_memory` | Again, Hard, Good, Easy, in that order |
 | `an_early_review_grows_stability_less_than_an_on_time_review` | Timing is FSRS's |
 | `a_learned_topic_comes_due_when_recall_reaches_the_target` | Due is the target, and a lower target waits longer |
