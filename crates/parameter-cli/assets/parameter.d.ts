@@ -12,8 +12,6 @@ declare module "parameter" {
     score: number;
     /** What the learner did, as text, for the record: the option they picked, say. */
     response?: string;
-    /** How hard it felt, when the component can tell. */
-    effort?: "hard" | "easy";
   }
 
   export interface Attempt {

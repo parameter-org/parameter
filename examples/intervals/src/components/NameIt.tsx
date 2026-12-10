@@ -1,5 +1,5 @@
 import { useAttempt, useKeys } from "parameter";
-import Listen from "./Listen";
+import Listen from "./Listen.tsx";
 import "./NameIt.css";
 
 // A listening question: play the notes, then pick what was heard. Picking the answer is

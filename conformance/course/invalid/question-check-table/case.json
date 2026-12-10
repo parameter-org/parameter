@@ -1,0 +1,7 @@
+{
+  "about": "A question's fields are the header's own: there is no [check] table.",
+  "course": "course",
+  "error_in": [
+    "src/a/q/question.mdx"
+  ]
+}

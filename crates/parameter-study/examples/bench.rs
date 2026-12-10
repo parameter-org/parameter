@@ -53,7 +53,7 @@ fn write_course(root: &Path, topics: usize) {
     fs::create_dir_all(root).unwrap();
     fs::write(
         root.join("parameter.toml"),
-        "[course]\nname = \"bench\"\ntitle = \"Bench\"\nformat = 6\n",
+        "[course]\nname = \"bench\"\ntitle = \"Bench\"\nformat = 7\n",
     )
     .unwrap();
     for index in 0..topics {
@@ -72,7 +72,7 @@ fn write_course(root: &Path, topics: usize) {
         fs::write(dir.join("Widget.tsx"), COMPONENT).unwrap();
         for question in 1..=3 {
             let text = format!(
-                "+++\n[check]\nkind = \"exact\"\naccept = [\"{question}\"]\n+++\n\nWhat is question {question} of topic {index}?\n"
+                "+++\nkind = \"exact\"\naccept = [\"{question}\"]\n+++\n\nWhat is question {question} of topic {index}?\n"
             );
             let folder = dir.join(format!("0{question}"));
             fs::create_dir_all(&folder).unwrap();
@@ -176,7 +176,6 @@ fn main() {
             choice: None,
             score: None,
             response: None,
-            effort: None,
             duration: None,
         };
         let (answer, _) = time(1, || {

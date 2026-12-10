@@ -82,7 +82,7 @@ fn a_course_with_a_mistake_fails_and_says_where() {
     let course = dir.join("broken");
     fs::write(
         course.join("src/01-getting-started/01-a-typed-answer/question.mdx"),
-        "+++\n[check]\nkind = \"exact\"\n+++\n\nNo answer.\n",
+        "+++\nkind = \"exact\"\n+++\n\nNo answer.\n",
     )
     .unwrap();
     let checked = parameter(&course, &["check", "--quick", "--format", "json"]);

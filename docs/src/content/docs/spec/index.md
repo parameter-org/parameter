@@ -7,8 +7,8 @@ Parameter is a set of formats first and a set of programs second. Courses and le
 
 | Specification | Version | Covers | Between |
 | --- | --- | --- | --- |
-| [Course format](/spec/course-format/) | 6 | The folder, `parameter.toml`, topics and questions, `requires`, the result each check gives an answer, links, and what is an error. | An author and every tool that reads a course |
-| [Player API](/spec/player-api/) | 3 | What a player gives a course: the `parameter` module, React, how a body is shown and styled. A built course and `course.json`. | A course's components and every player |
+| [Course format](/spec/course-format/) | 7 | The folder, `parameter.toml`, topics and questions, `requires`, the result each check gives an answer, links, and what is an error. | An author and every tool that reads a course |
+| [Player API](/spec/player-api/) | 4 | What a player gives a course: the `parameter` module, React, how a body is shown and styled. A built course and `course.json`. | A course's components and every player |
 | [Attempt log](/spec/attempt-log/) | 2 | The record of a learner's answers, how it is read, and how a line is joined to a course that has changed. | Every study tool |
 
 ## What is not specified

@@ -30,7 +30,7 @@ A review is a grade and the time since the last review of that card. FSRS has fo
 
 ### A result as a grade
 
-A course reports a result: a score from 0 to 1, whether it passed the question's pass mark, and perhaps how hard it felt. FSRS wants one of its four grades. This scheduler makes one, in `Grade::of`:
+A course reports a result: a score from 0 to 1, which passed when it reached the question's pass mark. A log line may also say how hard the answer felt, when the player asked. FSRS wants one of its four grades. This scheduler makes one, in `Grade::of`:
 
 | The result | The grade |
 | --- | --- |
@@ -83,9 +83,7 @@ A prerequisite that has faded is still learned. It is due, and it does not lock 
 4. **Sort the rest and take the first.** The order is:
    1. a due review before a new topic
    2. higher recall
-   3. the order the author [numbered](/spec/course-format/#order) the topics in
-   4. shallower depth
-   5. topic name, ascending
+   3. the topic's place in the [course order](/spec/course-format/#order)
 5. **Choose the question.** A teach starts at `questions[attempts % count]` and takes the first question from there, wrapping around, that has no counted success. If every question has one, it asks `questions[attempts % count]`. A review asks `questions[reviews % count]`.
 
 No candidate means there is nothing to teach and nothing due.

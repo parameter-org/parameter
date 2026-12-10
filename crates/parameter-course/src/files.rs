@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 
 use crate::error::{Error, err};
 use crate::manifest::SRC;
-use crate::parse::{APP_MODULES, COURSE_PREFIX, JSX_RUNTIME, SOURCE_EXTENSIONS};
+use crate::parse::{APP_MODULES, COURSE_PREFIX, JSX_RUNTIME};
 
 /// A path with `.` and `..` resolved. `None` when it is absolute, climbs out
 /// of the course, uses a backslash, or enters a hidden directory such as
@@ -62,16 +62,24 @@ pub fn import_target(from_dir: &str, specifier: &str) -> Result<Option<String>, 
         .ok_or_else(|| format!("import `{specifier}` does not stay inside the course"))
 }
 
-/// The file a link names: the path itself, or the path with the first source
-/// extension that exists.
+/// The file a link names: the path itself, when a file is there. A link
+/// names a file with its extension, as a browser does.
 pub fn resolve(root: &Path, path: &str) -> Option<String> {
-    if root.join(path).is_file() {
-        return Some(path.to_string());
-    }
-    SOURCE_EXTENSIONS
+    root.join(path).is_file().then(|| path.to_string())
+}
+
+/// Why a link leads nowhere, with a hint when the file is there under an
+/// extension the link left out.
+pub fn missing(root: &Path, specifier: &str, path: &str) -> String {
+    let with = ["tsx", "ts", "jsx", "js", "mdx"]
         .iter()
-        .map(|extension| format!("{path}.{extension}"))
-        .find(|candidate| root.join(candidate).is_file())
+        .find(|extension| root.join(format!("{path}.{extension}")).is_file());
+    match with {
+        Some(extension) => format!(
+            "import `{specifier}` names no file. An import names the file with its extension: `{specifier}.{extension}`"
+        ),
+        None => format!("import `{specifier}` is missing: no file at `{path}`"),
+    }
 }
 
 /// Where one course file is on disk, for the app to serve. The path is
@@ -136,7 +144,7 @@ pub fn resolve_import(root: &Path, importer: &str, specifier: &str) -> Result<Im
     let target = import_target(dir, specifier)?.ok_or_else(|| format!("import `{specifier}` cannot be followed"))?;
     resolve(root, &target)
         .map(Import::File)
-        .ok_or_else(|| format!("import `{specifier}` is missing: no file at `{target}`"))
+        .ok_or_else(|| missing(root, specifier, &target))
 }
 
 #[cfg(test)]

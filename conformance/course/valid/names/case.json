@@ -1,4 +1,4 @@
 {
-  "about": "An order number is digits and a hyphen. A folder that is only digits is named by them. Questions are in order by number, then name.",
+  "about": "Folders sort as a file browser sorts them, with numbers compared as numbers. A leading number and hyphen are not part of a name, and a folder that is only digits is named by them.",
   "course": "course"
 }

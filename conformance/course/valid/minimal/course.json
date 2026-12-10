@@ -1,29 +1,23 @@
 {
-  "format": 6,
+  "format": 7,
   "name": "conformance/minimal",
   "title": "Minimal",
   "description": "",
-  "authors": [],
-  "license": null,
-  "repository": null,
   "topics": [
     {
       "name": "a",
       "title": "a",
       "requires": [],
-      "order": [],
       "lesson": "src/a/topic.mdx.js",
       "questions": [
         {
           "name": "a/q",
           "prompt": "src/a/q/question.mdx.js",
-          "check": {
-            "kind": "exact",
-            "accept": [
-              "5"
-            ],
-            "pass": 1.0
-          }
+          "kind": "exact",
+          "accept": [
+            "5"
+          ],
+          "pass": 1.0
         }
       ]
     }

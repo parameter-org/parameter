@@ -33,7 +33,7 @@ percent/
 name = "yourname/percent"
 title = "Percentages"
 description = ""
-format = 6
+format = 7
 ```
 
 The name is how tools and the app know the course, wherever its folder is. The app keeps the learner's progress under it.
@@ -80,7 +80,6 @@ A question is a folder inside the topic, holding `question.mdx`. The header says
 
 ```mdx
 +++
-[check]
 kind = "exact"
 accept = ["6"]
 +++
@@ -92,7 +91,6 @@ What is 10% of 60?
 
 ```mdx
 +++
-[check]
 kind = "choice"
 choices = ["20", "25", "40"]
 answer = "25"
@@ -122,7 +120,6 @@ Worked example: 20% off 50 is 50 − 10, which is 40.
 
 ```mdx
 +++
-[check]
 kind = "self"
 criterion = "Take the percent of the price, then subtract it from the price."
 +++
@@ -164,11 +161,10 @@ src/02-discount/
 
 ```mdx
 +++
-[check]
 kind = "custom"
 +++
 
-import Pick from "./Pick"
+import Pick from "./Pick.tsx"
 
 A coat costs 80. It is 25% off. What do you pay?
 
@@ -207,6 +203,6 @@ This writes the course to `dist/`: a JavaScript module for every lesson, questio
 ## Next
 
 - [Writing a good course](/course/writing/): how to cut topics, how many questions to write, and when to use each edge.
-- [Course format 6](/spec/course-format/): every rule, header field, and error, and how a typed answer is compared.
+- [Course format 7](/spec/course-format/): every rule, header field, and error, and how a typed answer is compared.
 - [Components and media](/course/components/): images, sound, shared components, the keyboard, and editor setup.
 - [The parameter command](/course/cli/): every command and flag.

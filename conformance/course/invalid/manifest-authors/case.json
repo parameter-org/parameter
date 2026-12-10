@@ -1,0 +1,7 @@
+{
+  "about": "The manifest has no authors key.",
+  "course": "course",
+  "error_in": [
+    "parameter.toml"
+  ]
+}

@@ -22,7 +22,7 @@ use fsrs::{FSRS, FSRSItem, FSRSReview, MemoryState};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use parameter_course::{Effort, Error};
+use parameter_course::Error;
 
 use crate::err;
 
@@ -40,9 +40,18 @@ pub struct TopicSpec {
     pub id: String,
     pub requires: Vec<String>,
     pub questions: Vec<String>,
-    /// The order the author gave, outermost first. Empty when none was
-    /// given. It only decides between topics that are otherwise equal.
-    pub order: Vec<u32>,
+    /// The topic's place in the course, in path order. It decides between
+    /// topics that are otherwise equal.
+    pub order: usize,
+}
+
+/// How hard an answer felt, when the player asked the learner. A question
+/// never says: Attempt log 2 leaves it to the player.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Effort {
+    Hard,
+    Easy,
 }
 
 /// One answered question, as Attempt log 2 records it: when, which
@@ -99,8 +108,8 @@ pub enum Grade {
 
 impl Grade {
     /// A result as an FSRS grade. An answer that did not pass is a lapse,
-    /// Again. One that passed is Good, or Hard or Easy when the learner or a
-    /// component said how it felt. The score beyond passing and the duration
+    /// Again. One that passed is Good, or Hard or Easy when the learner told
+    /// the player how it felt. The score beyond passing and the duration
     /// are not used yet.
     pub fn of(attempt: &Attempt) -> Grade {
         match (attempt.passed, attempt.effort) {
@@ -200,7 +209,7 @@ struct Topic {
     requires: BTreeSet<String>,
     questions: Vec<String>,
     depth: u32,
-    order: Vec<u32>,
+    order: usize,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -468,8 +477,7 @@ impl Replay {
                 id: id.clone(),
                 kind,
                 recall: state.memory.map_or(0.0, |memory| recall_at(memory, now)),
-                depth: topic.depth,
-                order: topic.order.clone(),
+                order: topic.order,
                 question,
             });
         }
@@ -488,8 +496,7 @@ impl Replay {
             reviews_first(left.kind)
                 .cmp(&reviews_first(right.kind))
                 .then_with(|| right.recall.total_cmp(&left.recall))
-                .then_with(|| by_authored_order(&left.order, &right.order))
-                .then_with(|| left.depth.cmp(&right.depth))
+                .then_with(|| left.order.cmp(&right.order))
                 .then_with(|| left.id.cmp(&right.id))
         });
         let chosen = candidates.remove(0);
@@ -510,19 +517,8 @@ struct Candidate {
     question: String,
     kind: Kind,
     recall: f32,
-    depth: u32,
-    order: Vec<u32>,
-}
-
-/// The author's order. A topic the author numbered comes before one they did
-/// not. Two topics with no number are equal here, and depth decides.
-fn by_authored_order(left: &[u32], right: &[u32]) -> std::cmp::Ordering {
-    match (left.is_empty(), right.is_empty()) {
-        (true, true) => std::cmp::Ordering::Equal,
-        (true, false) => std::cmp::Ordering::Greater,
-        (false, true) => std::cmp::Ordering::Less,
-        (false, false) => left.cmp(right),
-    }
+    /// The topic's place in the course.
+    order: usize,
 }
 
 /// One FSRS review at `at`.
@@ -659,13 +655,13 @@ mod tests {
                 id: "a".into(),
                 requires: vec![],
                 questions: vec!["a/1".into(), "a/2".into()],
-                order: vec![],
+                order: 0,
             },
             TopicSpec {
                 id: "b".into(),
                 requires: vec!["a".into()],
                 questions: vec!["b/1".into()],
-                order: vec![],
+                order: 0,
             },
         ])
         .unwrap();
@@ -708,7 +704,7 @@ mod tests {
             id: id.to_string(),
             requires: requires.iter().map(|r| (*r).to_string()).collect(),
             questions: questions.iter().map(|q| (*q).to_string()).collect(),
-            order: Vec::new(),
+            order: 0,
         }
     }
 
@@ -1054,29 +1050,24 @@ mod tests {
     }
 
     #[test]
-    fn the_authored_order_decides_between_topics_that_are_equally_ready() {
-        let numbered = |id: &str, order: &[u32]| TopicSpec {
-            order: order.to_vec(),
+    fn the_course_order_decides_between_topics_that_are_equally_ready() {
+        let placed = |id: &str, order: usize| TopicSpec {
+            order,
             ..topic(id, &[], &[&format!("{id}-q")])
         };
-        // By name alone `apples` would come first. The author put it second.
-        let graph = Graph::new(vec![
-            numbered("apples", &[2]),
-            numbered("zebras", &[1]),
-            numbered("loose", &[]),
-        ])
-        .unwrap();
+        // By name alone `apples` would come first. The course puts it second.
+        let graph = Graph::new(vec![placed("apples", 1), placed("zebras", 0), placed("loose", 2)]).unwrap();
         assert_eq!(
             next_question(&graph, &[], 10, 0.9).unwrap().unwrap().task.topic,
             "zebras"
         );
-        // A prerequisite still wins over a number.
+        // A prerequisite still wins over the order.
         let graph = Graph::new(vec![
             TopicSpec {
-                order: vec![1],
+                order: 0,
                 ..topic("late", &["early"], &["late-q"])
             },
-            numbered("early", &[2]),
+            placed("early", 1),
         ])
         .unwrap();
         assert_eq!(

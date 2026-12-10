@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use parameter_course::{Answer, Check, Course, Effort, Error, Question, Topic};
+use parameter_course::{Answer, Check, Course, Error, Question, Topic};
 
 use crate::err;
 use crate::log::{append_log, read_log};
@@ -102,8 +102,6 @@ pub struct Reply {
     pub score: Option<f64>,
     /// What a component says the learner did.
     pub response: Option<String>,
-    /// How hard it felt, when the learner or a component said.
-    pub effort: Option<Effort>,
     /// Seconds from the question being shown to this reply.
     pub duration: Option<f64>,
 }
@@ -306,7 +304,7 @@ impl Session {
             passed,
             response: graded.response,
             duration: reply.duration.filter(|seconds| seconds.is_finite() && *seconds >= 0.0),
-            effort: reply.effort,
+            effort: None,
         };
         append_log(&self.log_path, &attempt)?;
         // An attempt dated before the latest one, after the clock was set
@@ -341,7 +339,7 @@ fn build_graph(
             id: id.clone(),
             requires: topic.requires.clone(),
             questions,
-            order: topic.order.clone(),
+            order: topic.order,
         });
     }
     Graph::new(specs)
@@ -426,7 +424,7 @@ mod tests {
     fn question(root: &Path, path: &str, check: &str, prompt: &str) {
         let file = root.join(format!("src/{path}/question.mdx"));
         fs::create_dir_all(file.parent().unwrap()).unwrap();
-        fs::write(file, format!("+++\n[check]\n{check}+++\n\n{prompt}\n")).unwrap();
+        fs::write(file, format!("+++\n{check}+++\n\n{prompt}\n")).unwrap();
     }
 
     fn write_course(root: &Path) {
@@ -434,7 +432,7 @@ mod tests {
         fs::create_dir_all(root.join("src/components")).unwrap();
         fs::write(
             root.join("parameter.toml"),
-            "[course]\nname = \"sums\"\ntitle = \"Sums\"\nformat = 6\n",
+            "[course]\nname = \"sums\"\ntitle = \"Sums\"\nformat = 7\n",
         )
         .unwrap();
         fs::write(
@@ -471,7 +469,7 @@ mod tests {
             root,
             "late/02-tap",
             "kind = \"custom\"\n",
-            "import Tap from \"@course/components/Tap\"\n\n<Tap />",
+            "import Tap from \"@course/components/Tap.tsx\"\n\n<Tap />",
         );
     }
 
@@ -492,7 +490,6 @@ mod tests {
                 choice: None,
                 score: None,
                 response: None,
-                effort: None,
                 duration: None,
             },
             1_001,
@@ -524,7 +521,6 @@ mod tests {
                 choice: None,
                 score: Some(1.0),
                 response: None,
-                effort: Some(Effort::Easy),
                 duration: None,
             },
             1_003,
@@ -542,7 +538,6 @@ mod tests {
                 choice: None,
                 score: Some(0.0),
                 response: None,
-                effort: None,
                 duration: Some(3.5),
             },
             1_005,
@@ -583,7 +578,6 @@ mod tests {
                     choice,
                     score: Some(0.0),
                     response: None,
-                    effort: None,
                     duration: Some(3.5),
                 },
                 now,
@@ -604,7 +598,6 @@ mod tests {
                 choice: None,
                 score: None,
                 response: None,
-                effort: None,
                 duration: None,
             },
             now + 1,

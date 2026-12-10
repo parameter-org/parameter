@@ -14,7 +14,7 @@ fn topic(id: &str, requires: &[&str], questions: &[&str]) -> TopicSpec {
         id: id.into(),
         requires: requires.iter().map(|r| (*r).to_string()).collect(),
         questions: questions.iter().map(|q| (*q).to_string()).collect(),
-        order: Vec::new(),
+        order: 0,
     }
 }
 
@@ -136,7 +136,7 @@ fn every_teach_has_mastered_prerequisites() {
                 id,
                 requires,
                 questions: vec![format!("q{i}a"), format!("q{i}b")],
-                order: Vec::new(),
+                order: 0,
             });
         }
         let graph = Graph::new(specs).unwrap();
@@ -178,7 +178,7 @@ fn replaying_a_long_chain_stays_interactive() {
             id: id.clone(),
             requires,
             questions: vec![format!("q{i:04}")],
-            order: Vec::new(),
+            order: 0,
         });
     }
     let graph = Graph::new(specs).unwrap();

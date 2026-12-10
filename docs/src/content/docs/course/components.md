@@ -3,10 +3,10 @@ title: Components and media
 description: How to use components, images, sound, video, stylesheets, and data in a course, how to style a component, and how a component reports a result.
 ---
 
-The body of a lesson or a question is MDX, so it can import a React component and use it beside the text. This page shows how. The exact rules are in [Course format 6](/spec/course-format/#7-links) and [Player API 3](/spec/player-api/).
+The body of a lesson or a question is MDX, so it can import a React component and use it beside the text. This page shows how. The exact rules are in [Course format 7](/spec/course-format/#7-links) and [Player API 4](/spec/player-api/).
 
 ```mdx
-import Balance from "./Balance"
+import Balance from "./Balance.tsx"
 import BothSides from "@course/snippets/both-sides.mdx"
 
 ![A balance with a pan on each side, level](scale.svg)
@@ -18,7 +18,7 @@ import BothSides from "@course/snippets/both-sides.mdx"
 
 ## Linking files
 
-A link is an ordinary path from the file it is written in: `./Balance`, `../Balance`, `scale.svg`. `@course/` starts at `src/`, so `@course/components/Listen` is the same wherever it is written. Use it for anything more than one topic uses: renumbering a folder then changes no link. The extension of a component may be left off. [Course format 6](/spec/course-format/#7-links) has the whole rule, and what each kind of file gives.
+A link is an ordinary path from the file it is written in, with the file's extension: `./Balance.tsx`, `../Balance.tsx`, `scale.svg`. `@course/` starts at `src/`, so `@course/components/Listen.tsx` is the same wherever it is written. Use it for anything more than one topic uses: renumbering a folder then changes no link. [Course format 7](/spec/course-format/#7-links) has the whole rule, and what each kind of file gives.
 
 A course is only its own folder: there are no packages to install. A course that needs a library carries the library's code as its own files.
 
@@ -45,7 +45,7 @@ A component is drawn on the app's page, inside a lesson or a prompt. It starts o
 
 **Plain elements are already styled.** A button, a text field, a table, or a player looks like the app's with no class on it.
 
-**Use the player's variables** for colours, fonts, corners, and spacing, such as `var(--parameter-ink)` and `var(--parameter-radius)`, so a component matches whichever player shows it. [Player API 3](/spec/player-api/#styling) lists them, and they and the plain elements are all a course can rely on.
+**Use the player's variables** for colours, fonts, corners, and spacing, such as `var(--parameter-ink)` and `var(--parameter-radius)`, so a component matches whichever player shows it. [Player API 4](/spec/player-api/#styling) lists them, and they and the plain elements are all a course can rely on.
 
 **A stylesheet is a `.css` file the component imports.** Its rules go on the page once, however many components import it.
 
@@ -71,7 +71,7 @@ A player's own class names are not part of the API, so a course does not use the
 
 ## Reporting a result
 
-A component in a [`custom`](/spec/course-format/#question-header) question reports what it saw: a score from 0 to 1, and what the learner did. It imports `useAttempt` and `useKeys` from `parameter`, which [Player API 3](/spec/player-api/#the-parameter-module) describes exactly.
+A component in a [`custom`](/spec/course-format/#question-header) question reports what it saw: a score from 0 to 1, and what the learner did. It imports `useAttempt` and `useKeys` from `parameter`, which [Player API 4](/spec/player-api/#the-parameter-module) describes exactly.
 
 ```tsx
 import { useAttempt, useKeys } from "parameter"
@@ -102,7 +102,6 @@ A small component can be written in the prompt itself, as a named export: `expor
 
 - **`score`**: 0 or 1 for right or wrong, or the fraction for partial credit, as in `submit({ score: 0.75 })` for three of four forces drawn right.
 - **`response`**: optional. What the learner did, as short text, for the record.
-- **`effort`**: optional. `"hard"` or `"easy"`, when the component can tell, from how many tries it took, say.
 
 The component does not decide whether the answer passed. The player compares the score with the question's [`pass` mark](/course/writing/#where-to-set-the-pass-mark), which you set in the question's header.
 

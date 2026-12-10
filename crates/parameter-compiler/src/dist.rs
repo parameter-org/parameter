@@ -169,9 +169,7 @@ struct Description<'a> {
     name: &'a str,
     title: &'a str,
     description: &'a str,
-    authors: &'a [String],
-    license: Option<&'a str>,
-    repository: Option<&'a str>,
+    /// In the course's order.
     topics: Vec<TopicEntry<'a>>,
 }
 
@@ -180,9 +178,6 @@ struct TopicEntry<'a> {
     name: &'a str,
     title: &'a str,
     requires: &'a [String],
-    /// The numbers on the topic's path, outermost first. Empty when the
-    /// author numbered nothing.
-    order: &'a [u32],
     /// The module of the lesson, or null for a topic with no lesson.
     lesson: Option<String>,
     questions: Vec<QuestionEntry<'a>>,
@@ -193,11 +188,7 @@ struct QuestionEntry<'a> {
     name: &'a str,
     /// The module of the prompt.
     prompt: String,
-    check: CheckEntry<'a>,
-}
-
-#[derive(Serialize)]
-struct CheckEntry<'a> {
+    /// `kind` and its fields, as in the question's header.
     #[serde(flatten)]
     kind: KindEntry<'a>,
     /// The score at which an answer passes.
@@ -221,7 +212,7 @@ enum KindEntry<'a> {
     Custom,
 }
 
-/// `course.json` for `course`: Player API 1, "A built course".
+/// `course.json` for `course`: Player API 4, "A built course".
 pub fn description(course: &Course) -> String {
     let text = serde_json::to_string_pretty(&describe(course)).unwrap_or_default();
     format!("{text}\n")
@@ -229,14 +220,14 @@ pub fn description(course: &Course) -> String {
 
 fn describe(course: &Course) -> Description<'_> {
     let manifest = &course.manifest;
-    let topics = course
-        .topics
-        .values()
+    let mut ordered: Vec<_> = course.topics.values().collect();
+    ordered.sort_by_key(|topic| topic.order);
+    let topics = ordered
+        .into_iter()
         .map(|topic| TopicEntry {
             name: &topic.id,
             title: &topic.title,
             requires: &topic.requires,
-            order: &topic.order,
             lesson: (!topic.lesson.is_empty()).then(|| format!("{}.js", topic.lesson_path())),
             questions: course
                 .question_order
@@ -247,15 +238,13 @@ fn describe(course: &Course) -> Description<'_> {
                 .map(|question| QuestionEntry {
                     name: &question.id,
                     prompt: format!("{}.js", question.file),
-                    check: CheckEntry {
-                        kind: match &question.check {
-                            Check::Exact { accept } => KindEntry::Exact { accept },
-                            Check::Choice { choices, answer } => KindEntry::Choice { choices, answer },
-                            Check::SelfRate { criterion } => KindEntry::SelfRate { criterion },
-                            Check::Custom => KindEntry::Custom,
-                        },
-                        pass: question.pass,
+                    kind: match &question.check {
+                        Check::Exact { accept } => KindEntry::Exact { accept },
+                        Check::Choice { choices, answer } => KindEntry::Choice { choices, answer },
+                        Check::SelfRate { criterion } => KindEntry::SelfRate { criterion },
+                        Check::Custom => KindEntry::Custom,
                     },
+                    pass: question.pass,
                 })
                 .collect(),
         })
@@ -265,9 +254,6 @@ fn describe(course: &Course) -> Description<'_> {
         name: &manifest.name,
         title: &manifest.title,
         description: &manifest.description,
-        authors: &manifest.authors,
-        license: manifest.license.as_deref(),
-        repository: manifest.repository.as_deref(),
         topics,
     }
 }
@@ -328,7 +314,7 @@ mod tests {
         let description: serde_json::Value =
             serde_json::from_str(&fs::read_to_string(out.join(DESCRIPTION)).unwrap()).unwrap();
         assert_eq!(description["name"], "parameter/equations");
-        assert_eq!(description["format"], 6);
+        assert_eq!(description["format"], 7);
         let one_step = description["topics"]
             .as_array()
             .unwrap()
@@ -337,7 +323,10 @@ mod tests {
             .unwrap();
         assert_eq!(one_step["requires"][0], "foundations/equality");
         assert_eq!(one_step["lesson"], "src/02-solving/01-one-step/topic.mdx.js");
-        assert_eq!(one_step["questions"][0]["check"]["kind"], "exact");
+        assert_eq!(one_step["questions"][0]["kind"], "exact");
+        assert_eq!(one_step["questions"][0]["pass"], 1.0);
+        // Topics are listed in the course's order.
+        assert_eq!(description["topics"][0]["name"], "foundations/integers");
         let _ = fs::remove_dir_all(&out);
     }
 }

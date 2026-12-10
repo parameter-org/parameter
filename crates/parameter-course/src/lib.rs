@@ -17,7 +17,7 @@ mod parse;
 mod sources;
 mod validate;
 
-pub use check::{Answer, Effort, Graded};
+pub use check::{Answer, Graded};
 pub use course::Course;
 pub use error::Error;
 pub use files::{FileKind, Import, course_path, kind_of, resolve_import};

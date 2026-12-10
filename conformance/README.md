@@ -1,6 +1,6 @@
 # Conformance
 
-Cases that check an implementation against the specifications in `docs/src/content/docs/spec/`: Course format 6, Player API 3, and Attempt log 2. Every case is data, so an implementation in any language can run them. `parameter-course`, `parameter-compiler`, and `parameter-study` run them all in `cargo test`.
+Cases that check an implementation against the specifications in `docs/src/content/docs/spec/`: Course format 7, Player API 4, and Attempt log 2. Every case is data, so an implementation in any language can run them. `parameter-course`, `parameter-compiler`, and `parameter-study` run them all in `cargo test`.
 
 ```
 course/valid/<case>/      a course that is valid
@@ -14,7 +14,7 @@ log/<case>/               a course and a log, and the log once read and joined
 | File | Is |
 | --- | --- |
 | `case.json` | `about`, what the case shows, and `course`, the course's folder inside the case. |
-| `course.json` | The course's description, as Player API 3 specifies it. |
+| `course.json` | The course's description, as Player API 4 specifies it. |
 
 An implementation passes when it loads the course with no error, and its description of the course equals `course.json` as JSON. Warnings are allowed.
 

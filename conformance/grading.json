@@ -18,7 +18,7 @@
     }
   },
   {
-    "about": "spaces and case do not matter",
+    "about": "case and spaces around and between words do not matter",
     "check": {
       "kind": "exact",
       "accept": [
@@ -27,16 +27,34 @@
       "pass": 1
     },
     "answer": {
-      "text": "X=4"
+      "text": "  X  =   4 "
     },
     "result": {
       "score": 1,
       "passed": true,
-      "response": "X=4"
+      "response": "X  =   4"
     }
   },
   {
-    "about": "a trailing full stop does not matter",
+    "about": "a space that is missing does matter",
+    "check": {
+      "kind": "exact",
+      "accept": [
+        "x = 4"
+      ],
+      "pass": 1
+    },
+    "answer": {
+      "text": "x=4"
+    },
+    "result": {
+      "score": 0,
+      "passed": false,
+      "response": "x=4"
+    }
+  },
+  {
+    "about": "a trailing full stop is part of the answer",
     "check": {
       "kind": "exact",
       "accept": [
@@ -48,13 +66,13 @@
       "text": "x = 4."
     },
     "result": {
-      "score": 1,
-      "passed": true,
+      "score": 0,
+      "passed": false,
       "response": "x = 4."
     }
   },
   {
-    "about": "the part after = alone",
+    "about": "the part after = is a different answer",
     "check": {
       "kind": "exact",
       "accept": [
@@ -66,8 +84,8 @@
       "text": "4"
     },
     "result": {
-      "score": 1,
-      "passed": true,
+      "score": 0,
+      "passed": false,
       "response": "4"
     }
   },
@@ -81,30 +99,12 @@
       "pass": 1
     },
     "answer": {
-      "text": "5"
+      "text": "x = 5"
     },
     "result": {
       "score": 0,
       "passed": false,
-      "response": "5"
-    }
-  },
-  {
-    "about": "4.0 is not 4",
-    "check": {
-      "kind": "exact",
-      "accept": [
-        "x = 4"
-      ],
-      "pass": 1
-    },
-    "answer": {
-      "text": "4.0"
-    },
-    "result": {
-      "score": 0,
-      "passed": false,
-      "response": "4.0"
+      "response": "x = 5"
     }
   },
   {
@@ -117,13 +117,13 @@
       "pass": 1
     },
     "answer": {
-      "text": "4",
+      "text": "x = 4",
       "score": 0
     },
     "result": {
       "score": 1,
       "passed": true,
-      "response": "4"
+      "response": "x = 4"
     }
   },
   {
@@ -153,7 +153,7 @@
     "result": "error"
   },
   {
-    "about": "a minus sign is a hyphen",
+    "about": "a minus sign is not a hyphen",
     "check": {
       "kind": "exact",
       "accept": [
@@ -165,63 +165,9 @@
       "text": "−3"
     },
     "result": {
-      "score": 1,
-      "passed": true,
+      "score": 0,
+      "passed": false,
       "response": "−3"
-    }
-  },
-  {
-    "about": "an en dash is a hyphen",
-    "check": {
-      "kind": "exact",
-      "accept": [
-        "-3"
-      ],
-      "pass": 1
-    },
-    "answer": {
-      "text": "–3"
-    },
-    "result": {
-      "score": 1,
-      "passed": true,
-      "response": "–3"
-    }
-  },
-  {
-    "about": "a times sign is a star",
-    "check": {
-      "kind": "exact",
-      "accept": [
-        "2*3"
-      ],
-      "pass": 1
-    },
-    "answer": {
-      "text": "2 × 3"
-    },
-    "result": {
-      "score": 1,
-      "passed": true,
-      "response": "2 × 3"
-    }
-  },
-  {
-    "about": "a division sign is a slash",
-    "check": {
-      "kind": "exact",
-      "accept": [
-        "6/3"
-      ],
-      "pass": 1
-    },
-    "answer": {
-      "text": "6 ÷ 3"
-    },
-    "result": {
-      "score": 1,
-      "passed": true,
-      "response": "6 ÷ 3"
     }
   },
   {
@@ -235,30 +181,12 @@
       "pass": 1
     },
     "answer": {
-      "text": "660hz"
+      "text": "660 hz"
     },
     "result": {
       "score": 1,
       "passed": true,
-      "response": "660hz"
-    }
-  },
-  {
-    "about": "nothing after = is no shortcut",
-    "check": {
-      "kind": "exact",
-      "accept": [
-        "x ="
-      ],
-      "pass": 1
-    },
-    "answer": {
-      "text": "x"
-    },
-    "result": {
-      "score": 0,
-      "passed": false,
-      "response": "x"
+      "response": "660 hz"
     }
   },
   {
@@ -293,12 +221,12 @@
       "pass": 1
     },
     "answer": {
-      "choice": "−5"
+      "choice": " -5 "
     },
     "result": {
       "score": 1,
       "passed": true,
-      "response": "−5"
+      "response": "-5"
     }
   },
   {

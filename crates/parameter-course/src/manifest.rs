@@ -11,7 +11,7 @@ use crate::error::{Error, err};
 /// The file that makes a folder a course.
 pub const MANIFEST: &str = "parameter.toml";
 /// The version of the course format this crate reads.
-pub const FORMAT: u64 = 6;
+pub const FORMAT: u64 = 7;
 /// The folder, beside the manifest, that holds the course's source.
 pub const SRC: &str = "src";
 
@@ -25,10 +25,6 @@ pub struct CourseManifest {
     pub description: String,
     /// The version of the course format the course is written in.
     pub format: u64,
-    pub authors: Vec<String>,
-    /// The licence of the course's content, ideally an SPDX identifier.
-    pub license: Option<String>,
-    pub repository: Option<String>,
 }
 
 impl CourseManifest {
@@ -53,12 +49,6 @@ struct CourseToml {
     format: u64,
     #[serde(default)]
     description: Option<String>,
-    #[serde(default)]
-    authors: Vec<String>,
-    #[serde(default)]
-    license: Option<String>,
-    #[serde(default)]
-    repository: Option<String>,
 }
 
 /// Read the manifest of the course in `root`.
@@ -87,19 +77,11 @@ pub fn load_course(root: &Path) -> Result<CourseManifest, Error> {
             course.format
         )));
     }
-    let optional = |value: Option<String>| {
-        value
-            .map(|text| text.trim().to_string())
-            .filter(|text| !text.is_empty())
-    };
     Ok(CourseManifest {
         name: course.name,
         title,
         description: course.description.unwrap_or_default().trim().to_string(),
         format: course.format,
-        authors: course.authors,
-        license: optional(course.license),
-        repository: optional(course.repository),
     })
 }
 
@@ -179,13 +161,12 @@ mod tests {
         let root = folder("course");
         write(
             &root,
-            "[course]\nname = \"someone/sums\"\ntitle = \" Sums \"\nformat = 6\n",
+            "[course]\nname = \"someone/sums\"\ntitle = \" Sums \"\nformat = 7\n",
         );
         let manifest = load_course(&root).unwrap();
         assert_eq!(manifest.name, "someone/sums");
         assert_eq!(manifest.short_name(), "sums");
         assert_eq!(manifest.title, "Sums");
-        assert!(manifest.authors.is_empty() && manifest.license.is_none());
         let _ = fs::remove_dir_all(&root);
     }
 
@@ -193,15 +174,19 @@ mod tests {
     fn a_bad_manifest_says_what_is_wrong() {
         let root = folder("bad");
         for (text, wanted) in [
-            ("format = 6\n", "unknown field `format`"),
-            ("[course]\ntitle = \"T\"\nformat = 6\n", "missing field `name`"),
-            ("[course]\nname = \"Sums\"\ntitle = \"T\"\nformat = 6\n", "lowercase"),
-            ("[course]\nname = \"a/b/c\"\ntitle = \"T\"\nformat = 6\n", "lowercase"),
-            ("[course]\nname = \"sums\"\ntitle = \" \"\nformat = 6\n", "blank"),
+            ("format = 7\n", "unknown field `format`"),
+            ("[course]\ntitle = \"T\"\nformat = 7\n", "missing field `name`"),
+            ("[course]\nname = \"Sums\"\ntitle = \"T\"\nformat = 7\n", "lowercase"),
+            ("[course]\nname = \"a/b/c\"\ntitle = \"T\"\nformat = 7\n", "lowercase"),
+            ("[course]\nname = \"sums\"\ntitle = \" \"\nformat = 7\n", "blank"),
             ("[course]\nname = \"sums\"\ntitle = \"T\"\n", "missing field `format`"),
-            ("[course]\nname = \"sums\"\ntitle = \"T\"\nformat = 5\n", "format 5"),
+            ("[course]\nname = \"sums\"\ntitle = \"T\"\nformat = 6\n", "format 6"),
             (
-                "[course]\nname = \"sums\"\ntitle = \"T\"\nformat = 6\nsrc = \"lessons\"\n",
+                "[course]\nname = \"sums\"\ntitle = \"T\"\nformat = 7\nauthors = [\"A\"]\n",
+                "unknown field `authors`",
+            ),
+            (
+                "[course]\nname = \"sums\"\ntitle = \"T\"\nformat = 7\nsrc = \"lessons\"\n",
                 "unknown field `src`",
             ),
             (
@@ -222,20 +207,20 @@ mod tests {
         let root = folder("find");
         write(
             &root.join("courses/alpha"),
-            "[course]\nname = \"alpha\"\ntitle = \"A\"\nformat = 6\n",
+            "[course]\nname = \"alpha\"\ntitle = \"A\"\nformat = 7\n",
         );
         write(
             &root.join("courses/beta"),
-            "[course]\nname = \"beta\"\ntitle = \"B\"\nformat = 6\n",
+            "[course]\nname = \"beta\"\ntitle = \"B\"\nformat = 7\n",
         );
         // A course inside a course's folder is not looked for, nor one in node_modules.
         write(
             &root.join("courses/alpha/src/inner"),
-            "[course]\nname = \"inner\"\ntitle = \"I\"\nformat = 6\n",
+            "[course]\nname = \"inner\"\ntitle = \"I\"\nformat = 7\n",
         );
         write(
             &root.join("node_modules/x"),
-            "[course]\nname = \"x\"\ntitle = \"X\"\nformat = 6\n",
+            "[course]\nname = \"x\"\ntitle = \"X\"\nformat = 7\n",
         );
         fs::create_dir_all(root.join("courses/alpha/src/deep")).unwrap();
         let alpha = fs::canonicalize(root.join("courses/alpha")).unwrap();

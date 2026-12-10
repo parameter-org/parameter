@@ -42,7 +42,7 @@ Neither crate chooses where the log is or what the target is. Both are arguments
 
 ## Grading
 
-`submit_attempt` takes a reply for the question the scheduler just returned. A reply for any other question is an error. The reply carries the question path, whether this is a reveal, optional text, an optional choice, an optional score, response, and effort, and how many seconds have passed since the question became the current card.
+`submit_attempt` takes a reply for the question the scheduler just returned. A reply for any other question is an error. The reply carries the question path, whether this is a reveal, optional text, an optional choice, an optional score and response, and how many seconds have passed since the question became the current card.
 
 A reveal appends nothing. Its outcome says nothing was logged and returns the answer or the criterion. The page does not offer a reveal on a `custom` question, where the component holds its own answer.
 
@@ -50,9 +50,9 @@ Otherwise the question's own check grades the reply, with `Check::grade` from `p
 
 - `exact` and `choice` replies carry the text or the choice. A score sent with them is ignored.
 - `self` is two replies. The first carries the learner's text and no score, appends nothing, and returns the criterion so the learner can see it. The second carries the learner's judgment as a score: 0 for missed it, 0.5 for partly, 1 for got it.
-- `custom` replies carry the score, response, and effort the component submitted. The page sends only the first report from the question on screen.
+- `custom` replies carry the score and response the component submitted. The page sends only the first report from the question on screen.
 
-The page never asks the learner how hard an answer felt, so effort comes only from a component.
+The page never asks the learner how hard an answer felt, so it writes no `effort`.
 
 A graded reply appends one line to the log, as [Attempt log 2](/spec/attempt-log/) describes, flushes it to disk, and adds the attempt to the replay the session holds. The outcome sent back to the page says whether a line was written, the score and whether it passed, whether an `exact` or `choice` answer was correct, and the criterion text when there is one.
 

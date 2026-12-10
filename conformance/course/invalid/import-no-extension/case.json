@@ -1,0 +1,7 @@
+{
+  "about": "An import names the file with its extension. ./X is not ./X.tsx.",
+  "course": "course",
+  "error_in": [
+    "src/a/topic.mdx"
+  ]
+}

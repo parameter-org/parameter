@@ -14,7 +14,7 @@ import { type AskCard, type Card, cardsFor, progressOf, same, scheduleNote, verd
 import { CourseContent } from "./content";
 import { type Attempt, AttemptContext, type KeyHandler, type Keys, KeysContext } from "./runtime";
 import { choiceForKey, dueIn, JUDGMENTS, judgmentForKey, modifierLabel } from "./text";
-import type { Effort, Step, TopicCard } from "./types";
+import type { Step, TopicCard } from "./types";
 
 function typing(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
@@ -34,7 +34,6 @@ interface Send {
   choice?: string;
   score?: number;
   response?: string;
-  effort?: Effort;
 }
 
 export function Session({ topics, onLogged }: SessionProps) {
@@ -131,7 +130,6 @@ export function Session({ topics, onLogged }: SessionProps) {
           choice: extra.choice ?? null,
           score: extra.score ?? null,
           response: extra.response ?? null,
-          effort: extra.effort ?? null,
           duration: card.askedAt == null ? null : (performance.now() - card.askedAt) / 1000,
         });
         if (outcome.logged) {
@@ -360,7 +358,7 @@ function Ask({ card, topics, busy, keys, onForward, onSend, onPatch }: CardProps
   const attempt = useMemo<Attempt>(
     () => ({
       done: check.kind !== "custom" || phase === "result",
-      submit: (result) => onSend(card.id, { score: result.score, response: result.response, effort: result.effort }),
+      submit: (result) => onSend(card.id, { score: result.score, response: result.response }),
     }),
     [card.id, check.kind, onSend, phase],
   );

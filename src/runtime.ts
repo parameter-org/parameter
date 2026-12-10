@@ -8,7 +8,6 @@ import { createContext, useContext, useEffect, useRef } from "react";
 export interface Result {
   score: number;
   response?: string;
-  effort?: "hard" | "easy";
 }
 
 export interface Attempt {

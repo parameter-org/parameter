@@ -23,8 +23,6 @@ pub const JSX_RUNTIME: &str = "react/jsx-runtime";
 /// The course's source folder, for a link that does not depend on where it is
 /// written.
 pub const COURSE_PREFIX: &str = "@course/";
-/// The extensions tried, in order, for an import that names no extension.
-pub const SOURCE_EXTENSIONS: [&str; 4] = ["tsx", "ts", "jsx", "js"];
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Topic {
@@ -33,9 +31,8 @@ pub struct Topic {
     pub id: String,
     /// The topic's folder, relative to the course root, as it is on disk.
     pub dir: String,
-    /// The order numbers on the path, outermost first. A directory with no
-    /// number sorts after its numbered siblings.
-    pub order: Vec<u32>,
+    /// The topic's place among the course's topics, in path order, from 0.
+    pub order: usize,
     pub title: String,
     /// The topics this one builds on. A study tool does not teach this topic
     /// before them.
@@ -92,12 +89,6 @@ struct TopicToml {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct QuestionToml {
-    check: CheckToml,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct CheckToml {
     kind: String,
     #[serde(default)]
     accept: Option<Vec<String>>,
@@ -155,7 +146,7 @@ pub fn load_topic(id: &str, text: &str) -> Result<Topic, Error> {
     Ok(Topic {
         id: id.to_string(),
         dir: String::new(),
-        order: Vec::new(),
+        order: 0,
         title,
         requires,
         lesson: body.trim().to_string(),
@@ -185,7 +176,7 @@ pub fn read_question(id: &str, text: &str) -> QuestionRead {
     };
     if header.trim().is_empty() {
         return failed(format!(
-            "question `{id}` has no header. A question starts with `+++`, a `[check]` table, and `+++`"
+            "question `{id}` has no header. A question starts with `+++`, a `kind`, and `+++`"
         ));
     }
     let parsed: QuestionToml = match toml::from_str(header) {
@@ -196,7 +187,7 @@ pub fn read_question(id: &str, text: &str) -> QuestionRead {
             ));
         }
     };
-    let pass = match &parsed.check.pass {
+    let pass = match &parsed.pass {
         None => Ok(1.0),
         Some(value) => value
             .as_float()
@@ -204,7 +195,7 @@ pub fn read_question(id: &str, text: &str) -> QuestionRead {
             .filter(|pass| *pass > 0.0 && *pass <= 1.0)
             .ok_or_else(|| format!("question `{id}` has a `pass` that is not a number above 0 and at most 1")),
     };
-    let (check, mut problems) = read_check(id, parsed.check);
+    let (check, mut problems) = read_check(id, parsed);
     let pass = match pass {
         Ok(pass) => pass,
         Err(problem) => {
@@ -226,7 +217,7 @@ pub fn read_question(id: &str, text: &str) -> QuestionRead {
     QuestionRead { file, problems }
 }
 
-fn read_check(id: &str, check: CheckToml) -> (Option<Check>, Vec<String>) {
+fn read_check(id: &str, check: QuestionToml) -> (Option<Check>, Vec<String>) {
     let kind = check.kind.as_str();
     match kind {
         "exact" => {
@@ -262,14 +253,12 @@ fn read_check(id: &str, check: CheckToml) -> (Option<Check>, Vec<String>) {
         "custom" => (Some(Check::Custom), stray_check_fields(id, kind, &check, &[])),
         _ => (
             None,
-            vec![format!(
-                "question `{id}` needs check kind exact, choice, self, or custom"
-            )],
+            vec![format!("question `{id}` needs a kind: exact, choice, self, or custom")],
         ),
     }
 }
 
-fn stray_check_fields(id: &str, kind: &str, check: &CheckToml, allowed: &[&str]) -> Vec<String> {
+fn stray_check_fields(id: &str, kind: &str, check: &QuestionToml, allowed: &[&str]) -> Vec<String> {
     let present = [
         ("accept", check.accept.is_some()),
         ("choices", check.choices.is_some()),
@@ -280,7 +269,7 @@ fn stray_check_fields(id: &str, kind: &str, check: &CheckToml, allowed: &[&str])
     present
         .into_iter()
         .filter(|(name, set)| *set && !allowed.contains(name))
-        .map(|(name, _)| format!("question `{id}` check {kind} does not use `{name}`"))
+        .map(|(name, _)| format!("question `{id}` is kind {kind}, which does not use `{name}`"))
         .collect()
 }
 
@@ -367,22 +356,47 @@ fn last_quoted(line: &str) -> Option<String> {
     Some(inner[start + 1..].to_string())
 }
 
-/// A folder's name, split into its order number and its name. A leading
-/// number and `-` order the folder and are not part of its name:
-/// `02-one-step` is `(Some(2), "one-step")`. A name that is only a number
-/// is its own number too: `10` is `(Some(10), "10")`, so it comes after `2`.
-pub fn ordered_name(name: &str) -> (Option<u32>, &str) {
+/// A folder's name without its order number. A leading run of digits and a
+/// `-` order the folder and are not part of its name: `02-one-step` is named
+/// `one-step`. Any other folder is named as it is written, `10` included.
+pub fn folder_name(name: &str) -> &str {
     let digits = name.chars().take_while(char::is_ascii_digit).count();
-    if digits == 0 {
-        return (None, name);
-    }
-    if digits == name.len() {
-        return (name.parse().ok(), name);
-    }
     match name[digits..].strip_prefix('-') {
-        Some(rest) if !rest.is_empty() => (name[..digits].parse().ok(), rest),
-        _ => (None, name),
+        Some(rest) if digits > 0 && !rest.is_empty() => rest,
+        _ => name,
     }
+}
+
+/// The order of two folder names, the way a file browser sorts them: runs of
+/// digits compare as numbers, and everything else as text. `2` comes before
+/// `10`, and `9-scales` before `10-chords`. Names that compare equal this
+/// way, such as `2-a` and `02-a`, fall back to plain text.
+pub fn natural_order(left: &str, right: &str) -> std::cmp::Ordering {
+    fn runs(name: &str) -> Vec<(bool, &str)> {
+        let mut out = Vec::new();
+        let bytes = name.as_bytes();
+        let mut start = 0;
+        for at in 1..=bytes.len() {
+            if at == bytes.len() || bytes[at].is_ascii_digit() != bytes[start].is_ascii_digit() {
+                out.push((bytes[start].is_ascii_digit(), &name[start..at]));
+                start = at;
+            }
+        }
+        out
+    }
+    let (a, b) = (runs(left), runs(right));
+    for ((a_digits, a_run), (b_digits, b_run)) in a.iter().zip(&b) {
+        let order = if *a_digits && *b_digits {
+            let (a_trim, b_trim) = (a_run.trim_start_matches('0'), b_run.trim_start_matches('0'));
+            a_trim.len().cmp(&b_trim.len()).then_with(|| a_trim.cmp(b_trim))
+        } else {
+            a_run.cmp(b_run)
+        };
+        if order.is_ne() {
+            return order;
+        }
+    }
+    a.len().cmp(&b.len()).then_with(|| left.cmp(right))
 }
 
 /// A topic's or a question's name: parts joined with `/`, each lowercase
@@ -391,38 +405,16 @@ pub fn valid_id(id: &str) -> bool {
     id.split('/').all(crate::manifest::valid_part)
 }
 
+/// Whether a given answer matches an expected one: equal once each is
+/// trimmed, lowercased, and has every run of whitespace made one space. An
+/// empty answer matches nothing.
 pub fn equivalent(given: &str, expected: &str) -> bool {
     let given = normalize_answer(given);
-    let expected = normalize_answer(expected);
-    if given.is_empty() {
-        return false;
-    }
-    if given == expected {
-        return true;
-    }
-    expected
-        .split_once('=')
-        .is_some_and(|(_, rhs)| !rhs.is_empty() && given == rhs)
+    !given.is_empty() && given == normalize_answer(expected)
 }
 
 fn normalize_answer(value: &str) -> String {
-    let mut out = String::new();
-    for ch in value.trim().chars() {
-        if ch.is_whitespace() {
-            continue;
-        }
-        let mapped = match ch {
-            '−' | '–' | '—' => '-',
-            '×' => '*',
-            '÷' => '/',
-            other => other.to_ascii_lowercase(),
-        };
-        out.push(mapped);
-    }
-    while out.ends_with('.') {
-        out.pop();
-    }
-    out
+    value.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase()
 }
 
 #[cfg(test)]
@@ -475,26 +467,26 @@ mod tests {
 
     #[test]
     fn exact_choice_self_and_custom() {
-        let exact =
-            question("+++\n[check]\nkind = \"exact\"\naccept = [\"5\", \"x = 5\"]\n+++\nWhat is −3 + 8?\n").unwrap();
+        let exact = question("+++\nkind = \"exact\"\naccept = [\"5\", \"x = 5\"]\n+++\nWhat is −3 + 8?\n").unwrap();
         assert_eq!(exact.prompt, "What is −3 + 8?");
         match exact.check {
             Check::Exact { accept } => {
-                assert!(equivalent("5", &accept[0]));
-                assert!(equivalent("5", "x = 5"));
-                assert!(equivalent("−5", "-5"));
+                assert!(equivalent(" 5 ", &accept[0]));
+                assert!(equivalent("X  =  5", "x = 5"));
+                assert!(!equivalent("5", "x = 5"));
+                assert!(!equivalent("x=5", "x = 5"));
+                assert!(!equivalent("", ""));
             }
             other => panic!("expected exact, got {other:?}"),
         }
 
-        let choice = question(
-            "+++\n[check]\nkind = \"choice\"\nchoices = [\"5\", \"-5\"]\nanswer = \"-5\"\n+++\nWhat is 4 + −9?\n",
-        )
-        .unwrap();
+        let choice =
+            question("+++\nkind = \"choice\"\nchoices = [\"5\", \"-5\"]\nanswer = \"-5\"\n+++\nWhat is 4 + −9?\n")
+                .unwrap();
         assert!(matches!(choice.check, Check::Choice { .. }));
 
         let rated = question(
-            "+++\n[check]\nkind = \"self\"\ncriterion = \"Both sides are the same number.\"\n+++\nSay what an equation claims.\n",
+            "+++\nkind = \"self\"\ncriterion = \"Both sides are the same number.\"\n+++\nSay what an equation claims.\n",
         )
         .unwrap();
         assert_eq!(
@@ -504,32 +496,35 @@ mod tests {
             }
         );
 
-        let custom =
-            question("+++\n[check]\nkind = \"custom\"\n+++\nimport Ear from \"@course/Ear\"\n\n<Ear />\n").unwrap();
+        let custom = question("+++\nkind = \"custom\"\n+++\nimport Ear from \"@course/Ear\"\n\n<Ear />\n").unwrap();
         assert_eq!(custom.check, Check::Custom);
 
         assert!(
-            question("+++\n[check]\nkind = \"choice\"\nchoices = [\"5\", \"-5\"]\nanswer = \"-5\"\naccept = [\"5\"]\n+++\nWhich?\n")
-                .unwrap_err()
-                .contains("does not use `accept`")
+            question(
+                "+++\nkind = \"choice\"\nchoices = [\"5\", \"-5\"]\nanswer = \"-5\"\naccept = [\"5\"]\n+++\nWhich?\n"
+            )
+            .unwrap_err()
+            .contains("does not use `accept`")
         );
         assert!(
-            question("+++\n[check]\nkind = \"custom\"\naccept = [\"5\"]\n+++\n<Ear />\n")
+            question("+++\nkind = \"custom\"\naccept = [\"5\"]\n+++\n<Ear />\n")
                 .unwrap_err()
                 .contains("does not use `accept`")
         );
         assert!(question("What is 2 + 3?\n").unwrap_err().contains("has no header"));
         assert!(
-            question("+++\n[check]\nkind = \"exact\"\naccept = [\"5\"]\n+++\n\n")
+            question("+++\nkind = \"exact\"\naccept = [\"5\"]\n+++\n\n")
                 .unwrap_err()
                 .contains("has no prompt")
         );
         assert!(
-            question("+++\n[check]\nkind = \"page\"\n+++\nTap.\n")
+            question("+++\nkind = \"page\"\n+++\nTap.\n")
                 .unwrap_err()
                 .contains("exact, choice, self, or custom")
         );
-        assert!(question("+++\nprompt = \"Old\"\n[check]\nkind = \"exact\"\naccept = [\"5\"]\n+++\nNew\n").is_err());
+        assert!(question("+++\nprompt = \"Old\"\nkind = \"exact\"\naccept = [\"5\"]\n+++\nNew\n").is_err());
+        // The fields are the header's own: there is no `[check]` table.
+        assert!(question("+++\n[check]\nkind = \"exact\"\naccept = [\"5\"]\n+++\nQ?\n").is_err());
     }
 
     #[test]
@@ -550,12 +545,45 @@ mod tests {
 
     #[test]
     fn an_order_number_is_not_part_of_the_name() {
-        assert_eq!(ordered_name("02-one-step"), (Some(2), "one-step"));
-        assert_eq!(ordered_name("10_frame"), (None, "10_frame"));
-        assert_eq!(ordered_name("one-step"), (None, "one-step"));
-        assert_eq!(ordered_name("01"), (Some(1), "01"));
-        assert_eq!(ordered_name("10"), (Some(10), "10"));
-        assert_eq!(ordered_name("3-"), (None, "3-"));
-        assert_eq!(ordered_name("-x"), (None, "-x"));
+        assert_eq!(folder_name("02-one-step"), "one-step");
+        assert_eq!(folder_name("10_frame"), "10_frame");
+        assert_eq!(folder_name("one-step"), "one-step");
+        assert_eq!(folder_name("10"), "10");
+        assert_eq!(folder_name("3-"), "3-");
+        assert_eq!(folder_name("-x"), "-x");
+    }
+
+    #[test]
+    fn folders_sort_the_way_a_file_browser_sorts_them() {
+        let mut names = vec![
+            "10-chords",
+            "c",
+            "9-scales",
+            "2",
+            "10",
+            "b",
+            "02-a",
+            "2-a",
+            "a1",
+            "a10",
+            "a2",
+        ];
+        names.sort_by(|a, b| natural_order(a, b));
+        assert_eq!(
+            names,
+            vec![
+                "2",
+                "02-a",
+                "2-a",
+                "9-scales",
+                "10",
+                "10-chords",
+                "a1",
+                "a2",
+                "a10",
+                "b",
+                "c"
+            ]
+        );
     }
 }

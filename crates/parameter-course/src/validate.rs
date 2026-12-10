@@ -17,8 +17,8 @@ use crate::files::{FileKind, import_target, kind_of, link_target, resolve};
 use crate::graph::{Edges, check_edges};
 use crate::manifest::{CourseManifest, MANIFEST, SRC, load_course};
 use crate::parse::{
-    Check, QUESTION_FILE, Question, Reference, TOPIC_FILE, Topic, load_topic, ordered_name, read_question, references,
-    valid_id,
+    Check, QUESTION_FILE, Question, Reference, TOPIC_FILE, Topic, folder_name, load_topic, natural_order,
+    read_question, references, valid_id,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
@@ -89,6 +89,7 @@ pub(crate) fn read(root: &Path) -> (Files, Vec<Diagnostic>) {
         files: Files::default(),
         diagnostics: Vec::new(),
         placed: BTreeMap::new(),
+        found_topics: 0,
     };
     if !root.is_dir() {
         pass.fault(None, format!("{} is not a directory", root.display()));
@@ -112,7 +113,7 @@ pub(crate) fn read(root: &Path) -> (Files, Vec<Diagnostic>) {
                 );
             }
         }
-        pass.group(&src, &[], &[]);
+        pass.group(&src, &[]);
         if pass.placed.is_empty() {
             pass.fault(
                 Some(src.clone()),
@@ -146,13 +147,12 @@ struct Pass<'a> {
     /// Topic name to the directory it was found in, including a topic whose
     /// header did not parse.
     placed: BTreeMap<String, String>,
+    /// How many topics have been found: the next topic's place in path order.
+    found_topics: usize,
 }
 
 /// A question, before it is read.
 struct Found {
-    /// One `(number, name)` for each folder from the topic down to the
-    /// question. Questions are asked in this order.
-    order: Vec<(u32, String)>,
     /// Its path under the topic, without the order numbers.
     stem: String,
     /// Its folder, relative to the course. Its links are relative to it.
@@ -177,9 +177,8 @@ impl Pass<'_> {
     }
 
     /// A folder above the topics: the source folder itself, or a group inside
-    /// it. `names` and `numbers` are the path so far, without and with the
-    /// order numbers.
-    fn group(&mut self, dir: &str, names: &[String], numbers: &[Option<u32>]) {
+    /// it. `names` is the path so far, without the order numbers.
+    fn group(&mut self, dir: &str, names: &[String]) {
         for path in entries(&self.root.join(dir)) {
             let Some(entry) = content_name(&path) else {
                 continue;
@@ -188,7 +187,7 @@ impl Pass<'_> {
             if !path.is_dir() {
                 continue;
             }
-            let (number, name) = ordered_name(&entry);
+            let name = folder_name(&entry);
             if !valid_id(name) {
                 // A folder's name is part of a topic's name only when a topic
                 // is in it. Any other folder, of pictures or notes, is the
@@ -203,22 +202,20 @@ impl Pass<'_> {
             }
             let mut names = names.to_vec();
             names.push(name.to_string());
-            let mut numbers = numbers.to_vec();
-            numbers.push(number);
             if path.join(TOPIC_FILE).is_file() {
-                self.topic(&relative, &names.join("/"), &numbers);
+                self.topic(&relative, &names.join("/"));
             } else if path.join(QUESTION_FILE).is_file() {
                 self.fault(
                     Some(format!("{relative}/{QUESTION_FILE}")),
                     format!("this question is not in a topic. A topic is a folder that holds {TOPIC_FILE}"),
                 );
             } else {
-                self.group(&relative, &names, &numbers);
+                self.group(&relative, &names);
             }
         }
     }
 
-    fn topic(&mut self, dir: &str, name: &str, numbers: &[Option<u32>]) {
+    fn topic(&mut self, dir: &str, name: &str) {
         let record = format!("{dir}/{TOPIC_FILE}");
         if let Some(other) = self.placed.insert(name.to_string(), dir.to_string()) {
             self.fault(
@@ -237,10 +234,9 @@ impl Pass<'_> {
             Ok(text) => match load_topic(name, &text) {
                 Ok(mut topic) => {
                     topic.dir = dir.to_string();
-                    // The order counts only when the author numbered something.
-                    if numbers.iter().any(Option::is_some) {
-                        topic.order = numbers.iter().map(|number| number.unwrap_or(u32::MAX)).collect();
-                    }
+                    // The folders are walked in path order.
+                    topic.order = self.found_topics;
+                    self.found_topics += 1;
                     if topic.lesson.is_empty() {
                         self.warn(
                             Some(record.clone()),
@@ -273,7 +269,7 @@ impl Pass<'_> {
             );
             return;
         }
-        found.sort_by(|left, right| left.order.cmp(&right.order));
+        // The folders are walked in path order, which is the order they are asked in.
         let found: Vec<(Found, String)> = found
             .into_iter()
             .map(|question| {
@@ -326,8 +322,8 @@ impl Pass<'_> {
     }
 
     /// Walk the folders below a topic, or below a group inside it, and
-    /// collect the questions. `order` is the path from the topic so far.
-    fn below(&mut self, topic: &str, dir: &str, order: &[(u32, String)], found: &mut Vec<Found>) {
+    /// collect the questions. `names` is the path from the topic so far.
+    fn below(&mut self, topic: &str, dir: &str, names: &[String], found: &mut Vec<Found>) {
         for path in entries(&self.root.join(dir)) {
             let Some(entry) = content_name(&path) else {
                 continue;
@@ -343,11 +339,10 @@ impl Pass<'_> {
                 );
                 continue;
             }
-            let (number, name) = ordered_name(&entry);
-            let mut order = order.to_vec();
-            order.push((number.unwrap_or(u32::MAX), name.to_string()));
+            let mut names = names.to_vec();
+            names.push(folder_name(&entry).to_string());
             if !path.join(QUESTION_FILE).is_file() {
-                self.below(topic, &relative, &order, found);
+                self.below(topic, &relative, &names, found);
                 continue;
             }
             for inner in markers_inside(&path) {
@@ -357,14 +352,8 @@ impl Pass<'_> {
                     format!("this is inside the question at `{relative}`. A question cannot contain a topic or another question"),
                 );
             }
-            let stem = order
-                .iter()
-                .map(|(_, name)| name.as_str())
-                .collect::<Vec<_>>()
-                .join("/");
             found.push(Found {
-                order,
-                stem,
+                stem: names.join("/"),
                 dir: relative,
             });
         }
@@ -425,10 +414,8 @@ impl Pass<'_> {
                     Ok(None) => {}
                     Ok(Some(path)) => {
                         if resolve(self.root, &path).is_none() {
-                            self.fault(
-                                Some(file.into()),
-                                format!("import `{specifier}` is missing: no file at `{path}`"),
-                            );
+                            let message = crate::files::missing(self.root, &specifier, &path);
+                            self.fault(Some(file.into()), message);
                         }
                     }
                     Err(message) => self.fault(Some(file.into()), message),
@@ -489,7 +476,12 @@ fn entries(dir: &Path) -> Vec<PathBuf> {
         return Vec::new();
     };
     let mut paths: Vec<PathBuf> = read.flatten().map(|entry| entry.path()).collect();
-    paths.sort();
+    let name = |path: &PathBuf| {
+        path.file_name()
+            .map(|name| name.to_string_lossy().to_string())
+            .unwrap_or_default()
+    };
+    paths.sort_by(|left, right| natural_order(&name(left), &name(right)));
     paths
 }
 
@@ -543,7 +535,7 @@ mod tests {
     fn question(root: &Path, dir: &str, check: &str, prompt: &str) {
         let file = root.join(format!("src/{dir}/{QUESTION_FILE}"));
         fs::create_dir_all(file.parent().unwrap()).unwrap();
-        fs::write(file, format!("+++\n[check]\n{check}+++\n\n{prompt}\n")).unwrap();
+        fs::write(file, format!("+++\n{check}+++\n\n{prompt}\n")).unwrap();
     }
 
     const EXACT: &str = "kind = \"exact\"\naccept = [\"5\"]\n";
@@ -554,7 +546,7 @@ mod tests {
         fs::create_dir_all(&root).unwrap();
         fs::write(
             root.join(MANIFEST),
-            "[course]\nname = \"sums\"\ntitle = \"Sums\"\nformat = 6\n",
+            "[course]\nname = \"sums\"\ntitle = \"Sums\"\nformat = 7\n",
         )
         .unwrap();
         topic(&root, "early", "", "Add small numbers.");
@@ -642,9 +634,10 @@ mod tests {
         );
         let one_step = &files.topics["algebra/one-step"];
         assert_eq!(one_step.dir, "src/02-algebra/01-one-step");
-        assert_eq!(one_step.order, vec![2, 1]);
-        assert_eq!(files.topics["arithmetic/integers"].order, vec![1, u32::MAX]);
-        // Numbered first, in number order, then by name.
+        // In path order: 01-arithmetic before 02-algebra.
+        assert_eq!(files.topics["arithmetic/integers"].order, 0);
+        assert_eq!(one_step.order, 1);
+        // In path order, numbers compared as numbers.
         assert_eq!(
             files.question_order["algebra/one-step"],
             vec![
@@ -743,14 +736,14 @@ mod tests {
             &root,
             "early",
             "",
-            "import Abacus from \"./Abacus\"\nimport Ear from \"@course/components/Ear\"\nimport Worked from \"./worked.mdx\"\nimport { useAttempt } from \"parameter\"\nimport { useState } from \"react\"\n\nimport clip from \"./clip.mp3\"\n\n<Abacus />\n\n<audio controls src={clip} />\n\nA tag takes `src=\"a path\"` only in a code span.\n\n![Rods](rods.svg) ![Beads](@course/media/beads.svg)",
+            "import Abacus from \"./Abacus.tsx\"\nimport Ear from \"@course/components/Ear.tsx\"\nimport Worked from \"./worked.mdx\"\nimport { useAttempt } from \"parameter\"\nimport { useState } from \"react\"\n\nimport clip from \"./clip.mp3\"\n\n<Abacus />\n\n<audio controls src={clip} />\n\nA tag takes `src=\"a path\"` only in a code span.\n\n![Rods](rods.svg) ![Beads](@course/media/beads.svg)",
         );
         // A question reaches its topic's component with `..`.
         question(
             &root,
             "early/02",
             "kind = \"custom\"\n",
-            "import Abacus from \"../Abacus\"\n\n<Abacus />",
+            "import Abacus from \"../Abacus.tsx\"\n\n<Abacus />",
         );
         assert!(
             validate(&root).diagnostics.is_empty(),
@@ -795,7 +788,7 @@ mod tests {
     #[test]
     fn a_problem_in_the_manifest_is_reported_and_the_pass_goes_on() {
         let root = course("record");
-        fs::write(root.join(MANIFEST), "[course]\ntitle = \"Sums\"\nformat = 6\n").unwrap();
+        fs::write(root.join(MANIFEST), "[course]\ntitle = \"Sums\"\nformat = 7\n").unwrap();
         question(&root, "early/02", "kind = \"nothing\"\n", "Which?");
         let report = validate(&root);
         let manifest = report
@@ -804,8 +797,11 @@ mod tests {
             .find(|d| d.path.as_deref() == Some(MANIFEST))
             .unwrap();
         assert!(manifest.message.contains("missing field `name`"), "{manifest:?}");
-        // The default source folder is still read, so its problems are found too.
-        assert!(messages(&report).iter().any(|m| m.contains("check kind")), "{report:?}");
+        // The source folder is still read, so its problems are found too.
+        assert!(
+            messages(&report).iter().any(|m| m.contains("needs a kind")),
+            "{report:?}"
+        );
         let _ = fs::remove_dir_all(&root);
     }
 

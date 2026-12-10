@@ -259,7 +259,7 @@ fn link(source: Source<'_>, path: &str, script: &str, addresses: &dyn Addresses)
         let written = text(dynamic.module_request);
         let specifier = plain_string(written).ok_or_else(|| {
             err(format!(
-                "`import({written})` cannot be followed. Name the file as a plain string, as in `import(\"./Chart\")`"
+                "`import({written})` cannot be followed. Name the file as a plain string, as in `import(\"./Chart.tsx\")`"
             ))
         })?;
         sources.push((dynamic.module_request, specifier.to_string()));
@@ -332,7 +332,7 @@ mod tests {
     #[test]
     fn compiled_mdx_is_linked_to_the_files_it_imports() {
         // What the MDX compiler makes of a lesson: imports kept, JSX turned to calls.
-        let script = "import {jsx as _jsx} from \"react/jsx-runtime\";\nimport Balance from \"./Balance\";\nimport BothSides from \"@course/snippets/both-sides.mdx\";\nexport default function MDXContent() { return _jsx(Balance, {}); }\n";
+        let script = "import {jsx as _jsx} from \"react/jsx-runtime\";\nimport Balance from \"./Balance.tsx\";\nimport BothSides from \"@course/snippets/both-sides.mdx\";\nexport default function MDXContent() { return _jsx(Balance, {}); }\n";
         let module = link(
             at(&equations()),
             "src/01-foundations/02-equality/topic.mdx",
@@ -387,7 +387,7 @@ mod tests {
 
     #[test]
     fn a_course_is_built_from_its_compiled_mdx() {
-        let script = "import Balance from \"./Balance\";\nimport scale from \"./scale.svg\";\nconst later = () => import('./Balance');\nexport default function MDXContent() { return null; }\n";
+        let script = "import Balance from \"./Balance.tsx\";\nimport scale from \"./scale.svg\";\nconst later = () => import('./Balance.tsx');\nexport default function MDXContent() { return null; }\n";
         let lesson = "src/01-foundations/02-equality/topic.mdx";
         let built = build(
             at(&equations()),
@@ -465,7 +465,7 @@ mod tests {
         fs::write(root.join("src/components/points.json"), "[1, 2, 3]\n").unwrap();
         let lesson = CompiledMdx {
             path: "src/a/topic.mdx".into(),
-            code: "import Chart from \"@course/components/Chart\";\nexport default Chart;\n".into(),
+            code: "import Chart from \"@course/components/Chart.tsx\";\nexport default Chart;\n".into(),
         };
         let built = build(at(&root), vec![lesson.clone()], &Marked);
         assert!(built.failures.is_empty(), "{:?}", built.failures);

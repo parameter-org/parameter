@@ -14,8 +14,8 @@ mod scheduler;
 mod session;
 
 pub use scheduler::{
-    Attempt, Grade, Graph, Kind, Memory, Next, PASSES, Progress, Replay, Task, TopicSpec, TopicView, next_question,
-    progress,
+    Attempt, Effort, Grade, Graph, Kind, Memory, Next, PASSES, Progress, Replay, Task, TopicSpec, TopicView,
+    next_question, progress,
 };
 pub use session::{CheckView, CourseSnapshot, Outcome, Reply, Session, Status, Step, TopicCard};
 

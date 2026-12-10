@@ -28,7 +28,7 @@ Where a log is kept is the tool's to choose. The Parameter app keeps one per cou
 | `passed` | yes | Whether the score reached the question's pass mark when it was answered. It is kept, and not worked out again, so that a log means the same after an author changes a pass mark. |
 | `response` | no | What the learner gave, as text. |
 | `duration` | no | Seconds from the question being shown to the answer, a non-negative number, as the player measured it. |
-| `effort` | no | `"hard"` or `"easy"`, when the learner or a component said how hard it felt. |
+| `effort` | no | `"hard"` or `"easy"`, when the player asked the learner how hard the answer felt. A question never reports it. |
 
 A writer leaves out an optional field it has no value for. A reader ignores any field it does not know, so a later version can add fields without breaking a version 2 reader. A missing required field, a field of the wrong JSON type, a `score` outside 0 to 1, a negative `duration`, or an `effort` that is not `hard` or `easy` is an error that names the line.
 
@@ -59,4 +59,4 @@ A line is one review of one card, in the sense memory models use: the card is th
 
 ## Versions
 
-This is Attempt log 2. Version 1 recorded a `rating` from 1 to 4, which was a memory model's grade. Version 2 records the result, and leaves grading to the reader. With Course format 6, a line is no longer joined through a topic's `aliases`, which format 6 does not have. Adding an optional field is a change within version 2, since readers ignore fields they do not know. Changing or removing a field is version 3.
+This is Attempt log 2. Version 1 recorded a `rating` from 1 to 4, which was a memory model's grade. Version 2 records the result, and leaves grading to the reader. With Course format 7, a line is no longer joined through a topic's `aliases`, which format 6 does not have. Adding an optional field is a change within version 2, since readers ignore fields they do not know. Changing or removing a field is version 3.

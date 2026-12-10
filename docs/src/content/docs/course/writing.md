@@ -3,7 +3,7 @@ title: Writing a good course
 description: Advice for authors - how to cut topics, how many questions to write, which check to use and where to set the pass mark, when to use requires, and how to name and number folders.
 ---
 
-[Course format 6](/spec/course-format/) says what a course can be. This page is about what makes one good. None of it is a rule a tool checks.
+[Course format 7](/spec/course-format/) says what a course can be. This page is about what makes one good. None of it is a rule a tool checks.
 
 ## One topic, one idea
 
@@ -23,7 +23,7 @@ Vary them: a typed answer, a choice, an explanation in the learner's words. A le
 
 | Use | When |
 | --- | --- |
-| `exact` | There is one answer, written a few ways. List each way in `accept`: `0.5` and `1/2` are different answers. |
+| `exact` | There is one answer, written a few ways. List each way in `accept`: case and extra spaces do not matter, but `x = 4`, `x=4`, and `4` are different answers, and so are `0.5` and `1/2`. |
 | `choice` | The wrong answers teach something. Make each wrong choice a mistake learners really make. |
 | `self` | The answer is an explanation, a sketch, or anything else a machine cannot mark. Make the criterion something the learner can hold their answer against. The learner judges their answer as missed, partly, or got it. |
 | `custom` | The question needs a component: listening, dragging, drawing, a simulation. A component can give partial credit: a score of 0.75 for three of four right. |
@@ -33,7 +33,6 @@ Vary them: a typed answer, a choice, an explanation in the learner's words. A le
 Every answer gets a score from 0 to 1, and passes when it reaches the question's `pass` mark, which is full marks unless you say otherwise. Whether it passed is what decides if a learner has the idea. So set `pass` to the score that means "they have it":
 
 ```toml
-[check]
 kind = "custom"
 pass = 0.75
 ```
@@ -50,7 +49,7 @@ Use **`requires`** for what a learner needs first, and nothing else. Each unneed
 
 ## Numbers, drafts, and renaming
 
-Number folders to set the order among topics that are ready at the same time: `01-octave`, `02-fifth`. Renumbering never renames a topic, so it never costs a learner their progress. Questions numbered `1`, `2`, `10` are asked in that order.
+Folders are in the order a file browser shows them, so number them to choose it: `1-octave`, `2-fifth`, and later `10-chords`, which comes after `9`. Renumbering never renames a topic, so it never costs a learner their progress.
 
 Start a folder's name with `_` to keep a draft out of the course while you write it.
 

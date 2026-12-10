@@ -1,11 +1,11 @@
 ---
-title: Course format 6
+title: Course format 7
 description: The specification of a course - its folder, its manifest, its topics and questions, the one edge between topics, what a question observes about an answer, and what is an error.
 ---
 
-This is the specification of a Parameter course, format 6. A course that follows it can be read by any tool that reads format 6, and graded the same way by any player. The guides, [Your first course](/course/first-course/) and the pages beside it, teach the same things by example. Where they differ, this page is right.
+This is the specification of a Parameter course, format 7. A course that follows it can be read by any tool that reads format 7, and graded the same way by any player. The guides, [Your first course](/course/first-course/) and the pages beside it, teach the same things by example. Where they differ, this page is right.
 
-What a course's components can import from a player is [Player API 3](/spec/player-api/). What a learner's answers leave behind is [Attempt log 2](/spec/attempt-log/). The [conformance suite](/spec/#conformance) checks an implementation against all three.
+What a course's components can import from a player is [Player API 4](/spec/player-api/). What a learner's answers leave behind is [Attempt log 2](/spec/attempt-log/). The [conformance suite](/spec/#conformance) checks an implementation against all three.
 
 ## 1. A course
 
@@ -31,18 +31,15 @@ A course is only source. A tool that reads a course writes nothing into `src/`.
 [course]
 name = "someone/equations"
 title = "Linear equations"
-format = 6
+format = 7
 ```
 
 | Key | Required | Value |
 | --- | --- | --- |
 | `name` | yes | `course` or `owner/course`, each part a [name part](#names). The name identifies the course wherever its folder is. |
 | `title` | yes | A string that is not blank. |
-| `format` | yes | The integer `6`. A tool refuses a format it does not read. |
+| `format` | yes | The integer `7`. A tool refuses a format it does not read. |
 | `description` | no | A string. |
-| `authors` | no | A list of strings. |
-| `license` | no | A string, ideally an SPDX licence identifier. |
-| `repository` | no | A string. |
 
 An unknown key is an error, and so is a value of the wrong type. The **short name** is the part of `name` after the `/`, or the whole name when there is none.
 
@@ -71,7 +68,7 @@ These are errors:
 
 A **name part** is one or more lowercase ASCII letters, digits, and `-`, not starting or ending with `-`.
 
-A folder may start with an **order number**: digits and a `-`. The number orders the folder and is not part of its name, so `02-equality` is named `equality`. A folder whose name is only digits, such as `10`, keeps them as its name and is also numbered by them.
+A folder may start with an **order number**: digits and a `-`. It is not part of the folder's name, so `02-equality` is named `equality`.
 
 - A **topic's name** is the names of the folders from `src/` down to the topic, joined with `/`: `foundations/equality`.
 - A **question's name** is its topic's name, `/`, and the names of the folders from the topic down to the question: `foundations/equality/harder/two-moves`.
@@ -82,7 +79,7 @@ A name is a path, so renaming or moving a topic's folder makes it a new topic, a
 
 ### Order
 
-Topics are in the order of their paths: folder by folder, a numbered folder before one with no number, numbers compared as numbers, and then names. A topic's questions are in order by the same rule. A topic's **order** is the list of numbers on its path, outermost first, and is empty when no folder on the path has one.
+Folders sort the way a file browser sorts them: runs of digits compare as numbers, and the rest as text, so `2` comes before `10` and `9-scales` before `10-chords`. Topics are in the order of their paths, folder by folder, and so are a topic's questions. Order numbers are only a way to choose that order.
 
 ## 4. The two files
 
@@ -107,12 +104,11 @@ Both keys are optional. An unknown key is an error. The body is the topic's **le
 ### Question header
 
 ```toml
-[check]
 kind = "custom"
 pass = 0.6
 ```
 
-The header is required, and holds exactly one table, `[check]`: a `kind`, the fields of that kind, and optionally `pass`. A field that belongs to another kind, or an unknown key anywhere in the header, is an error. The body is the question's **prompt**, and is required.
+The header is required. It holds a `kind`, the fields of that kind, and optionally `pass`. A field that belongs to another kind, or any other key, is an error. The body is the question's **prompt**, and is required.
 
 | `kind` | Fields |
 | --- | --- |
@@ -138,11 +134,11 @@ Every answer to a question ends in a **result**: what the question observed, and
 | Field | Is |
 | --- | --- |
 | `score` | A number from 0 to 1: how much of the answer was right. A check that can only tell right from wrong gives 0 or 1. |
-| `passed` | Whether `score` reached the question's pass mark, `pass`. The author decides how good is good enough, in the question's header. |
 | `response` | Optional. What the learner gave, as text: the typed answer, the choice, or what a component says they did. For the record. |
-| `effort` | Optional. `hard` or `easy`: how hard the answer felt, when the learner or a component says so. |
 
-The player that shows the question may add how long the answer took. That is in [Attempt log 2](/spec/attempt-log/#an-attempt), not in the result, since a question does not see the clock.
+An answer **passed** when its score reached the question's pass mark, `pass`. The author decides how good is good enough, in the question's header, and a tool works out whether an answer passed from the two.
+
+Anything else about an answer is the player's to record, not the question's: how long it took, which a question cannot see, or how hard it felt, which a player can ask the learner. [Attempt log 2](/spec/attempt-log/#an-attempt) has a place for both.
 
 Each kind of check gives its score this way:
 
@@ -151,7 +147,7 @@ Each kind of check gives its score this way:
 | `exact` | non-empty text | 1 when it [matches](#61-matching) any string in `accept`, 0 otherwise | the text |
 | `choice` | one of the choices | 1 when it matches `answer`, 0 otherwise | the choice |
 | `self` | text, then, after seeing the criterion, a judgment of how much of it the answer meets: not at all, partly, or fully | 0, 0.5, or 1 | the text |
-| `custom` | whatever the component asks | what the component reports, through [Player API 3](/spec/player-api/#the-parameter-module) | what the component reports |
+| `custom` | whatever the component asks | what the component reports, through [Player API 4](/spec/player-api/#the-parameter-module) | what the component reports |
 
 A score sent with an `exact` or `choice` answer is ignored: the check works it out. A score outside 0 to 1 is not a result, and is refused.
 
@@ -159,14 +155,9 @@ A player may show the accepted answer, the right choice, or the criterion withou
 
 ### 6.1 Matching
 
-A given string matches an expected one when they are equal after each is changed by these steps, in order:
+A given string matches an expected one when they are equal after each is trimmed, has every run of whitespace made one space, and is made lowercase. An empty given string matches nothing.
 
-1. Remove every whitespace character.
-2. Make every letter lowercase.
-3. Replace `−` (U+2212), `–` (U+2013), and `—` (U+2014) with `-`, `×` with `*`, and `÷` with `/`.
-4. Remove `.` characters from the end.
-
-An empty given string matches nothing. When the two still differ and the expected string contains `=`, the given string also matches when it equals the changed part of the expected string after its first `=`, if that part is not empty. Nothing else is done: `0.5` does not match `1/2`.
+Nothing else is done: `x=4` does not match `x = 4`, `4` does not match `x = 4`, and `0.5` does not match `1/2`. An author lists each form an answer may take in `accept`, and a check that needs more, such as comparing numbers, is a [`custom`](#question-header) question.
 
 ## 7. Links
 
@@ -176,11 +167,11 @@ A body or a component links to other files of the course. A link is written in o
 | --- | --- |
 | `./name`, `../name`, or a bare relative path in a Markdown image | the path relative to the folder of the file it is written in |
 | `@course/name` | the path relative to `src/` |
-| `parameter`, `react`, `react/jsx-runtime` | the modules a player provides ([Player API 3](/spec/player-api/#what-a-player-provides)) |
+| `parameter`, `react`, `react/jsx-runtime` | the modules a player provides ([Player API 4](/spec/player-api/#what-a-player-provides)) |
 
 A link that leaves the course folder, or enters a folder whose name starts with `.`, is an error. An import of anything else, such as a package name, is an error.
 
-A path leads to the file at that path. When there is none and the path has no extension, it leads to the first of `.tsx`, `.ts`, `.jsx`, `.js` that exists. A link to a file that does not exist is an error.
+A path leads to the file at that path, so a link names the file with its extension: `./Balance.tsx`, not `./Balance`. A link to a file that does not exist is an error.
 
 ### What can be linked
 
@@ -210,9 +201,10 @@ A checker reports each problem with the file it is in. It does not stop at the f
 
 ## Versions
 
-This is format 6. A change that makes a valid format 6 course invalid, or that changes how one is graded or named, is a new format number. A course says its format in `format`, and a tool says which formats it reads.
+This is format 7. A change that makes a valid format 7 course invalid, or that changes how one is graded or named, is a new format number. A course says its format in `format`, and a tool says which formats it reads.
 
 | Format | Changed |
 | --- | --- |
-| 6 | Simpler. No `practice` edges, no `aliases`, no workspaces, and the source folder is always `src/`. A name part is lowercase letters, digits, and `-`, and an order number is digits and `-`. |
+| 7 | Simpler again. A question's header has no `[check]` table. Folders sort as a file browser sorts them, and a topic has no list of order numbers. A typed answer is matched only after trimming, spacing, and case. A result is a score and a response. A link names its file's extension. The manifest has no `authors`, `license`, or `repository`. |
+| 6 | No `practice` edges, no `aliases`, no workspaces, and the source folder is always `src/`. A name part is lowercase letters, digits, and `-`. |
 | 5 | An answer ends in a result, a score and whether it passed a pass mark, in place of format 4's four grades. |

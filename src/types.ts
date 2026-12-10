@@ -6,7 +6,6 @@ export type { CompiledMdx } from "./bindings/CompiledMdx";
 export type { CourseBody } from "./bindings/CourseBody";
 export type { CourseSnapshot } from "./bindings/CourseSnapshot";
 export type { Diagnostic } from "./bindings/Diagnostic";
-export type { Effort } from "./bindings/Effort";
 export type { Example } from "./bindings/Example";
 export type { Kind } from "./bindings/Kind";
 export type { Outcome } from "./bindings/Outcome";

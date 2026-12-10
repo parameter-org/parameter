@@ -1,57 +1,44 @@
 {
-  "format": 6,
+  "format": 7,
   "name": "conformance/edges",
   "title": "Edges",
   "description": "",
-  "authors": [],
-  "license": null,
-  "repository": null,
   "topics": [
+    {
+      "name": "integers",
+      "title": "integers",
+      "requires": [],
+      "lesson": "src/01-integers/topic.mdx.js",
+      "questions": [
+        {
+          "name": "integers/q",
+          "prompt": "src/01-integers/q/question.mdx.js",
+          "kind": "exact",
+          "accept": [
+            "5"
+          ],
+          "pass": 1.0
+        }
+      ]
+    },
     {
       "name": "equality",
       "title": "Equality",
       "requires": [
         "integers"
       ],
-      "order": [
-        2
-      ],
       "lesson": "src/02-equality/topic.mdx.js",
       "questions": [
         {
           "name": "equality/q",
           "prompt": "src/02-equality/q/question.mdx.js",
-          "check": {
-            "kind": "choice",
-            "choices": [
-              "5",
-              "-5"
-            ],
-            "answer": "-5",
-            "pass": 1.0
-          }
-        }
-      ]
-    },
-    {
-      "name": "integers",
-      "title": "integers",
-      "requires": [],
-      "order": [
-        1
-      ],
-      "lesson": "src/01-integers/topic.mdx.js",
-      "questions": [
-        {
-          "name": "integers/q",
-          "prompt": "src/01-integers/q/question.mdx.js",
-          "check": {
-            "kind": "exact",
-            "accept": [
-              "5"
-            ],
-            "pass": 1.0
-          }
+          "kind": "choice",
+          "choices": [
+            "5",
+            "-5"
+          ],
+          "answer": "-5",
+          "pass": 1.0
         }
       ]
     },
@@ -62,38 +49,29 @@
         "equality",
         "integers"
       ],
-      "order": [
-        3
-      ],
       "lesson": "src/03-one-step/topic.mdx.js",
       "questions": [
         {
           "name": "one-step/explain",
           "prompt": "src/03-one-step/explain/question.mdx.js",
-          "check": {
-            "kind": "self",
-            "criterion": "Undo it on both sides.",
-            "pass": 0.5
-          }
+          "kind": "self",
+          "criterion": "Undo it on both sides.",
+          "pass": 0.5
         },
         {
           "name": "one-step/negative",
           "prompt": "src/03-one-step/negative/question.mdx.js",
-          "check": {
-            "kind": "exact",
-            "accept": [
-              "x = -2"
-            ],
-            "pass": 1.0
-          }
+          "kind": "exact",
+          "accept": [
+            "x = -2"
+          ],
+          "pass": 1.0
         },
         {
           "name": "one-step/tap",
           "prompt": "src/03-one-step/tap/question.mdx.js",
-          "check": {
-            "kind": "custom",
-            "pass": 1.0
-          }
+          "kind": "custom",
+          "pass": 1.0
         }
       ]
     }

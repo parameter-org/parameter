@@ -1,4 +1,4 @@
-//! What a question's check observes: Course format 5, section 6.
+//! What a question's check observes: Course format 7, section 6.
 //!
 //! An answer ends in a **result**: a score from 0 to 1, and whether it
 //! passed, which is whether the score reached the question's `pass` mark. The
@@ -6,20 +6,8 @@
 //! with a result is the tool's. `accept` is compared the way
 //! [`crate::parse::equivalent`] says.
 
-use serde::{Deserialize, Serialize};
-
 use crate::error::{Error, err};
 use crate::parse::{Check, equivalent};
-
-/// How hard an answer felt, when the learner or a component says so. A
-/// result without it says nothing about effort.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
-#[serde(rename_all = "lowercase")]
-pub enum Effort {
-    Hard,
-    Easy,
-}
 
 /// What the learner gave.
 #[derive(Debug, Clone, Default)]
@@ -143,10 +131,10 @@ mod tests {
             text: Some(text.into()),
             ..Answer::default()
         };
-        let right = exact.grade(&typed("4"), 1.0).unwrap();
+        let right = exact.grade(&typed(" X = 4 "), 1.0).unwrap();
         assert_eq!((right.score, right.passed), (Some(1.0), Some(true)));
-        assert_eq!(right.response.as_deref(), Some("4"));
-        assert_eq!(exact.grade(&typed("5"), 1.0).unwrap().passed, Some(false));
+        assert_eq!(right.response.as_deref(), Some("X = 4"));
+        assert_eq!(exact.grade(&typed("4"), 1.0).unwrap().passed, Some(false));
         assert!(exact.grade(&typed("  "), 1.0).is_err());
 
         let custom = Check::Custom;
