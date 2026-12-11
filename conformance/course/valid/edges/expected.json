@@ -1,0 +1,79 @@
+{
+  "description": "",
+  "format": 7,
+  "moved": [],
+  "title": "Edges",
+  "topics": [
+    {
+      "lesson": "src/01-integers/topic.mdx",
+      "name": "integers",
+      "questions": [
+        {
+          "accept": [
+            "5"
+          ],
+          "kind": "exact",
+          "name": "integers/q",
+          "pass": 1.0,
+          "prompt": "src/01-integers/q/question.mdx"
+        }
+      ],
+      "requires": [],
+      "title": "integers"
+    },
+    {
+      "lesson": "src/02-equality/topic.mdx",
+      "name": "equality",
+      "questions": [
+        {
+          "answer": "-5",
+          "choices": [
+            "5",
+            "-5"
+          ],
+          "kind": "choice",
+          "name": "equality/q",
+          "pass": 1.0,
+          "prompt": "src/02-equality/q/question.mdx"
+        }
+      ],
+      "requires": [
+        "integers"
+      ],
+      "title": "Equality"
+    },
+    {
+      "lesson": "src/03-one-step/topic.mdx",
+      "name": "one-step",
+      "questions": [
+        {
+          "criterion": "Undo it on both sides.",
+          "kind": "self",
+          "name": "one-step/explain",
+          "pass": 0.5,
+          "prompt": "src/03-one-step/explain/question.mdx"
+        },
+        {
+          "accept": [
+            "x = -2"
+          ],
+          "kind": "exact",
+          "name": "one-step/negative",
+          "pass": 1.0,
+          "prompt": "src/03-one-step/negative/question.mdx"
+        },
+        {
+          "kind": "custom",
+          "name": "one-step/tap",
+          "pass": 1.0,
+          "prompt": "src/03-one-step/tap/question.mdx"
+        }
+      ],
+      "requires": [
+        "equality",
+        "integers"
+      ],
+      "title": "One step"
+    }
+  ]
+}

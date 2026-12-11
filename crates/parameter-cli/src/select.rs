@@ -17,7 +17,7 @@ pub fn courses(path: &Path, select: &Select) -> Result<Vec<PathBuf>, Failure> {
     };
     if found.is_empty() {
         return Err(Failure(format!(
-            "there is no {MANIFEST} in {} or any folder above or below it. Run `parameter new <name>` to start a course, or `parameter init` to make this folder one",
+            "there is no {MANIFEST} in {} or any folder above or below it. Run `parameter init <folder>` to start a course",
             shown(path).display()
         )));
     }

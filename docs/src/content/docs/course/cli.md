@@ -1,16 +1,14 @@
 ---
 title: The parameter command
-description: Installing parameter, and what new, init, check, lock, build, and list do.
+description: Installing parameter, and what init, check, lock, and list do.
 ---
 
 `parameter` is the tool for writing courses. It creates a course, checks it, and builds it into a folder a player can load. It never runs a course for a learner: that is the app.
 
 ```
-parameter new <path>      create a course in a new folder
-parameter init [path]     make an existing folder a course
+parameter init [path]     make a folder a course, creating it if needed
 parameter check [path]    check courses
 parameter lock [path]     record where moved topics went, in parameter.lock
-parameter build [path]    build courses into dist/
 parameter list [path]     list the courses below a folder
 ```
 
@@ -28,7 +26,7 @@ That puts `parameter` in `~/.cargo/bin`, which `rustup` adds to the `PATH`. Inst
 
 **Node.** Building and rendering lessons needs [Node](https://nodejs.org) 20 or later, because the MDX compiler is JavaScript. `parameter` carries the compiler and React itself, so nothing from npm is needed. `parameter check --quick` works without Node. To use a Node that is not on the `PATH`, set `PARAMETER_NODE` to its path.
 
-**TypeScript**, for checking the types of a course's components, comes from the course: `npm install` in a course made by `parameter new` installs it.
+**TypeScript**, for checking the types of a course's components, comes from the course: `npm install` in a course made by `parameter init` installs it.
 
 ## Where a command works
 
@@ -41,35 +39,28 @@ Every command finds `parameter.toml` by walking up from the folder it is given, 
 
 `--course <name>` keeps only the courses whose folder has that name, among the ones found, or whose [source](/spec/course-format/#where-a-course-comes-from) it is. Give it more than once for several. So in a repository with a `courses/` folder, `parameter check --course intervals` from the root checks `courses/intervals`.
 
-## `parameter new`
+## `parameter init`
 
 ```
-parameter new music-theory
-parameter new courses/intervals --title "Intervals"
+parameter init music-theory
+parameter init courses/intervals --title "Intervals"
+parameter init
 ```
 
-Creates the folder and a small course in it that passes every check. It has two topics, one question of each kind, and a component. The title defaults to the folder's name, in words.
+Makes a folder a course: the one you name, created if it does not exist, or else the folder you are in. An empty or new folder gets a small course that passes every check: two topics, one question of each kind, and a component. The title defaults to the folder's name, in words.
 
 ```
 parameter.toml        the manifest
 parameter.lock        the history of the topics' names, started empty
 README.md
-.gitignore            dist/ and node_modules/
+.gitignore            node_modules/
 package.json          TypeScript, for checking the components' types
 tsconfig.json         tells an editor what @course/ and parameter mean
 parameter.d.ts        the description of the parameter module
 src/                  the course
 ```
 
-
-## `parameter init`
-
-```
-parameter init
-parameter init path/to/folder --title "Notes"
-```
-
-Makes an existing folder a course. It writes the files of a new course that the folder does not have, and never replaces one, and starts `parameter.lock`. It adds the starter topics only when the folder has no `src/`. A folder that already has a `parameter.toml` is left alone.
+In a folder that already has files, it adds only the ones it does not have and never replaces one, and it adds the starter topics only when there is no `src/`. A folder that already has a `parameter.toml` is left alone.
 
 ## `parameter check`
 
@@ -111,19 +102,6 @@ It needs only the folders, so it runs even when a file in the course has an erro
 | `--moved OLD=NEW` | `OLD` became `NEW`. Give it more than once, or `NEW,NEW`, for a split. |
 | `--removed OLD` | `OLD` was removed. Learners lose their progress on it. |
 
-## `parameter build`
-
-```
-parameter build
-parameter build --out public/courses
-```
-
-Writes the course to `dist/` in the course: a standard JavaScript module for every file a lesson can load, every image, sound, and video, and `course.json`, which describes the course. [Builder](/course/builder/#a-built-course) describes the folder. It is what a player that is not this app would load.
-
-The build is written beside its destination and moved into place when it is complete, so a failed build leaves the old one where it was. An existing destination is replaced only when it is empty or is an earlier build. With `--out` and several courses, each goes to a folder of its folder's name inside it.
-
-`build` compiles and links. It does not check types or render. Run `parameter check` for those.
-
 ## `parameter list`
 
 ```
@@ -164,4 +142,4 @@ What a person reads goes to stderr. It is in colour when stderr is a terminal, u
 | --- | --- |
 | `0` | Every course is fine. Warnings do not change this. |
 | `1` | A course has an error. |
-| `2` | The command could not do its work: no `parameter.toml` above or below the folder, no Node for a build, a `--course` name that matches no course, a moved topic `parameter lock` cannot ask about, or a mistake in the command itself. |
+| `2` | The command could not do its work: no `parameter.toml` above or below the folder, no Node for `check`, a `--course` name that matches no course, a moved topic `parameter lock` cannot ask about, or a mistake in the command itself. |

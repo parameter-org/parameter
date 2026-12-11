@@ -49,10 +49,9 @@ A note is 440 Hz. What frequency is a perfect fifth higher?
 ```
 cargo install --path crates/parameter-cli    once: installs `parameter`
 
-parameter new music-theory      a new course that passes every check
+parameter init music-theory     a new course that passes every check
 parameter check                 the folder, the headers, the types, then build and render every lesson
 parameter lock                  after moving topics, record where they went, so learners keep their progress
-parameter build                 write the course to dist/, for any player to load
 parameter list                  the courses below a folder
 ```
 
@@ -80,7 +79,7 @@ npm run check:app               start the real app, choose a course, go through 
 `npm run docs` serves the docs site in `docs/`.
 
 - [Writing a course](docs/src/content/docs/course/first-course.md): a walkthrough, then the command, components, and the checks.
-- [Specifications](docs/src/content/docs/spec/index.md): Course format 7, Player API 4, and Attempt log 2, which any tool can implement, and the conformance suite that checks it.
+- [Specifications](docs/src/content/docs/spec/index.md): Course format 7, Player API 5, and Attempt log 2, which any tool can implement, and the conformance suite that checks it.
 - [Using the app](docs/src/content/docs/study/using.md): keys, labels, retention, and where progress is kept.
 - [Scheduling](docs/src/content/docs/study/scheduling.md): how the next question is chosen, and why.
 - [Limits and what is next](docs/src/content/docs/limits.md): what is not built.

@@ -5,7 +5,7 @@ description: The specification of a course - its folder, its manifest, its topic
 
 This is the specification of a Parameter course, format 7. A course that follows it can be read by any tool that reads format 7, and graded the same way by any player. The guides, [Your first course](/course/first-course/) and the pages beside it, teach the same things by example. Where they differ, this page is right.
 
-What a course's components can import from a player is [Player API 4](/spec/player-api/). What a learner's answers leave behind is [Attempt log 2](/spec/attempt-log/). The [conformance suite](/spec/#conformance) checks an implementation against all three.
+What a course's components can import from a player is [Player API 5](/spec/player-api/). What a learner's answers leave behind is [Attempt log 2](/spec/attempt-log/). The [conformance suite](/spec/#conformance) checks an implementation against all three.
 
 ## 1. A course
 
@@ -155,7 +155,7 @@ Each kind of check gives its score this way:
 | `exact` | non-empty text | 1 when it [matches](#61-matching) any string in `accept`, 0 otherwise | the text |
 | `choice` | one of the choices | 1 when it matches `answer`, 0 otherwise | the choice |
 | `self` | text, then, after seeing the criterion, a judgment of how much of it the answer meets: not at all, partly, or fully | 0, 0.5, or 1 | the text |
-| `custom` | whatever the component asks | what the component reports, through [Player API 4](/spec/player-api/#the-parameter-module) | what the component reports |
+| `custom` | whatever the component asks | what the component reports, through [Player API 5](/spec/player-api/#the-parameter-module) | what the component reports |
 
 A score sent with an `exact` or `choice` answer is ignored: the check works it out. A score outside 0 to 1 is not a result, and is refused.
 
@@ -175,7 +175,7 @@ A body or a component links to other files of the course. A link is written in o
 | --- | --- |
 | `./name`, `../name`, or a bare relative path in a Markdown image | the path relative to the folder of the file it is written in |
 | `@course/name` | the path relative to `src/` |
-| `parameter`, `react`, `react/jsx-runtime` | the modules a player provides ([Player API 4](/spec/player-api/#what-a-player-provides)) |
+| `parameter`, `react`, `react/jsx-runtime` | the modules a player provides ([Player API 5](/spec/player-api/#what-a-player-provides)) |
 
 A link that leaves the course folder, or enters a folder whose name starts with `.`, is an error. An import of anything else, such as a package name, is an error.
 

@@ -36,6 +36,6 @@ error: question `getting-started/a-typed-answer` has no accepted answer
   --> src/01-getting-started/01-a-typed-answer/question.mdx
 ```
 
-Some can only be found by `parameter check`, since the app and `parameter build` do not look for them: a type error in a component, and a lesson or question that throws when it is rendered. In the app, a lesson that throws shows the error on its own card.
+Some can only be found by `parameter check`, since the app does not look for them: a type error in a component, and a lesson or question that throws when it is rendered. In the app, a lesson that throws shows the error on its own card.
 
 The build reaches every file any lesson can load, so a broken component is found when the course is opened and not when a learner reaches it. [Builder](/course/builder/) says how.

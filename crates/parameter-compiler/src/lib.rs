@@ -31,10 +31,6 @@ use oxc::semantic::SemanticBuilder;
 use oxc::span::{SourceType, Span};
 use oxc::transformer::{TransformOptions, Transformer};
 use parameter_course::{Course, Diagnostic, Error, FileKind, Import, Severity, kind_of, resolve_import};
-
-mod dist;
-
-pub use dist::{AppImports, DESCRIPTION, Dist, description, write_dist};
 use serde::Deserialize;
 
 fn err(message: impl Into<String>) -> Error {
@@ -60,7 +56,8 @@ pub struct CompiledMdx {
     pub code: String,
 }
 
-/// A built course.
+/// A course compiled and linked: what a player shows, and what `parameter
+/// check` renders. It is not a format: a course is published as its source.
 #[derive(Debug, Default)]
 pub struct Built {
     /// Every lesson, prompt, snippet, component, stylesheet, and data file,

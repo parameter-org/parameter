@@ -8,7 +8,7 @@ Parameter is a set of formats first and a set of programs second. Courses and le
 | Specification | Version | Covers | Between |
 | --- | --- | --- | --- |
 | [Course format](/spec/course-format/) | 7 | The folder, `parameter.toml`, topics and questions, `requires`, the result each check gives an answer, links, and what is an error. | An author and every tool that reads a course |
-| [Player API](/spec/player-api/) | 4 | What a player gives a course: the `parameter` module, React, how a body is shown and styled. A built course and `course.json`. | A course's components and every player |
+| [Player API](/spec/player-api/) | 5 | What a player gives a course: the `parameter` module, React, how a body is shown and styled. A player loads a course from its source. | A course's components and every player |
 | [Attempt log](/spec/attempt-log/) | 2 | The record of a learner's answers, how it is read, and how a line is joined to a course that has changed. | Every study tool |
 
 ## What is not specified
@@ -23,14 +23,14 @@ Nor is how a player looks, beyond the [styling it promises a course](/spec/playe
 
 | Folder | A case is | An implementation passes when |
 | --- | --- | --- |
-| `conformance/course/valid/` | a course, and the `course.json` that describes it | it loads the course with no error, and describes it the same way |
+| `conformance/course/valid/` | a course, and an `expected.json` of what it holds | it loads the course with no error, and finds the same topics, questions, order, and history |
 | `conformance/course/invalid/` | a course with one mistake, and the file the error is in | it refuses the course, with an error in that file |
 | `conformance/grading.json` | a check, an answer, and the result | it grades the answer the same way |
 | `conformance/log/` | a course, an `attempts.jsonl`, and the attempts once read and joined | it reads and joins the log the same way |
 
 Each case says what it shows in its `case.json`. `conformance/README.md` gives the exact layout of a case.
 
-`parameter-course`, `parameter-compiler`, and `parameter-study` run the whole suite in their tests. A change to a specification comes with the cases that show it.
+`parameter-course` and `parameter-study` run the whole suite in their tests. A change to a specification comes with the cases that show it.
 
 The suite does not yet cover the errors only building or rendering finds, such as a body that does not compile, or the Player API, which needs a player to test.
 

@@ -1,6 +1,6 @@
 # Conformance
 
-Cases that check an implementation against the specifications in `docs/src/content/docs/spec/`: Course format 7, Player API 4, and Attempt log 2. Every case is data, so an implementation in any language can run them. `parameter-course`, `parameter-compiler`, and `parameter-study` run them all in `cargo test`.
+Cases that check an implementation against the specifications in `docs/src/content/docs/spec/`: Course format 7, Player API 5, and Attempt log 2. Every case is data, so an implementation in any language can run them. `parameter-course` and `parameter-study` run them all in `cargo test`.
 
 ```
 course/valid/<case>/      a course that is valid
@@ -14,9 +14,22 @@ log/<case>/               a course and a log, and the log once read and joined
 | File | Is |
 | --- | --- |
 | `case.json` | `about`, what the case shows, and `course`, the course's folder inside the case. |
-| `course.json` | The course's description, as Player API 4 specifies it. |
+| `expected.json` | What the course holds, in the shape below. |
 
-An implementation passes when it loads the course with no error, and its description of the course equals `course.json` as JSON. Warnings are allowed.
+An implementation passes when it loads the course with no error, and what it found equals `expected.json` as JSON. Warnings are allowed. Numbers compare as numbers.
+
+`expected.json` is an object:
+
+| Field | Is |
+| --- | --- |
+| `format` | The manifest's `format`. |
+| `title`, `description` | From the manifest. `description` is `""` when the manifest has none. |
+| `topics` | Every topic, in the course's [order](../docs/src/content/docs/spec/course-format.md#order). |
+| `moved` | The course's history from `parameter.lock`, oldest first: each record's `from` and `to`. Empty when the course has no `parameter.lock`. |
+
+Each topic has `name`, `title`, and `requires`, as in the course; `lesson`, the course path of its `topic.mdx`, or `null` when the lesson is empty; and `questions`, in order.
+
+Each question has `name`; `prompt`, the course path of its `question.mdx`; `kind`, with that kind's fields beside it as in the header (`exact` with `accept`, `choice` with `choices` and `answer`, `self` with `criterion`, or `custom` alone); and `pass`, `1` when the header does not set it.
 
 ## `course/invalid/<case>/`
 
@@ -24,7 +37,7 @@ An implementation passes when it loads the course with no error, and its descrip
 
 ## `grading.json`
 
-A list. Each entry has `about`, a `check` in the shape `course.json` uses, including its `pass` mark, an `answer` with any of `text`, `choice`, `score`, and `response`, and `result`:
+A list. Each entry has `about`, a `check` in the shape a question has in `expected.json`, `kind` and its fields and the `pass` mark, an `answer` with any of `text`, `choice`, `score`, and `response`, and `result`:
 
 | `result` | Means |
 | --- | --- |
@@ -38,6 +51,6 @@ A list. Each entry has `about`, a `check` in the shape `course.json` uses, inclu
 
 ## Adding a case
 
-A change to a specification comes with the cases that show it. Write the case by hand. For a valid course, `PARAMETER_BLESS=1 cargo test -p parameter-compiler --test conformance` writes its `course.json`. Read what it wrote against the specification before committing it: a case written by the implementation only shows the implementation agrees with itself.
+A change to a specification comes with the cases that show it. Write the case by hand. For a valid course, `PARAMETER_BLESS=1 cargo test -p parameter-course --test conformance` writes its `expected.json`. Read what it wrote against the specification before committing it: a case written by the implementation only shows the implementation agrees with itself.
 
 Not covered yet: errors that only building or rendering a course finds, such as a body that does not compile or that throws. `parameter check`'s own tests cover those.

@@ -11,8 +11,8 @@ use crate::validate::CourseBody;
 /// The lessons and prompts in `paths`, and every other `.mdx` file in the
 /// source folder `src`, which is a snippet. Each is the whole file, header
 /// included, so that a line number from the MDX compiler is a line of the
-/// file. Only the source folder is read: a course root also holds
-/// `node_modules/` and `dist/`, which are not the course.
+/// file. Only the source folder is read: a course root may also hold
+/// `node_modules/`, which is not the course.
 pub(crate) fn sources(root: &Path, src: &str, mut paths: BTreeSet<String>) -> Result<Vec<CourseBody>, Error> {
     let mut found = Vec::new();
     walk(root, src, &mut found)?;

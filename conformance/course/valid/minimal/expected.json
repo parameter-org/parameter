@@ -1,0 +1,25 @@
+{
+  "description": "",
+  "format": 7,
+  "moved": [],
+  "title": "Minimal",
+  "topics": [
+    {
+      "lesson": "src/a/topic.mdx",
+      "name": "a",
+      "questions": [
+        {
+          "accept": [
+            "5"
+          ],
+          "kind": "exact",
+          "name": "a/q",
+          "pass": 1.0,
+          "prompt": "src/a/q/question.mdx"
+        }
+      ],
+      "requires": [],
+      "title": "a"
+    }
+  ]
+}

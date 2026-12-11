@@ -13,8 +13,8 @@ use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use parameter_compiler::{AppImports, write_dist};
-use parameter_course::{Course, Diagnostic, LOCK, Severity, load_course};
+use parameter_compiler::{Addresses, build_course};
+use parameter_course::{Course, Diagnostic, Error, FileKind, LOCK, Severity, load_course};
 use serde::Serialize;
 
 use crate::report::{Out, plural, shown};
@@ -133,22 +133,23 @@ fn check(dir: &Path, quick: bool, locked: bool, toolkit: &mut Option<Toolkit>) -
     let compiled_clean = compiled.failures.is_empty();
     report.diagnostics.extend(compiled.failures.into_iter().map(error));
     let scratch = scratch_folder()?;
-    let dist = write_dist(
-        &course,
-        compiled.compiled,
-        &scratch,
-        &AppImports::Folder("__app".into()),
-    )?;
-    let built_clean = compiled_clean && dist.failures.is_empty();
-    report.diagnostics.extend(dist.failures);
+    let mut built = build_course(&course, compiled.compiled, &Scratch);
+    let built_clean = compiled_clean && built.failures.is_empty();
+    report.diagnostics.append(&mut built.failures);
     // A body that imports something that did not build fails to render for the
     // same reason, so it is rendered only when the build is clean.
     if built_clean {
-        let failures = toolkit.render(&scratch, &dist.bodies)?;
+        write_scratch(&scratch, &built)?;
+        let bodies: Vec<String> = course
+            .body_paths()
+            .into_iter()
+            .filter(|path| built.modules.contains_key(path))
+            .collect();
+        let failures = toolkit.render(&scratch, &bodies)?;
         report.diagnostics.extend(failures.into_iter().map(error));
         report.summary = format!(
             "{counts}; {} built and rendered",
-            plural(dist.bodies.len(), "lesson or question", "lessons and questions")
+            plural(bodies.len(), "lesson or question", "lessons and questions")
         );
     }
     let _ = fs::remove_dir_all(&scratch);
@@ -176,6 +177,69 @@ fn error(problem: Problem) -> Diagnostic {
         severity: Severity::Error,
         message: problem.message,
         path: Some(problem.path),
+    }
+}
+
+/// The folder in the scratch build that the toolkit writes `react`,
+/// `react/jsx-runtime`, and `parameter` to, since Node has no import map.
+const APP_FOLDER: &str = "__app";
+
+/// Addresses for the scratch build the render reads from disk: a relative
+/// path to the other file's module, and the toolkit's copies of what the app
+/// provides.
+struct Scratch;
+
+impl Addresses for Scratch {
+    fn course(&self, importer: &str, path: &str, _kind: FileKind) -> String {
+        format!("{}.js", relative(importer, path))
+    }
+
+    fn app(&self, importer: &str, module: &str) -> String {
+        format!("{}.js", relative(importer, &format!("{APP_FOLDER}/{module}")))
+    }
+}
+
+/// Write every module of the build into `out`, at its course path with `.js`
+/// added. A media file a script imports gets a module whose default export
+/// is the file's address; rendering to a string never fetches it.
+fn write_scratch(out: &Path, built: &parameter_compiler::Built) -> Result<(), Error> {
+    let media = built.media.iter().map(|path| {
+        let file = path.rsplit('/').next().unwrap_or(path);
+        let code = format!(
+            "export default new URL({:?}, import.meta.url).href;\n",
+            format!("./{file}")
+        );
+        (path, code)
+    });
+    for (path, code) in built
+        .modules
+        .iter()
+        .map(|(path, code)| (path, code.clone()))
+        .chain(media)
+    {
+        let file = out.join(format!("{path}.js"));
+        if let Some(parent) = file.parent() {
+            fs::create_dir_all(parent).map_err(|error| Error::new(format!("{}: {error}", parent.display())))?;
+        }
+        fs::write(&file, code).map_err(|error| Error::new(format!("{}: {error}", file.display())))?;
+    }
+    Ok(())
+}
+
+/// The path from one file to another, both relative to the same folder, as
+/// an import writes it.
+fn relative(from: &str, to: &str) -> String {
+    let from: Vec<&str> = from.split('/').collect();
+    let from = &from[..from.len() - 1];
+    let to: Vec<&str> = to.split('/').collect();
+    let shared = from.iter().zip(&to).take_while(|(a, b)| a == b).count();
+    let mut parts = vec![".."; from.len() - shared];
+    parts.extend(&to[shared..]);
+    let joined = parts.join("/");
+    if joined.starts_with("..") {
+        joined
+    } else {
+        format!("./{joined}")
     }
 }
 
@@ -225,5 +289,24 @@ fn print(out: &Out, report: &Report) {
                 String::new()
             }
         ));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::relative;
+
+    #[test]
+    fn a_relative_import_is_from_the_importing_file() {
+        assert_eq!(relative("src/a/topic.mdx", "src/a/Balance.tsx"), "./Balance.tsx");
+        assert_eq!(relative("src/a/q/question.mdx", "src/a/Balance.tsx"), "../Balance.tsx");
+        assert_eq!(
+            relative("src/a/topic.mdx", "src/components/Listen.tsx"),
+            "../components/Listen.tsx"
+        );
+        assert_eq!(
+            relative("src/topic.mdx", "__app/react/jsx-runtime"),
+            "../__app/react/jsx-runtime"
+        );
     }
 }

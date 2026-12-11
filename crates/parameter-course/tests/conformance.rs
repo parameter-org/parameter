@@ -1,11 +1,15 @@
 //! The conformance suite in `conformance/`, for the parts this crate
 //! implements: loading a course, refusing an invalid one, and grading.
+//!
+//! Run with `PARAMETER_BLESS=1` to write each valid case's `expected.json`
+//! instead of comparing with it, after a change to the specification, and
+//! read every change before committing it.
 
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use parameter_course::{Answer, Check, Course, Severity};
-use serde_json::Value;
+use serde_json::{Value, json};
 
 fn suite() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../conformance")
@@ -33,12 +37,84 @@ fn course_of(dir: &Path, case: &Value) -> PathBuf {
 }
 
 #[test]
-fn a_valid_course_loads_with_no_error() {
+fn a_valid_course_loads_as_its_case_says() {
+    let bless = std::env::var_os("PARAMETER_BLESS").is_some();
     for (dir, case) in cases("course/valid") {
         let (course, diagnostics) = Course::load(&course_of(&dir, &case));
         let errors: Vec<_> = diagnostics.iter().filter(|d| d.severity == Severity::Error).collect();
-        assert!(course.is_some() && errors.is_empty(), "{}: {errors:?}", dir.display());
+        assert!(errors.is_empty(), "{}: {errors:?}", dir.display());
+        let course = course.unwrap_or_else(|| panic!("{} does not load", dir.display()));
+        let found = describe(&course);
+        let expected = dir.join("expected.json");
+        if bless {
+            fs::write(
+                &expected,
+                format!("{}\n", serde_json::to_string_pretty(&found).unwrap()),
+            )
+            .unwrap();
+        } else {
+            let wanted: Value = serde_json::from_str(&fs::read_to_string(&expected).unwrap()).unwrap();
+            assert_eq!(found, wanted, "{}", dir.display());
+        }
     }
+}
+
+/// A loaded course in the shape `conformance/README.md` gives for
+/// `expected.json`.
+fn describe(course: &Course) -> Value {
+    let mut topics: Vec<_> = course.topics.values().collect();
+    topics.sort_by_key(|topic| topic.order);
+    let topics: Vec<Value> = topics
+        .into_iter()
+        .map(|topic| {
+            let questions: Vec<Value> = course
+                .question_order
+                .get(&topic.id)
+                .into_iter()
+                .flatten()
+                .filter_map(|name| course.questions.get(name))
+                .map(|question| {
+                    let mut entry = json!({
+                        "name": question.id,
+                        "prompt": question.file,
+                        "pass": question.pass,
+                    });
+                    let fields = match &question.check {
+                        Check::Exact { accept } => json!({"kind": "exact", "accept": accept}),
+                        Check::Choice { choices, answer } => {
+                            json!({"kind": "choice", "choices": choices, "answer": answer})
+                        }
+                        Check::SelfRate { criterion } => json!({"kind": "self", "criterion": criterion}),
+                        Check::Custom => json!({"kind": "custom"}),
+                    };
+                    for (key, value) in fields.as_object().unwrap() {
+                        entry[key] = value.clone();
+                    }
+                    entry
+                })
+                .collect();
+            json!({
+                "name": topic.id,
+                "title": topic.title,
+                "requires": topic.requires,
+                "lesson": (!topic.lesson.is_empty()).then(|| topic.lesson_path()),
+                "questions": questions,
+            })
+        })
+        .collect();
+    let moved: Vec<Value> = course
+        .history
+        .moved
+        .iter()
+        .map(|moved| json!({"from": moved.from, "to": moved.to}))
+        .collect();
+    json!({
+        "format": course.manifest.format,
+        "title": course.manifest.title,
+        "description": course.manifest.description,
+        "topics": topics,
+        "moved": moved,
+    })
 }
 
 #[test]

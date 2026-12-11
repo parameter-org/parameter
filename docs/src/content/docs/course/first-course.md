@@ -10,12 +10,12 @@ A finished course to read alongside is `examples/intervals` in this repository.
 ## 1. Create it
 
 ```
-parameter new percent --title "Percentages"
+parameter init percent --title "Percentages"
 cd percent
 parameter check
 ```
 
-`parameter new` writes a small course that already passes every check, so `parameter check` prints that it checked it. Look around it:
+`parameter init` writes a small course that already passes every check, so `parameter check` prints that it checked it. Look around it:
 
 ```
 percent/
@@ -199,14 +199,6 @@ export default function Pick({ options, answer }: { options: string[]; answer: s
 ```
 
 Run `parameter check` again. In the app, choose **Courses** and open the folder again to see the change.
-
-## 8. Build it
-
-```
-parameter build
-```
-
-This writes the course to `dist/`: a JavaScript module for every lesson, question, and component, and `course.json`, which describes the course. It is what a player other than this app would load. [Builder](/course/builder/#a-built-course) describes it.
 
 ## Next
 

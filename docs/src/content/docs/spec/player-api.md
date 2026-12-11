@@ -1,9 +1,9 @@
 ---
-title: Player API 4
-description: The specification of what a player gives a course - the parameter module, React, how a body is shown and styled - and of a built course, which a player loads.
+title: Player API 5
+description: The specification of what a player gives a course - the parameter module, React, and how a body is shown and styled.
 ---
 
-A **player** is a program that shows a course to a learner: the Parameter app, or any other. This is the specification of what a player gives a course, version 4. A component written against it works in any player that provides it. [Course format 7](/spec/course-format/) courses are written against Player API 4.
+A **player** is a program that shows a course to a learner: the Parameter app, or any other. This is the specification of what a player gives a course, version 5. A component written against it works in any player that provides it. [Course format 7](/spec/course-format/) courses are written against Player API 5.
 
 ## What a player provides
 
@@ -17,7 +17,7 @@ A course imports exactly three modules from its player, by these names:
 
 ## The `parameter` module
 
-`parameter.d.ts` is the one description of it, in TypeScript. `parameter new` writes it into a course for an editor.
+`parameter.d.ts` is the one description of it, in TypeScript. `parameter init` writes it into a course for an editor.
 
 | Export | Is |
 | --- | --- |
@@ -86,59 +86,17 @@ A component can rely on these and on nothing else of the player's look. A player
 
 A checker renders every body once with no learner, as `parameter check` does in Node. Its `parameter` module reports a question that has not been answered, `done` false, and a keyboard nobody presses. So a component that reaches for `window`, `document`, or an `AudioContext` while it renders fails the check: it does that in an event handler or an effect instead.
 
-## A built course
+## Loading a course
 
-A **built course** is a course as a folder of standard JavaScript modules, which a player can load from a web server or from disk. `parameter build` writes one.
-
-```
-course.json                                 the description
-src/02-solving/01-one-step/topic.mdx.js     a lesson
-src/02-solving/01-one-step/01-undo-adding/question.mdx.js
-src/01-foundations/02-equality/Balance.tsx.js
-src/01-foundations/02-equality/scale.svg    every media file in the source folder
-```
-
-- **Modules.** Every course file a body can load is a module at its course path with `.js` added. A module imports another course module by a relative path.
-- **Player modules.** It imports `react`, `react/jsx-runtime`, and `parameter` by those bare names. A player maps them to its own copies, in a browser with an import map.
-- **Stylesheets and data.** A stylesheet's module applies its rules when it is loaded. A data file's module has the value as its default export.
-- **Media.** Every image, sound, and video in the source folder is copied to its course path. One that a script imports also has a module, whose default export is the file's absolute address, worked out from `import.meta.url`.
-
-### `course.json`
-
-A JSON object:
-
-| Field | Is |
-| --- | --- |
-| `format` | `7`. |
-| `title`, `description` | From the manifest. `description` is `""` when the manifest has none. |
-| `topics` | Every topic, in the course's [order](/spec/course-format/#order). |
-| `moved` | The course's [history](/spec/course-format/#9-history-parameterlock), oldest first: each record's `from` and `to`, so a player can join old answers. Empty when the course has no `parameter.lock`. |
-
-Each topic:
-
-| Field | Is |
-| --- | --- |
-| `name`, `title`, `requires` | As in the course. |
-| `lesson` | The path of the lesson's module, or `null` when the lesson is empty. |
-| `questions` | The topic's questions, in order. |
-
-Each question:
-
-| Field | Is |
-| --- | --- |
-| `name` | The question's name. |
-| `prompt` | The path of the prompt's module. |
-| `kind` | As in the header, with that kind's fields beside it: `exact` with `accept`, `choice` with `choices` and `answer`, `self` with `criterion`, or `custom` alone. |
-| `pass` | The pass mark, `1` when the header does not set it. |
-
-The answer keys are in `course.json`, because a player grades with them. A built course is the author's whole course, and nothing in it is hidden from whoever has the folder.
+A player loads a course from its source: the folder that [Course format 7](/spec/course-format/) describes, as a Git checkout or any copy of one. There is no built form of a course in the standard. How a player compiles the MDX and the components, and how it serves the modules, is its own, so long as every body it shows behaves as this page says.
 
 ## Versions
 
-This is Player API 4. Adding an export, a variable, or a field is a change within version 4. Removing or changing one is version 5, and a course format that needs it says so.
+This is Player API 5. Adding an export, a variable, or a field is a change within version 5. Removing or changing one is version 6, and a course format that needs it says so.
 
 | Version | Changed |
 | --- | --- |
+| 5 | There is no built course: `parameter build`'s folder and `course.json` are no longer part of the standard. A player loads a course from its source. The `parameter` module is unchanged. |
 | 4 | `submit` takes a score and a response, and no `effort`. In `course.json`, a question's check fields are on the question as in its header, topics are listed in course order with no `order`, and there are no `name`, `authors`, `license`, or `repository`. It has `moved`, the course's history. |
 | 3 | `course.json` has no `practice` and no `aliases`, which format 6 dropped. The `parameter` module is unchanged. |
 | 2 | `submit(result)`, with a score, in place of version 1's `submit(rating)` and its four grades. |

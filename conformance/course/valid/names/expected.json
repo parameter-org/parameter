@@ -1,0 +1,86 @@
+{
+  "description": "",
+  "format": 7,
+  "moved": [],
+  "title": "Names",
+  "topics": [
+    {
+      "lesson": "src/01-a/topic.mdx",
+      "name": "a",
+      "questions": [
+        {
+          "accept": [
+            "5"
+          ],
+          "kind": "exact",
+          "name": "a/2",
+          "pass": 1.0,
+          "prompt": "src/01-a/2/question.mdx"
+        },
+        {
+          "accept": [
+            "5"
+          ],
+          "kind": "exact",
+          "name": "a/b",
+          "pass": 1.0,
+          "prompt": "src/01-a/02-b/question.mdx"
+        },
+        {
+          "accept": [
+            "5"
+          ],
+          "kind": "exact",
+          "name": "a/10",
+          "pass": 1.0,
+          "prompt": "src/01-a/10/question.mdx"
+        },
+        {
+          "accept": [
+            "5"
+          ],
+          "kind": "exact",
+          "name": "a/c",
+          "pass": 1.0,
+          "prompt": "src/01-a/c/question.mdx"
+        }
+      ],
+      "requires": [],
+      "title": "a"
+    },
+    {
+      "lesson": "src/9-earlier/topic.mdx",
+      "name": "earlier",
+      "questions": [
+        {
+          "accept": [
+            "5"
+          ],
+          "kind": "exact",
+          "name": "earlier/q",
+          "pass": 1.0,
+          "prompt": "src/9-earlier/q/question.mdx"
+        }
+      ],
+      "requires": [],
+      "title": "earlier"
+    },
+    {
+      "lesson": "src/10-later/topic.mdx",
+      "name": "later",
+      "questions": [
+        {
+          "accept": [
+            "5"
+          ],
+          "kind": "exact",
+          "name": "later/q",
+          "pass": 1.0,
+          "prompt": "src/10-later/q/question.mdx"
+        }
+      ],
+      "requires": [],
+      "title": "later"
+    }
+  ]
+}

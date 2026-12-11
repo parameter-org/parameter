@@ -1,0 +1,69 @@
+{
+  "description": "",
+  "format": 7,
+  "moved": [],
+  "title": "Layout",
+  "topics": [
+    {
+      "lesson": "src/01-numbers/02-negatives/topic.mdx",
+      "name": "numbers/negatives",
+      "questions": [
+        {
+          "accept": [
+            "5"
+          ],
+          "kind": "exact",
+          "name": "numbers/negatives/first",
+          "pass": 1.0,
+          "prompt": "src/01-numbers/02-negatives/01-first/question.mdx"
+        },
+        {
+          "accept": [
+            "5"
+          ],
+          "kind": "exact",
+          "name": "numbers/negatives/second",
+          "pass": 1.0,
+          "prompt": "src/01-numbers/02-negatives/02-second/question.mdx"
+        },
+        {
+          "accept": [
+            "5"
+          ],
+          "kind": "exact",
+          "name": "numbers/negatives/harder/carry",
+          "pass": 1.0,
+          "prompt": "src/01-numbers/02-negatives/03-harder/01-carry/question.mdx"
+        },
+        {
+          "accept": [
+            "5"
+          ],
+          "kind": "exact",
+          "name": "numbers/negatives/unnumbered",
+          "pass": 1.0,
+          "prompt": "src/01-numbers/02-negatives/unnumbered/question.mdx"
+        }
+      ],
+      "requires": [],
+      "title": "Negative numbers"
+    },
+    {
+      "lesson": "src/01-numbers/positives/topic.mdx",
+      "name": "numbers/positives",
+      "questions": [
+        {
+          "accept": [
+            "5"
+          ],
+          "kind": "exact",
+          "name": "numbers/positives/q",
+          "pass": 1.0,
+          "prompt": "src/01-numbers/positives/q/question.mdx"
+        }
+      ],
+      "requires": [],
+      "title": "numbers/positives"
+    }
+  ]
+}

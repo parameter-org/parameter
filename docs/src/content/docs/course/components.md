@@ -3,7 +3,7 @@ title: Components and media
 description: How to use components, images, sound, video, stylesheets, and data in a course, how to style a component, and how a component reports a result.
 ---
 
-The body of a lesson or a question is MDX, so it can import a React component and use it beside the text. This page shows how. The exact rules are in [Course format 7](/spec/course-format/#7-links) and [Player API 4](/spec/player-api/).
+The body of a lesson or a question is MDX, so it can import a React component and use it beside the text. This page shows how. The exact rules are in [Course format 7](/spec/course-format/#7-links) and [Player API 5](/spec/player-api/).
 
 ```mdx
 import Balance from "./Balance.tsx"
@@ -45,7 +45,7 @@ A component is drawn on the app's page, inside a lesson or a prompt. It starts o
 
 **Plain elements are already styled.** A button, a text field, a table, or a player looks like the app's with no class on it.
 
-**Use the player's variables** for colours, fonts, corners, and spacing, such as `var(--parameter-ink)` and `var(--parameter-radius)`, so a component matches whichever player shows it. [Player API 4](/spec/player-api/#styling) lists them, and they and the plain elements are all a course can rely on.
+**Use the player's variables** for colours, fonts, corners, and spacing, such as `var(--parameter-ink)` and `var(--parameter-radius)`, so a component matches whichever player shows it. [Player API 5](/spec/player-api/#styling) lists them, and they and the plain elements are all a course can rely on.
 
 **A stylesheet is a `.css` file the component imports.** Its rules go on the page once, however many components import it.
 
@@ -71,7 +71,7 @@ A player's own class names are not part of the API, so a course does not use the
 
 ## Reporting a result
 
-A component in a [`custom`](/spec/course-format/#question-header) question reports what it saw: a score from 0 to 1, and what the learner did. It imports `useAttempt` and `useKeys` from `parameter`, which [Player API 4](/spec/player-api/#the-parameter-module) describes exactly.
+A component in a [`custom`](/spec/course-format/#question-header) question reports what it saw: a score from 0 to 1, and what the learner did. It imports `useAttempt` and `useKeys` from `parameter`, which [Player API 5](/spec/player-api/#the-parameter-module) describes exactly.
 
 ```tsx
 import { useAttempt, useKeys } from "parameter"
@@ -115,7 +115,7 @@ A component runs with the app's own privileges. A course is code, in the way a b
 
 ## Editor support
 
-A course made by `parameter new` has a `tsconfig.json`, which tells an editor what `@course/` means and that components are React, and a `package.json` that installs TypeScript and React's types. It also has `parameter.d.ts`, the description of the `parameter` module, which `parameter new` writes from the copy the command carries. Without these an editor marks correct components as errors. The example courses in this repository point at `packages/course/parameter.d.ts` instead of a copy.
+A course made by `parameter init` has a `tsconfig.json`, which tells an editor what `@course/` means and that components are React, and a `package.json` that installs TypeScript and React's types. It also has `parameter.d.ts`, the description of the `parameter` module, which `parameter init` writes from the copy the command carries. Without these an editor marks correct components as errors. The example courses in this repository point at `packages/course/parameter.d.ts` instead of a copy.
 
 ```json
 {

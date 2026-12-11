@@ -1,4 +1,4 @@
-//! The course `parameter new` writes: small, and passing every check, with
+//! The course `parameter init` writes: small, and passing every check, with
 //! one question of each kind. The files are in `template/`, beside `src/`.
 
 /// Each file, by its path in a new course. `{{title}}` is filled in.
