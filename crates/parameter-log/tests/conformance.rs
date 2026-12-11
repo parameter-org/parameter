@@ -5,7 +5,6 @@ use std::fs;
 use std::path::PathBuf;
 
 use parameter_course::Course;
-use parameter_study::Session;
 use serde_json::{Value, json};
 
 #[test]
@@ -21,13 +20,13 @@ fn a_log_is_read_and_joined_as_the_specification_says() {
         let course = Course::load(&dir.join(case["course"].as_str().unwrap()))
             .0
             .unwrap_or_else(|| panic!("{} does not load", dir.display()));
-        let opened = Session::open(course, &dir.join(case["log"].as_str().unwrap()), 0.9);
+        let read = parameter_log::read(&dir.join(case["log"].as_str().unwrap()));
         if case["error"] == json!(true) {
-            assert!(opened.is_err(), "{}: the log was read", dir.display());
+            assert!(read.is_err(), "{}: the log was read", dir.display());
         } else {
-            let session = opened.unwrap_or_else(|error| panic!("{}: {error}", dir.display()));
+            let attempts = read.unwrap_or_else(|error| panic!("{}: {error}", dir.display()));
             // In the order the specification gives: by time, then by place in the file.
-            let mut attempts = session.attempts().to_vec();
+            let mut attempts = parameter_log::join(&course, attempts);
             attempts.sort_by_key(|attempt| attempt.at);
             let got: Vec<Value> = attempts.iter().map(|a| serde_json::to_value(a).unwrap()).collect();
             assert_eq!(

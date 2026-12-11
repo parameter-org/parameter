@@ -1,9 +1,9 @@
 /* The docs in Parameter's look: ink on paper, no accent colour, a serif for
    titles and headings and a sans for reading. The values are the app's own,
-   from src/tokens.css. Everything here maps them onto Starlight's variables,
+   from brand/tokens.css. Everything here maps them onto Starlight's variables,
    plus a few rules for links, tables, the sidebar, and asides. */
 
-@import "../../../src/tokens.css";
+@import "../../../brand/tokens.css";
 
 /* Night: Starlight's default scheme. */
 :root {

@@ -1,6 +1,6 @@
 ---
 title: Your first course
-description: Write a two-topic course, check it, and open it in the app.
+description: Write a two-topic course, check it, and open it in a player.
 ---
 
 This page builds a small course about percentages. It has two topics, four questions, and one component. It takes about ten minutes. It needs the `parameter` command and Node: see [Installing it](/course/cli/#installing-it).
@@ -145,11 +145,7 @@ It asks what became of each starter topic. Answer that it was removed. Without a
 
 ## 6. Open it
 
-```
-npm run tauri dev
-```
-
-Choose **Open a course folder…** and pick `percent`. The app shows the first lesson, then its questions. A topic is learned after three right answers, and then `discount` is taught.
+Open the folder in a player. In [Para](https://github.com/parameter-org/para), choose **Open a course folder…** and pick `percent`. It shows the first lesson, then its questions. A topic is learned after three right answers, and then `discount` is taught, because it requires `percent-of`.
 
 ## 7. A question with a component
 

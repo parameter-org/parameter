@@ -5,16 +5,10 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 
-[features]
-# TypeScript types for the values an app sends a page. Only an app that has a
-# page wants them.
-ts = ["dep:ts-rs"]
-
 [dependencies]
 mime_guess.workspace = true
 serde.workspace = true
 toml.workspace = true
-ts-rs = { workspace = true, optional = true }
 
 [dev-dependencies]
 serde_json.workspace = true

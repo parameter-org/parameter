@@ -1,6 +1,6 @@
 # Parameter docs
 
-The docs, in two sections: `course/` for writing and building a course, and `study/` for studying one with the app. The map of the pages and the code behind each rule is in `../AGENTS.md`.
+The docs: `course/` for writing a course, and `spec/` for the standard. The map of the pages and the code behind each rule is in `../AGENTS.md`.
 
 ```
 npm install

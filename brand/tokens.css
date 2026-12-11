@@ -1,6 +1,6 @@
 /* Parameter's look: ink on warm paper, a serif for structure and a sans for
-   reading. The app (src/app.css) and the docs (docs/src/styles/parameter.css)
-   both build on these, so they cannot drift apart. */
+   reading. The docs (docs/src/styles/parameter.css) build on these, and Para
+   keeps a copy for its window. */
 
 :root {
   /* Paper to ink, light to dark. */

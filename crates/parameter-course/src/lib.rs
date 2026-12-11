@@ -5,7 +5,7 @@
 //! lists what has to be compiled, and says what each question's check means
 //! and where each import leads. Turning a course into modules is
 //! `parameter-compiler`, which follows the rules here. Nothing here knows
-//! about a learner: that is `parameter-study`, which takes a [`Course`].
+//! about a learner: a player takes a [`Course`], and `parameter-log` joins a learner's log to it.
 
 mod check;
 mod course;

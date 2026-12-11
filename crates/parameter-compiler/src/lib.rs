@@ -50,7 +50,6 @@ pub trait Addresses {
 /// One MDX file after the MDX compiler: the file it came from, and the
 /// JavaScript the compiler produced.
 #[derive(Debug, Clone, Deserialize)]
-#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub struct CompiledMdx {
     pub path: String,
     pub code: String,

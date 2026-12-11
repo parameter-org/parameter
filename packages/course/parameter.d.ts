@@ -23,7 +23,7 @@ declare module "parameter" {
   export function useAttempt(): Attempt;
 
   /**
-   * Get key presses while this component's card is the current one, before the app's
+   * Get key presses while this component's card is the current one, before the player's
    * own shortcuts. Return true to take the key. Typing in a text field is never passed on.
    */
   // biome-ignore lint/suspicious/noConfusingVoidType: a handler that returns nothing leaves the key to the app

@@ -13,7 +13,7 @@ Parameter is a set of formats first and a set of programs second. Courses and le
 
 ## What is not specified
 
-How a study tool chooses the next question is not part of the standard. Parameter's own scheduler, which uses FSRS, is one way, described on [Scheduling](/study/scheduling/). Another tool may schedule by other rules, for mastery, for an exam, or by another memory model. It still reads the same courses, honours `requires`, and reads and writes the same log.
+How a player chooses the next question is not part of the standard. [Para's scheduler](https://github.com/parameter-org/para/blob/main/docs/scheduling.md), which uses FSRS, is one way. Another tool may schedule by other rules, for mastery, for an exam, or by another memory model. It still reads the same courses, honours `requires`, and reads and writes the same log.
 
 Nor is how a player looks, beyond the [styling it promises a course](/spec/player-api/#styling).
 
@@ -31,7 +31,7 @@ Nor is how a player looks, beyond the [styling it promises a course](/spec/playe
 
 Each case says what it shows in its `case.json`. `conformance/README.md` gives the exact layout of a case.
 
-`parameter-course` and `parameter-study` run the suite in their tests, and the page's tests (`npm test`) run the rendering cases, since the reference compiler for bodies is JavaScript. A change to a specification comes with the cases that show it.
+`parameter-course`, `parameter-compiler`, and `parameter-log` run the suite in their tests, and the page's tests (`npm test`) run the rendering cases, since the reference compiler for bodies is JavaScript. A change to a specification comes with the cases that show it.
 
 The suite does not yet cover components imported from a course's files, or the Player API, which needs a player to test.
 

@@ -41,9 +41,9 @@ Write the import, not a path in the tag: `<audio src="./fifth.mp3" />` is an err
 
 ## Styling
 
-A component is drawn on the app's page, inside a lesson or a prompt. It starts out looking like the app, and a course changes what it needs to.
+A component is drawn on the player's page, inside a lesson or a prompt. It starts out looking like the player, and a course changes what it needs to.
 
-**Plain elements are already styled.** A button, a text field, a table, or a player looks like the app's with no class on it.
+**Plain elements are already styled.** A button, a text field, a table, or a player looks like the player's with no class on it.
 
 **Use the player's variables** for colours, fonts, corners, and spacing, such as `var(--parameter-ink)` and `var(--parameter-radius)`, so a component matches whichever player shows it. [Player API 5](/spec/player-api/#styling) lists them, and they and the plain elements are all a course can rely on.
 
@@ -111,7 +111,7 @@ A component should not reach for `window`, `document`, or `AudioContext` while i
 
 ## Trust
 
-A component runs with the app's own privileges. A course is code, in the way a browser extension is, and opening a course from someone else means trusting them. The app does not sandbox a course and does not yet ask before it opens one.
+A component runs with the player's own privileges. A course is code, in the way a browser extension is, and opening a course from someone else means trusting them. The app does not sandbox a course and does not yet ask before it opens one.
 
 ## Editor support
 

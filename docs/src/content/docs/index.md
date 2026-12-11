@@ -1,66 +1,49 @@
 ---
 title: Parameter
-description: Two systems. One describes and builds a course. The other studies it, and spaces the reviews.
+description: An open standard for courses, and the tools for writing them. Players read the same courses and keep the same records.
 ---
 
-Parameter teaches from a course folder. It shows a lesson, asks a question, and brings each topic back just before it would be forgotten.
+Parameter is an open standard for courses: a course is a folder of lessons and questions, written in an open format, checked like code, and shared like software. Any player can show it, and a learner's record of answers moves with them from one player to another.
 
-It is two systems, kept apart on purpose.
+This repository is the standard and its tools. Players are separate programs built on it. [Para](https://github.com/parameter-org/para) is one, a desktop app that schedules reviews so each topic comes back just before it would be forgotten.
 
-| | Courses | Studying |
-| --- | --- | --- |
-| What it is about | The content: topics, lessons, questions, and what counts as a right answer | A learner working through that content over weeks |
-| What it reads | A course folder | A loaded course, and the learner's attempt log |
-| What it writes | Nothing. A course folder is only source. | One line in the log for each rated answer |
-| Specification | [Course format 7](/spec/course-format/), [Player API 5](/spec/player-api/) | [Attempt log 2](/spec/attempt-log/) |
-| Rust crates | `parameter-course` reads and checks a course. `parameter-compiler` turns it into modules. `parameter-cli` is the command. | `parameter-study` |
-| Other code | `packages/course`: the MDX setup, the JavaScript half of the command, and `parameter.d.ts` | The desktop app: `src-tauri` and `src` |
-| Command | `parameter`: `init`, `check`, `lock`, `list` | `npm run tauri dev` |
+| | |
+| --- | --- |
+| Specifications | [Course format 7](/spec/course-format/), [Player API 5](/spec/player-api/), [Attempt log 2](/spec/attempt-log/), and a [conformance suite](/spec/#conformance) |
+| The command | `parameter`: `init`, `check`, `lock`, `list` |
+| Rust crates | `parameter-course` reads and checks a course. `parameter-compiler` builds it into modules. `parameter-log` reads a learner's log and joins it to a course. `parameter-cli` is the command. |
+| Other code | `packages/course`: the reference MDX setup, the JavaScript half of the command, and `parameter.d.ts` |
+| Example courses | `examples/intervals` and `examples/equations` |
 
-## The one thing between them
+## What is standard, and what is a player's
 
-The course side loads a folder, its `parameter.toml` and its `src/`, into a `Course`: its topics and their edges, each question and its check, and where every lesson and prompt is. The study side takes that `Course`, a log, a clock, and a retention target. It never opens a course file.
+The standard is what has to be the same everywhere, so that a course written once works in any player and a learner's history is never trapped in one:
+
+- **The course format:** the folder, the manifest, topics and questions, `requires`, what a check observes, the body's dialect, links, the lock file, and what is an error.
+- **The attempt log:** one line per answered question, and how a line joins a course as it is now.
+- **The player API:** the `parameter` module a component imports, and the `--parameter-*` variables a course may style with.
+
+Everything else is a player's to choose: how it chooses the next question, its keys, its layout, and its settings. `requires` is a fact about content, so every player honours it, and what else it does with the graph is its own.
 
 ```
-course folder ──▶ parameter-course ──▶ Course ──▶ parameter-study ◀── attempt log
-                  read, check                     replay, choose, grade, append
-                        │
-                        └──▶ parameter-compiler ──▶ modules a page loads
+course folder ──▶ parameter-course ──▶ Course ──▶ a player ◀── parameter-log ◀── attempt log
+                  read, check            │
+                                         └──▶ parameter-compiler ──▶ modules a page loads
 ```
 
-Nothing goes the other way. `parameter-course` does not depend on `parameter-study` or on FSRS, so Rust refuses any study code that leaks into it. It does not depend on `parameter-compiler` either, so a tool that only reads courses, such as a linter or an importer, does not compile a JavaScript compiler: `parameter-course` has 19 dependencies, and `parameter-compiler` brings about 140 more. A course can be written, checked, and built without anything knowing that a learner exists.
-
-Two things are defined by the course side and used by the study side:
-
-- **What a check observes.** How a typed answer is compared, the score each kind of check gives, and the pass mark are part of writing a question, so they are in [the course format](/spec/course-format/#6-results-and-grading). A question reports a result, a score and whether it passed, and says nothing about memory.
-- **The `parameter` module** a component imports: `useAttempt`, whose `submit` takes a result, and `useKeys`. A course is written against it, and the app provides it, the way a site builder's theme provides its API.
+The crates know nothing of a player. `parameter-course` does not depend on `parameter-compiler`, so a tool that only reads courses, such as a linter or an importer, does not compile a JavaScript compiler: `parameter-course` has 19 dependencies, and `parameter-compiler` brings about 140 more.
 
 ## Where to go
-
-**Writing a course**
 
 | You want to | Read |
 | --- | --- |
 | Write a course for the first time | [Your first course](/course/first-course/) |
-| Create, check, or build a course from the command line | [The parameter command](/course/cli/) |
+| Create, check, or lock a course from the command line | [The parameter command](/course/cli/) |
 | Know exactly what a course may contain, and what is an error | [Course format 7](/spec/course-format/) |
 | Write a course that teaches well | [Writing a good course](/course/writing/) |
 | Draw or ask something Markdown cannot | [Components and media](/course/components/) |
 | Find out why a course will not open | [Checking a course](/course/checking/) |
 | Know how a course becomes modules a page can load | [Builder](/course/builder/) |
-
-**Studying**
-
-| You want to | Read |
-| --- | --- |
-| Study with the app, move your progress, or change how often it reviews | [Using the app](/study/using/) |
-| Know why a question was chosen | [Scheduling](/study/scheduling/) |
-| Read or write the log | [Attempt log 2](/spec/attempt-log/) |
+| Read or write a learner's log | [Attempt log 2](/spec/attempt-log/) |
 | Write a player of your own | [Player API 5](/spec/player-api/) |
-| Work on the app itself | [App](/study/app/) |
-
-**Both**: what is not built is on [Limits and what is next](/limits/).
-
-## Specifications
-
-The formats are the standard, and the programs here are one implementation of them. [Course format 7](/spec/course-format/), [Player API 5](/spec/player-api/), and [Attempt log 2](/spec/attempt-log/) are specified and versioned, and a [conformance suite](/spec/#conformance) checks an implementation against them. How the next question is chosen is not: Parameter's [scheduler](/study/scheduling/) is one way, and a second study tool may choose its own, as long as it reads the same courses and logs and honours `requires`.
+| See what is not built | [Limits and what is next](/limits/) |

@@ -55,10 +55,6 @@ export default defineConfig({
 					],
 				},
 				{
-					label: 'Studying',
-					items: [{ slug: 'study/using' }, { slug: 'study/scheduling' }, { slug: 'study/app' }],
-				},
-				{
 					label: 'Specifications',
 					items: [
 						{ slug: 'spec' },

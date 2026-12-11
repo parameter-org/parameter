@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/*", "src-tauri"]
+members = ["crates/*"]
 
 # Every crate takes these, so a version or an edition is changed in one place.
 [workspace.package]
@@ -9,19 +9,17 @@ edition = "2024"
 license = "MIT"
 
 [workspace.dependencies]
-# The course side: parameter-course, parameter-compiler, parameter-cli. The study
-# side, parameter-study, depends on parameter-course and never the other way.
+# The reference implementation of the standard: the course model, the
+# compiler, the attempt log, and the command. Players depend on these crates;
+# nothing here depends on a player.
 parameter-course = { path = "crates/parameter-course" }
 parameter-compiler = { path = "crates/parameter-compiler" }
-parameter-study = { path = "crates/parameter-study" }
 
-fsrs = "7"
 mime_guess = "2.0.5"
 oxc = { version = "0.161", features = ["transformer", "codegen", "semantic"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 toml = "1"
-ts-rs = { version = "12", features = ["no-serde-warnings"] }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

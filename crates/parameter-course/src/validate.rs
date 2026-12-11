@@ -22,7 +22,6 @@ use crate::parse::{
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
-#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(rename_all = "lowercase")]
 pub enum Severity {
     /// The app does not open the course.
@@ -33,7 +32,6 @@ pub enum Severity {
 
 /// One thing wrong with a course, and the file it is in.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub struct Diagnostic {
     pub severity: Severity,
     pub message: String,
@@ -116,7 +114,6 @@ pub fn outline(root: &Path) -> Outline {
 
 /// One MDX file of a course: a lesson, a prompt, or a snippet.
 #[derive(Debug, Clone, Serialize)]
-#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub struct CourseBody {
     /// The file, relative to the course.
     pub path: String,

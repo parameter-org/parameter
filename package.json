@@ -1,19 +1,15 @@
 {
   "name": "parameter",
   "version": "0.1.0",
-  "description": "A desktop spaced-repetition tutor that reads a course folder",
+  "description": "Parameter: the standard for courses, and the tools for writing them",
   "type": "module",
   "private": true,
   "license": "MIT",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc --noEmit && vite build",
     "check": "tsc --noEmit",
     "check:courses": "cargo run -q -p parameter-cli -- check",
-    "tauri": "tauri",
     "docs": "npm --prefix docs run dev",
     "docs:build": "npm --prefix docs run build",
-    "check:app": "PARAMETER_SMOKE=1 tauri dev",
     "test": "vitest run",
     "lint": "biome check .",
     "format": "biome format --write . && cargo fmt --all",
@@ -21,9 +17,6 @@
   },
   "dependencies": {
     "@mdx-js/mdx": "^3.1.1",
-    "@tauri-apps/api": "^2",
-    "@tauri-apps/plugin-dialog": "^2.9.0",
-    "@tauri-apps/plugin-opener": "^2.7.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "remark-frontmatter": "^5.0.0",
@@ -31,13 +24,11 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.9",
-    "@tauri-apps/cli": "^2",
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "esbuild": "^0.28.2",
     "typescript": "~6.0.3",
-    "vite": "^8.0.16",
     "vitest": "^5.1.2"
   }
 }

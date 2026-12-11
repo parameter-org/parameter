@@ -15,7 +15,7 @@ pub const TOPIC_FILE: &str = "topic.mdx";
 /// The file that makes a folder below a topic a question.
 pub const QUESTION_FILE: &str = "question.mdx";
 
-/// What a course file may import besides its own files: the app's module,
+/// What a course file may import besides its own files: the player's module,
 /// and React, which the app provides.
 pub const APP_MODULES: [&str; 2] = ["parameter", "react"];
 /// The module compiled JSX imports. A course never writes this import.

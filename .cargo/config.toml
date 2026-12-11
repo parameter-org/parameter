@@ -1,4 +1,0 @@
-# The TypeScript types of what the app's process sends the page are written
-# from the Rust types by `cargo test`.
-[env]
-TS_RS_EXPORT_DIR = { value = "src/bindings", relative = true }

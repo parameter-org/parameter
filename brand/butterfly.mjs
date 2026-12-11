@@ -23,7 +23,7 @@ import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
-// The palette, from src/tokens.css.
+// The palette, from brand/tokens.css.
 const INK = "#1a1a18";
 const PAPER = "#f4f3ef";
 const NIGHT_INK = "#ecebe6";

@@ -11,7 +11,7 @@ The log records what happened and nothing that is worked out from it. A memory, 
 
 A log is a UTF-8 file of lines, each ending in a newline. Each line is one JSON object, an **attempt**. A missing file is an empty log. A tool appends a line when a question is answered, and does not change a line once it is written.
 
-Where a log is kept is the tool's to choose. The Parameter app keeps one per course, under the course's [source](/spec/course-format/#where-a-course-comes-from): see [Using the app](/study/using/#where-progress-is-kept).
+Where a log is kept is the tool's to choose. [Para](https://github.com/parameter-org/para), for one, keeps one per course, under the course's [source](/spec/course-format/#where-a-course-comes-from).
 
 ## An attempt
 
@@ -55,7 +55,7 @@ A line joined to several topics, after a split, counts once for each. Nothing be
 
 ## For a memory model
 
-A line is one review of one card, in the sense memory models use: the card is the topic the line is joined to, and `at` is the time of the review. A memory model needs a grade, and makes one from the result: Parameter's own scheduler reads a line that did not pass as a lapse, and one that passed as a recall, made harder or easier by `effort`, as [Scheduling](/study/scheduling/#what-fsrs-is-given-and-what-it-gives-back) says. Another may use the score or the duration as well. Grouped by topic, and graded that way, a log can be handed to an FSRS optimizer to fit the model to the learner.
+A line is one review of one card, in the sense memory models use: the card is the topic the line is joined to, and `at` is the time of the review. A memory model needs a grade, and makes one from the result: Para's scheduler, for one, reads a line that did not pass as a lapse, and one that passed as a recall, made harder or easier by `effort`, as [its scheduling page](https://github.com/parameter-org/para/blob/main/docs/scheduling.md) says says. Another may use the score or the duration as well. Grouped by topic, and graded that way, a log can be handed to an FSRS optimizer to fit the model to the learner.
 
 ## Versions
 

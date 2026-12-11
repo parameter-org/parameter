@@ -3,7 +3,7 @@ title: Player API 5
 description: The specification of what a player gives a course - the parameter module, React, and how a body is shown and styled.
 ---
 
-A **player** is a program that shows a course to a learner: the Parameter app, or any other. This is the specification of what a player gives a course, version 5. A component written against it works in any player that provides it. [Course format 7](/spec/course-format/) courses are written against Player API 5.
+A **player** is a program that shows a course to a learner: [Para](https://github.com/parameter-org/para), or any other. This is the specification of what a player gives a course, version 5. A component written against it works in any player that provides it. [Course format 7](/spec/course-format/) courses are written against Player API 5.
 
 ## What a player provides
 

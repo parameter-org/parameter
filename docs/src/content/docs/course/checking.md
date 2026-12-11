@@ -14,14 +14,14 @@ parameter check --quick
 | --- | --- | --- |
 | The folder and the headers | The manifest, the layout, every header, every link, the graph, and `parameter.lock`. One pass in `parameter-course`, with no course code run. | nothing |
 | Types | The components' types, when the course has a `tsconfig.json`. | TypeScript, installed in the course with `npm install` |
-| The build | Every lesson and question compiled and every import linked, as the app does it. | Node |
+| The build | Every lesson and question compiled and every import linked, as a player does it. | Node |
 | A render | Every lesson and question rendered once. | Node |
 
 The first step has to pass for the build and the render to run, since a course that does not load cannot be built. `--quick` runs only the first two steps. A course with a `tsconfig.json` and no TypeScript is checked without its types, and a note says so.
 
 The command exits 1 when any course has an error. Warnings are printed and do not fail the check. A missing `parameter.lock`, or one that does not account for every topic that has moved, is an error here: run `parameter lock`.
 
-The app runs the first step and the build when it opens a course, and lists what either found before the first lesson. An error stays on screen and the course does not open. A warning stays on screen and the course opens.
+A player runs the first step and the build when it opens a course. A course with an error does not open, and a player shows what it found.
 
 The pass keeps going after a problem, so one bad file does not hide the next.
 
@@ -36,6 +36,6 @@ error: question `getting-started/a-typed-answer` has no accepted answer
   --> src/01-getting-started/01-a-typed-answer/question.mdx
 ```
 
-Some can only be found by `parameter check`, since the app does not look for them: a type error in a component, and a lesson or question that throws when it is rendered. In the app, a lesson that throws shows the error on its own card.
+Some can only be found by `parameter check`, since a player does not look for them: a type error in a component, and a lesson or question that throws when it is rendered.
 
 The build reaches every file any lesson can load, so a broken component is found when the course is opened and not when a learner reaches it. [Builder](/course/builder/) says how.
