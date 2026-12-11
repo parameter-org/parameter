@@ -77,7 +77,7 @@ Finds every problem in a course before a learner meets it, in four steps:
 3. **The build.** Every lesson and question is compiled and every import linked, the way the app does it when it opens the course.
 4. **A render.** Every lesson and question is rendered once, so a component that throws is found here.
 
-`--locked` makes an out-of-date or missing `parameter.lock` an error, as a release or a CI run should: see [`parameter lock`](#parameter-lock).
+It also fails when `parameter.lock` is missing or does not account for every topic that has moved since it was written. Run [`parameter lock`](#parameter-lock), and check again. A player still opens such a course, so learners are never locked out: the strictness is for authors.
 
 Step 1 has to pass for the rest to run, since a course that does not load cannot be built. `--quick` stops after step 2 and needs no Node. [Checking a course](/course/checking/) lists everything each step can report.
 
@@ -89,7 +89,7 @@ parameter lock --moved octave=octave-up,octave-factor
 parameter lock --removed frame
 ```
 
-Moving or renaming a topic's folder changes its name. `parameter lock` records what became of every topic that has left the course since it last ran, in [`parameter.lock`](/spec/course-format/#9-history-parameterlock), so a learner's progress follows it. Run it after you move topics around, and commit the file with the course. `parameter check` warns when you have moved something and not run it.
+Moving or renaming a topic's folder changes its name. `parameter lock` records what became of every topic that has left the course since it last ran, in [`parameter.lock`](/spec/course-format/#9-history-parameterlock), so a learner's progress follows it. Run it after you move topics around, and commit the file with the course. `parameter check` fails when you have moved something and not run it.
 
 1. **What it can tell, it records.** A topic whose questions all moved to one new topic is that topic, renamed, as when a folder is moved or renamed.
 2. **What it cannot tell, it asks.** For a topic that is gone, it asks whether it became another topic, was split into several, or was removed, and suggests the answer its questions point to. With no terminal to ask in, it stops and says which `--moved` or `--removed` to give.

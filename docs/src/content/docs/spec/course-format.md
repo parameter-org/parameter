@@ -254,7 +254,7 @@ A name may lead to several topics, after a split, or to none, after a removal or
 
 ### What is an error
 
-A name in a record that is not a usable topic name, a `to` that names something that is not a topic of the course, not the `from` of a record, and not in `topics`, and a record whose `to` holds its own `from`, are errors. A course whose topics differ from the ones `topics` records is a warning: the lock file is out of date.
+A name in a record that is not a usable topic name, a `to` that names something that is not a topic of the course, not the `from` of a record, and not in `topics`, and a record whose `to` holds its own `from`, are errors. A course whose topics differ from the ones `topics` records is a warning: the lock file is out of date. A player opens such a course. A tool for authors may refuse it, so that every move is recorded before a course is published.
 
 ## Versions
 

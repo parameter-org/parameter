@@ -37,19 +37,12 @@ struct Report {
     summary: String,
 }
 
-pub fn run(
-    out: &Out,
-    path: &Path,
-    select: &Select,
-    quick: bool,
-    locked: bool,
-    format: Format,
-) -> Result<bool, Failure> {
+pub fn run(out: &Out, path: &Path, select: &Select, quick: bool, format: Format) -> Result<bool, Failure> {
     let dirs = select::courses(path, select)?;
     let mut toolkit = None;
     let mut reports = Vec::new();
     for dir in &dirs {
-        reports.push(check(dir, quick, locked, &mut toolkit)?);
+        reports.push(check(dir, quick, &mut toolkit)?);
     }
     match format {
         Format::Json => out.json(&reports),
@@ -77,24 +70,24 @@ pub fn run(
     Ok(reports.iter().all(|report| report.ok))
 }
 
-fn check(dir: &Path, quick: bool, locked: bool, toolkit: &mut Option<Toolkit>) -> Result<Report, Failure> {
+fn check(dir: &Path, quick: bool, toolkit: &mut Option<Toolkit>) -> Result<Report, Failure> {
     let (course, mut diagnostics) = Course::load(dir);
-    if locked {
-        // A release keeps its history: a lock file out of date is an error.
-        for diagnostic in &mut diagnostics {
-            if diagnostic.path.as_deref() == Some(LOCK) {
-                diagnostic.severity = Severity::Error;
-            }
+    // The lock file has to account for every change to the topics. A player
+    // still opens a course whose lock file is out of date, so the course
+    // format calls it a warning; for an author it is a mistake to fix.
+    for diagnostic in &mut diagnostics {
+        if diagnostic.path.as_deref() == Some(LOCK) {
+            diagnostic.severity = Severity::Error;
         }
-        if !dir.join(LOCK).is_file() {
-            diagnostics.push(Diagnostic {
-                severity: Severity::Error,
-                message: format!(
-                    "there is no {LOCK}, so a topic that moves starts learners over. Run `parameter lock`"
-                ),
-                path: Some(LOCK.into()),
-            });
-        }
+    }
+    if !dir.join(LOCK).is_file() {
+        diagnostics.push(Diagnostic {
+            severity: Severity::Error,
+            message: format!(
+                "there is no {LOCK}, so a topic that moves starts learners over. Run `parameter lock` to start it"
+            ),
+            path: Some(LOCK.into()),
+        });
     }
     let mut report = Report {
         title: load_course(dir).ok().map(|manifest| manifest.title),

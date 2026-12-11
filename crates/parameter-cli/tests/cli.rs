@@ -49,7 +49,7 @@ fn a_new_course_passes_every_check_and_builds() {
     assert!(course.join("src/01-getting-started/topic.mdx").is_file());
 
     // A new course's lock file is current from the start.
-    let quick = parameter(&course, &["check", "--quick", "--locked"]);
+    let quick = parameter(&course, &["check", "--quick"]);
     assert!(quick.status.success(), "{}", text(&quick));
     assert!(text(&quick).contains("First steps"), "{}", text(&quick));
 
@@ -134,7 +134,7 @@ fn a_moved_topic_is_recorded_and_what_requires_it_follows() {
     .unwrap();
 
     // The course has changed since the lock file was written.
-    let stale = parameter(&course, &["check", "--quick", "--locked"]);
+    let stale = parameter(&course, &["check", "--quick"]);
     assert_eq!(stale.status.code(), Some(1), "{}", text(&stale));
     assert!(text(&stale).contains("parameter lock"), "{}", text(&stale));
 
@@ -152,7 +152,7 @@ fn a_moved_topic_is_recorded_and_what_requires_it_follows() {
         history.contains("from = \"getting-started\"\nto = [\"basics/start\"]"),
         "{history}"
     );
-    let checked = parameter(&course, &["check", "--quick", "--locked"]);
+    let checked = parameter(&course, &["check", "--quick"]);
     assert!(checked.status.success(), "{}", text(&checked));
 
     // A topic removed, with no one to ask, needs to be said.
@@ -162,6 +162,13 @@ fn a_moved_topic_is_recorded_and_what_requires_it_follows() {
     assert!(text(&unsaid).contains("--removed components"), "{}", text(&unsaid));
     let said = parameter(&course, &["lock", "--removed", "components"]);
     assert!(said.status.success(), "{}", text(&said));
+    assert!(parameter(&course, &["check", "--quick"]).status.success());
+
+    // Without a lock file, nothing records the history, and check says so.
+    fs::remove_file(course.join("parameter.lock")).unwrap();
+    let missing = parameter(&course, &["check", "--quick"]);
+    assert_eq!(missing.status.code(), Some(1), "{}", text(&missing));
+    assert!(text(&missing).contains("parameter lock"), "{}", text(&missing));
     let _ = fs::remove_dir_all(&dir);
 }
 
@@ -183,7 +190,7 @@ fn init_fills_an_existing_folder_and_replaces_nothing() {
     assert_eq!(fs::read_to_string(notes.join("README.md")).unwrap(), "My notes.\n");
     assert!(!notes.join("src/01-getting-started").exists());
     assert!(notes.join("parameter.toml").is_file() && notes.join("parameter.lock").is_file());
-    let checked = parameter(&notes, &["check", "--quick", "--locked"]);
+    let checked = parameter(&notes, &["check", "--quick"]);
     assert!(checked.status.success(), "{}", text(&checked));
     // A second init leaves a course alone.
     assert_eq!(parameter(&dir, &["init", "notes"]).status.code(), Some(2));

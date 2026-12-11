@@ -60,10 +60,6 @@ enum Command {
         /// Check only the folder and the headers. This needs no Node.
         #[arg(long)]
         quick: bool,
-        /// Fail when parameter.lock is missing or the course has changed since
-        /// it was written, as a release or CI should.
-        #[arg(long)]
-        locked: bool,
         /// How to print what was found.
         #[arg(long, value_enum, default_value_t = Format::Human)]
         format: Format,
@@ -149,9 +145,8 @@ fn main() -> ExitCode {
             path,
             select,
             quick,
-            locked,
             format,
-        } => check::run(&out, &path, &select, quick, locked, format),
+        } => check::run(&out, &path, &select, quick, format),
         Command::Lock {
             path,
             select,

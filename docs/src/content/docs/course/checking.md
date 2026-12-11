@@ -19,7 +19,7 @@ parameter check --quick
 
 The first step has to pass for the build and the render to run, since a course that does not load cannot be built. `--quick` runs only the first two steps. A course with a `tsconfig.json` and no TypeScript is checked without its types, and a note says so.
 
-The command exits 1 when any course has an error. Warnings are printed and do not fail the check. `--locked` makes an out-of-date or missing `parameter.lock` an error, for a release or a CI run.
+The command exits 1 when any course has an error. Warnings are printed and do not fail the check. A missing `parameter.lock`, or one that does not account for every topic that has moved, is an error here: run `parameter lock`.
 
 The app runs the first step and the build when it opens a course, and lists what either found before the first lesson. An error stays on screen and the course does not open. A warning stays on screen and the course opens.
 
