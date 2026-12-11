@@ -68,9 +68,9 @@ const files = {
   "brand/logo-night.svg": mark({ margin: 4, body: stroked(NIGHT_INK, 2.4) }),
   // The solid silhouette, for small sizes, where a line is too thin to read.
   "brand/logo-solid.svg": mark({ margin: 2, body: filled(INK) }),
-  // The docs' header: the line, a little heavier, beside the serif title.
-  "docs/src/assets/logo-light.svg": mark({ margin: 4, body: stroked(INK, 4.5) }),
-  "docs/src/assets/logo-dark.svg": mark({ margin: 4, body: stroked(NIGHT_INK, 4.5) }),
+  // The docs' header: the silhouette, beside the serif title.
+  "docs/src/assets/logo-light.svg": mark({ margin: 2, body: filled(INK) }),
+  "docs/src/assets/logo-dark.svg": mark({ margin: 2, body: filled(NIGHT_INK) }),
   // The favicon: the silhouette in ink, or in night ink on a dark browser.
   "docs/public/favicon.svg": mark({
     margin: 2,

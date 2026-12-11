@@ -14,8 +14,8 @@ It is two systems, kept apart on purpose.
 | What it writes | Nothing. A course folder is only source. | One line in the log for each rated answer |
 | Specification | [Course format 7](/spec/course-format/), [Player API 4](/spec/player-api/) | [Attempt log 2](/spec/attempt-log/) |
 | Rust crates | `parameter-course` reads and checks a course. `parameter-compiler` turns it into modules. `parameter-cli` is the command. | `parameter-study` |
-| Other code | `packages/course`: the MDX setup, the course check, and `parameter.d.ts` | The desktop app: `src-tauri` and `src` |
-| Command | `parameter`: `new`, `check`, `build`, `list` | `npm run tauri dev` |
+| Other code | `packages/course`: the MDX setup, the JavaScript half of the command, and `parameter.d.ts` | The desktop app: `src-tauri` and `src` |
+| Command | `parameter`: `new`, `check`, `lock`, `build`, `list` | `npm run tauri dev` |
 
 ## The one thing between them
 
