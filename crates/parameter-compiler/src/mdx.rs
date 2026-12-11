@@ -23,7 +23,31 @@ const DIALECT: Options = Options::ENABLE_GFM
 /// A line number in an error is a line of the file.
 pub fn compile_mdx(source: &str) -> Result<String, String> {
     check_links(source)?;
-    satteri_mdxjs::compile(source, &Default::default(), DIALECT).map_err(|error| error.to_string())
+    let code = satteri_mdxjs::compile(source, &Default::default(), DIALECT).map_err(|error| error.to_string())?;
+    check_names(source, &code)?;
+    Ok(code)
+}
+
+/// The compiler knows every name a body defines or imports. A component it
+/// does not find is looked for in components passed to the body when it is
+/// shown, and the compiled body throws if it is not there. A player passes
+/// none, so such a body can never be shown: it is an error here, where the
+/// author sees it, and not when a learner opens it.
+fn check_names(source: &str, code: &str) -> Result<(), String> {
+    const MISSING: &str = "_missingMdxReference(\"";
+    let Some(at) = code.find(MISSING) else {
+        return Ok(());
+    };
+    let rest = &code[at + MISSING.len()..];
+    let name = &rest[..rest.find('"').unwrap_or(rest.len())];
+    let line = source
+        .lines()
+        .position(|text| text.contains(&format!("<{name}")))
+        .map(|index| format!(" (line {})", index + 1))
+        .unwrap_or_default();
+    Err(format!(
+        "`<{name}>` is used, and is neither imported nor defined. Import it, such as `import {name} from \"./{name}.tsx\"`{line}"
+    ))
 }
 
 /// Whether a link leads out of the course: to the web, or to a mail or phone
@@ -87,6 +111,17 @@ mod tests {
         );
         // An image is not a link.
         assert!(compile_mdx("![A scale](scale.svg)\n").is_ok());
+    }
+
+    #[test]
+    fn a_component_is_imported_or_defined() {
+        let error = compile_mdx("Text.\n\nPress <Tap />.\n").unwrap_err();
+        assert!(error.contains("`<Tap>`") && error.contains("line 3"), "{error}");
+        assert!(compile_mdx("Press <x.Tap />.\n").unwrap_err().contains("`<x>`"));
+        assert!(compile_mdx("import Tap from './Tap.tsx'\n\nPress <Tap />.\n").is_ok());
+        assert!(compile_mdx("export function Tap() { return <b>t</b> }\n\nPress <Tap />.\n").is_ok());
+        // A lowercase tag is an element, not a component.
+        assert!(compile_mdx("<details><summary>More</summary>Text</details>\n").is_ok());
     }
 
     #[test]

@@ -107,7 +107,7 @@ The component does not decide whether the answer passed. The player compares the
 
 The pointer and the trackpad need nothing from `parameter`. A component is part of the page, and gets those events on its own elements.
 
-A component should not reach for `window`, `document`, or `AudioContext` while it renders, only in an event handler or an effect. `parameter check` renders every lesson once where there is no window, and a component that does is reported.
+A component should not reach for `window`, `document`, or `AudioContext` while it renders, only in an event handler or an effect, so that it renders wherever a player renders it.
 
 ## Trust
 

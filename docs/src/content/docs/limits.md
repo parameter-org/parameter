@@ -12,7 +12,7 @@ Everything on this page is not built. Other pages link here instead of saying "n
 | **Opening a course from a link** | A course is a folder on disk. Someone who wants a course from a repository clones it. | `parameter add <url>`, and a player's own way to open one, cloning the repository into the player's own data folder, with a prompt before a course's code is first run. |
 | **Packages** | A course imports its own files, `parameter`, and `react`. A course that needs a library carries the code. | An install step, which the format avoids on purpose. |
 | **A stylesheet that names a file, and scoped class names** | A stylesheet's rules apply to the whole page, so a course prefixes its class names. A `url()` to a course file and an `@import` are errors. | Rewriting the addresses in a stylesheet, and CSS modules. |
-| **Maths and code highlighting** | A lesson shows them as plain text, or with a component the course brings. | Sätteri, the MDX compiler, reads maths already: turning it on is a change to the course format, with rendering cases. Highlighting would be a Sätteri plugin. |
+| **Maths and code highlighting** | A lesson shows them as plain text, or with a component the course brings. | Sätteri, the MDX compiler, reads maths already: turning it on is a change to the course format, with compile cases. Highlighting would be a Sätteri plugin. |
 | **Settings for a group** | A group is a folder and nothing more. It has no title of its own. | A file such as `group.toml`. |
 | **Composing two courses** | Topic names are local to one course. Nothing lets one course require a topic of another. | Dependencies, below, and topic names that include the course. |
 

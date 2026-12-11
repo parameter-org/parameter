@@ -132,7 +132,7 @@ In one sentence, how do you work out a price after a discount?
 parameter check
 ```
 
-It reads the headers and the graph, then builds and renders every lesson and question. A mistake is reported with the file it is in, and the line when it has one. [Checking a course](/course/checking/) lists what it can report.
+It reads the headers and the graph, then builds every lesson, question, and component. A mistake is reported with the file it is in, and the line when it has one. [Checking a course](/course/checking/) lists what it can report.
 
 It also fails, because the course has changed since `parameter.lock` was written: the two starter topics are gone and yours are new. Record that, and check again:
 

@@ -12,12 +12,9 @@ mod check;
 mod init;
 mod list;
 mod lock;
-#[cfg(test)]
-mod render_cases;
 mod report;
 mod select;
 mod template;
-mod toolkit;
 mod types;
 
 use std::path::PathBuf;
@@ -51,17 +48,14 @@ enum Command {
         #[command(flatten)]
         about: About,
     },
-    /// Check courses: the folder and the headers, then build and render every
-    /// lesson and question, and check the components' types.
+    /// Check courses: the folder and the headers, then build every lesson,
+    /// question, and component, and check the components' types.
     Check {
         /// A course, or a folder of courses.
         #[arg(default_value = ".")]
         path: PathBuf,
         #[command(flatten)]
         select: Select,
-        /// Check only the folder and the headers. This needs no Node.
-        #[arg(long)]
-        quick: bool,
         /// How to print what was found.
         #[arg(long, value_enum, default_value_t = Format::Human)]
         format: Format,
@@ -144,12 +138,7 @@ fn main() -> ExitCode {
     });
     let result = match cli.command {
         Command::Init { path, about } => init::init(&out, &path, &about),
-        Command::Check {
-            path,
-            select,
-            quick,
-            format,
-        } => check::run(&out, &path, &select, quick, format),
+        Command::Check { path, select, format } => check::run(&out, &path, &select, format),
         Command::Lock {
             path,
             select,

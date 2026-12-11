@@ -1,24 +1,21 @@
 //! `parameter check`: everything that can be known about a course before a
 //! learner opens it.
 //!
-//! 1. The folder and the headers, in one pass, with no course code run.
-//! 2. The components' types, when the course has a `tsconfig.json`.
-//! 3. The build: every lesson and question compiled, and every import linked.
-//! 4. A render of every lesson and question, so a component that throws is
-//!    found here.
+//! 1. The folder and the headers, in one pass.
+//! 2. The components' types, when the course has a `tsconfig.json` and
+//!    TypeScript is installed in it.
+//! 3. The build: every lesson, question, and component compiled, and every
+//!    import linked, by Parameter's builder.
 //!
-//! `--quick` stops after the first two, and needs no Node.
+//! None of it runs course code.
 
-use std::env;
-use std::fs;
 use std::path::{Path, PathBuf};
 
 use parameter_compiler::{Addresses, build_course};
-use parameter_course::{Course, Diagnostic, Error, FileKind, LOCK, Severity, load_course};
+use parameter_course::{Course, Diagnostic, FileKind, LOCK, Severity, load_course};
 use serde::Serialize;
 
 use crate::report::{Out, plural, shown};
-use crate::toolkit::{Problem, Toolkit};
 use crate::types::{self, Types};
 use crate::{Failure, Format, Select, select};
 
@@ -37,12 +34,11 @@ struct Report {
     summary: String,
 }
 
-pub fn run(out: &Out, path: &Path, select: &Select, quick: bool, format: Format) -> Result<bool, Failure> {
+pub fn run(out: &Out, path: &Path, select: &Select, format: Format) -> Result<bool, Failure> {
     let dirs = select::courses(path, select)?;
-    let mut toolkit = None;
     let mut reports = Vec::new();
     for dir in &dirs {
-        reports.push(check(dir, quick, &mut toolkit)?);
+        reports.push(check(dir));
     }
     match format {
         Format::Json => out.json(&reports),
@@ -70,7 +66,7 @@ pub fn run(out: &Out, path: &Path, select: &Select, quick: bool, format: Format)
     Ok(reports.iter().all(|report| report.ok))
 }
 
-fn check(dir: &Path, quick: bool, toolkit: &mut Option<Toolkit>) -> Result<Report, Failure> {
+fn check(dir: &Path) -> Report {
     let (course, mut diagnostics) = Course::load(dir);
     // The lock file has to account for every change to the topics. A player
     // still opens a course whose lock file is out of date, so the course
@@ -99,7 +95,7 @@ fn check(dir: &Path, quick: bool, toolkit: &mut Option<Toolkit>) -> Result<Repor
         summary: String::new(),
     };
     let Some(course) = course else {
-        return Ok(finish(report));
+        return finish(report);
     };
     match types::check(dir) {
         Types::NotAsked => {}
@@ -108,43 +104,15 @@ fn check(dir: &Path, quick: bool, toolkit: &mut Option<Toolkit>) -> Result<Repor
         ),
         Types::Checked(found) => report.diagnostics.extend(found),
     }
-    let counts = format!(
-        "{}, {}",
+    let built = build_course(&course, &AsWritten);
+    report.diagnostics.extend(built.failures);
+    report.summary = format!(
+        "{}, {}; {} built",
         plural(course.topics.len(), "topic", "topics"),
-        plural(course.questions.len(), "question", "questions")
+        plural(course.questions.len(), "question", "questions"),
+        plural(course.body_paths().len(), "lesson or question", "lessons and questions")
     );
-    if quick {
-        report.summary = format!("{counts}; the folder and the headers");
-        return Ok(finish(report));
-    }
-    let toolkit = match toolkit {
-        Some(toolkit) => toolkit,
-        None => toolkit.insert(Toolkit::find()?),
-    };
-    let scratch = scratch_folder()?;
-    // The builder compiles every lesson and prompt, and every component, and
-    // links every import. Node only renders what it built.
-    let mut built = build_course(&course, &Scratch);
-    let built_clean = built.failures.is_empty();
-    report.diagnostics.append(&mut built.failures);
-    // A body that imports something that did not build fails to render for the
-    // same reason, so it is rendered only when the build is clean.
-    if built_clean {
-        write_scratch(&scratch, &built)?;
-        let bodies: Vec<String> = course
-            .body_paths()
-            .into_iter()
-            .filter(|path| built.modules.contains_key(path))
-            .collect();
-        let rendered = toolkit.render(&scratch, &bodies)?;
-        report.diagnostics.extend(rendered.failures.into_iter().map(error));
-        report.summary = format!(
-            "{counts}; {} built and rendered",
-            plural(bodies.len(), "lesson or question", "lessons and questions")
-        );
-    }
-    let _ = fs::remove_dir_all(&scratch);
-    Ok(finish(report))
+    finish(report)
 }
 
 fn finish(mut report: Report) -> Report {
@@ -163,85 +131,18 @@ fn has_errors(diagnostics: &[Diagnostic]) -> bool {
     diagnostics.iter().any(|d| d.severity == Severity::Error)
 }
 
-fn error(problem: Problem) -> Diagnostic {
-    Diagnostic {
-        severity: Severity::Error,
-        message: problem.message,
-        path: Some(problem.path),
-    }
-}
+/// The builder needs an address for every import. `check` keeps none of the
+/// modules it builds, so each import keeps the path it was resolved to.
+struct AsWritten;
 
-/// The folder in the scratch build that the toolkit writes `react`,
-/// `react/jsx-runtime`, and `parameter` to, since Node has no import map.
-const APP_FOLDER: &str = "__app";
-
-/// Addresses for the scratch build the render reads from disk: a relative
-/// path to the other file's module, and the toolkit's copies of what the app
-/// provides.
-pub(crate) struct Scratch;
-
-impl Addresses for Scratch {
-    fn course(&self, importer: &str, path: &str, _kind: FileKind) -> String {
-        format!("{}.js", relative(importer, path))
+impl Addresses for AsWritten {
+    fn course(&self, _importer: &str, path: &str, _kind: FileKind) -> String {
+        path.to_string()
     }
 
-    fn app(&self, importer: &str, module: &str) -> String {
-        format!("{}.js", relative(importer, &format!("{APP_FOLDER}/{module}")))
+    fn app(&self, _importer: &str, module: &str) -> String {
+        module.to_string()
     }
-}
-
-/// Write every module of the build into `out`, at its course path with `.js`
-/// added. A media file a script imports gets a module whose default export
-/// is the file's address; rendering to a string never fetches it.
-pub(crate) fn write_scratch(out: &Path, built: &parameter_compiler::Built) -> Result<(), Error> {
-    let media = built.media.iter().map(|path| {
-        let file = path.rsplit('/').next().unwrap_or(path);
-        let code = format!(
-            "export default new URL({:?}, import.meta.url).href;\n",
-            format!("./{file}")
-        );
-        (path, code)
-    });
-    for (path, code) in built
-        .modules
-        .iter()
-        .map(|(path, code)| (path, code.clone()))
-        .chain(media)
-    {
-        let file = out.join(format!("{path}.js"));
-        if let Some(parent) = file.parent() {
-            fs::create_dir_all(parent).map_err(|error| Error::new(format!("{}: {error}", parent.display())))?;
-        }
-        fs::write(&file, code).map_err(|error| Error::new(format!("{}: {error}", file.display())))?;
-    }
-    Ok(())
-}
-
-/// The path from one file to another, both relative to the same folder, as
-/// an import writes it.
-fn relative(from: &str, to: &str) -> String {
-    let from: Vec<&str> = from.split('/').collect();
-    let from = &from[..from.len() - 1];
-    let to: Vec<&str> = to.split('/').collect();
-    let shared = from.iter().zip(&to).take_while(|(a, b)| a == b).count();
-    let mut parts = vec![".."; from.len() - shared];
-    parts.extend(&to[shared..]);
-    let joined = parts.join("/");
-    if joined.starts_with("..") {
-        joined
-    } else {
-        format!("./{joined}")
-    }
-}
-
-/// A fresh folder for one course's build, which is removed afterwards.
-pub(crate) fn scratch_folder() -> Result<PathBuf, Failure> {
-    static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-    let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let dir = env::temp_dir().join(format!("parameter-check-{}-{n}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).map_err(|error| format!("{}: {error}", dir.display()))?;
-    Ok(dir)
 }
 
 fn print(out: &Out, report: &Report) {
@@ -280,24 +181,5 @@ fn print(out: &Out, report: &Report) {
                 String::new()
             }
         ));
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::relative;
-
-    #[test]
-    fn a_relative_import_is_from_the_importing_file() {
-        assert_eq!(relative("src/a/topic.mdx", "src/a/Balance.tsx"), "./Balance.tsx");
-        assert_eq!(relative("src/a/q/question.mdx", "src/a/Balance.tsx"), "../Balance.tsx");
-        assert_eq!(
-            relative("src/a/topic.mdx", "src/components/Listen.tsx"),
-            "../components/Listen.tsx"
-        );
-        assert_eq!(
-            relative("src/topic.mdx", "__app/react/jsx-runtime"),
-            "../__app/react/jsx-runtime"
-        );
     }
 }

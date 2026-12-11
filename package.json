@@ -11,20 +11,12 @@
     "docs": "npm --prefix docs run dev",
     "docs:build": "npm --prefix docs run build",
     "lint": "biome check .",
-    "format": "biome format --write . && cargo fmt --all",
-    "build:cli-assets": "node packages/course/build-cli-assets.mjs"
-  },
-  "dependencies": {
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "format": "biome format --write . && cargo fmt --all"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.9",
     "@parameter-org/types": "0.1.0",
-    "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
-    "@types/react-dom": "^19.3.0",
-    "esbuild": "^0.28.2",
     "typescript": "~6.0.3"
   },
   "workspaces": [

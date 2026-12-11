@@ -58,7 +58,7 @@ struct CompiledMdx {
 }
 
 /// A course compiled and linked: what a player shows, and what `parameter
-/// check` renders. It is not a format: a course is published as its source.
+/// check` builds. It is not a format: a course is published as its source.
 #[derive(Debug, Default)]
 pub struct Built {
     /// Every lesson, prompt, snippet, component, stylesheet, and data file,
@@ -185,8 +185,8 @@ fn build(source: Source<'_>, compiled: Vec<CompiledMdx>, addresses: &dyn Address
 }
 
 /// A stylesheet as a module. Importing it puts its rules on the page, once,
-/// however many components import it. Where there is no page, as in the
-/// check that renders in Node, it does nothing.
+/// however many components import it. Where there is no page, it does
+/// nothing.
 ///
 /// A stylesheet is on the page and not at its own address, so it cannot name
 /// another file: a `url()` to a course file or an `@import` would lead

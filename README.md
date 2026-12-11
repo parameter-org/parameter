@@ -44,7 +44,7 @@ A note is 440 Hz. What frequency is a perfect fifth higher?
 cargo install --path crates/parameter-cli    once: installs `parameter`
 
 parameter init music-theory     a new course that passes every check
-parameter check                 the folder, the headers, the types, then build and render every lesson
+parameter check                 the folder, the headers, the types, then build every lesson
 parameter lock                  after moving topics, record where they went, so learners keep their progress
 parameter list                  the courses below a folder
 ```
@@ -63,8 +63,8 @@ Rendering lessons needs Node 20 or later; the command builds everything else its
 ## Checks
 
 ```
-cargo test --workspace          every crate, and the conformance suite, rendering cases included
-npm run check                   the types of packages/course
+cargo test --workspace          every crate, and the conformance suite
+npm run check                   the types of packages/types
 npm run lint                    formatting and lint
 npm run check:courses           `parameter check` from this repository, on the folder you are in
 ```

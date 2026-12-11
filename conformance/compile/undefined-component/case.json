@@ -1,0 +1,5 @@
+{
+  "about": "A component that is neither imported nor defined is an error: a player passes no components to a body, so it could never be shown.",
+  "body": "body.mdx",
+  "compiles": false
+}

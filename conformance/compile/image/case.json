@@ -1,0 +1,5 @@
+{
+  "about": "A Markdown image, with a path to a file of the course.",
+  "body": "body.mdx",
+  "compiles": true
+}

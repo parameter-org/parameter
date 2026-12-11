@@ -101,12 +101,10 @@ A body is **MDX 3**: Markdown, with JSX, JavaScript expressions in braces, and `
 
 - **The header is not part of the body.** From the first `+++` line through the closing one is front matter, which the compiler steps over, so a line number in an error is a line of the whole file.
 - **Tags are JSX, not HTML.** A lowercase tag is an HTML element and has to be closed. Attributes are JSX, so a class is `className`. An HTML comment, `<!-- … -->`, is an error: a comment is `{/* … */}`.
-- **A capitalised tag is a component.** It has to be imported (section 7) or defined in the body with a named export, `export function Tap() { … }`. One that is neither is an error when the body is rendered. `export default` is not a component: in MDX it wraps the whole body as a layout.
+- **A capitalised tag is a component.** It has to be imported (section 7) or defined in the body with a named export, `export function Tap() { … }`. One that is neither is an error. `export default` is not a component: in MDX it wraps the whole body as a layout.
 - **The JSX is compiled for React's automatic runtime,** so a compiled body imports `react/jsx-runtime`, which a player provides ([the Player API](/spec/player-api/)).
 
-A body, compiled, is a component. **Rendered with nothing answered, and with no components given to it, it is the HTML that MDX 3 and GitHub's Markdown make of it:** `**strong**` is `<strong>`, a table is a `<table>` with a `style` for each column's alignment, a task is a disabled checkbox, and a footnote is a numbered link to a section at the end. The [rendering cases](/spec/#conformance) show each feature, and they are the measure: a compiler reads the dialect when it gives each case's HTML, or refuses its body at the step the case names. Parameter's own builder compiles bodies with [Sätteri](https://github.com/bruits/satteri)'s MDX compiler, and a player may use any compiler that passes them. The one thing a player changes is an image's address: a Markdown image keeps its path as written, and a player turns that into an address it can load.
-
-Anything a renderer adds that the body did not say, such as a hint to preload an image, or a line break between two elements, is not part of the result.
+A body, compiled, is a component. **Rendered with nothing answered, and with no components given to it, it is the HTML that MDX 3 and GitHub's Markdown make of it:** `**strong**` is `<strong>`, a table is a `<table>` with a `style` for each column's alignment, a task is a disabled checkbox, and a footnote is a numbered link to a section at the end. The dialect is defined by those two specifications, MDX 3's and GitHub's, and by the rules on this page. The [compile cases](/spec/#conformance) show what a body may and may not hold. Parameter's own builder compiles bodies with [Sätteri](https://github.com/bruits/satteri)'s MDX compiler, and a player may use any compiler that reads the dialect. The one thing a player changes is an image's address: a Markdown image keeps its path as written, and a player turns that into an address it can load.
 
 ### Topic header
 
@@ -213,10 +211,11 @@ A Markdown link in a body leads to the web: an address that starts with `http://
 
 A course with an **error** is not a course: a tool refuses to load it. A **warning** is something the author probably did not mean, and the course still loads.
 
-The errors and warnings are every "is an error" and "is a warning" on this page, and these, which only building or rendering the course can find:
+The errors and warnings are every "is an error" and "is a warning" on this page, and this one, which only building the course can find:
 
 - a body or a component that does not compile
-- a body that, built, is not a component, or throws when it is rendered with nothing answered
+
+A component that throws when it is shown is a mistake in the course's code, as it would be in any program. A player shows an error in its place and goes on; it is not an error in the course's form, and no checker can find every one.
 
 A checker reports each problem with the file it is in. It does not stop at the first.
 

@@ -26,10 +26,6 @@ jobs:
 
       - run: npm run lint
       - run: npm run check
-      # The parameter binary carries files generated from packages/course. A
-      # difference means they were changed without being generated again.
-      - run: npm run build:cli-assets
-      - run: git diff --exit-code -- crates/parameter-cli/assets
       # The example courses, checked by the command authors use.
       - run: cargo run -q -p parameter-cli -- check examples
 

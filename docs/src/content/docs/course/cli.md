@@ -24,7 +24,7 @@ cargo install --path crates/parameter-cli
 
 That puts `parameter` in `~/.cargo/bin`, which `rustup` adds to the `PATH`. Install it again after pulling changes. To run it without installing, use `cargo run -p parameter-cli --` in place of `parameter`, from the root of the repository.
 
-**Node.** Rendering lessons needs [Node](https://nodejs.org) 20 or later, because React renders them. The command builds everything itself, in Rust, and carries React for the render, so nothing from npm is needed. `parameter check --quick` works without Node. To use a Node that is not on the `PATH`, set `PARAMETER_NODE` to its path.
+The command is one program and needs nothing else: it reads, builds, and checks a course in Rust.
 
 **TypeScript**, for checking the types of a course's components, comes from the course: `npm install` in a course made by `parameter init` installs it.
 
@@ -65,20 +65,18 @@ In a folder that already has files, it adds only the ones it does not have and n
 
 ```
 parameter check
-parameter check --quick
 parameter check --course intervals --format json
 ```
 
-Finds every problem in a course before a learner meets it, in four steps:
+Finds every problem in a course before a learner meets it, in three steps, none of which runs course code:
 
-1. **The folder and the headers.** One pass over the course: the manifest, the layout, every header, every link, and the graph. It runs no course code.
+1. **The folder and the headers.** One pass over the course: the manifest, the layout, every header, every link, and the graph.
 2. **Types**, when the course has a `tsconfig.json` and TypeScript is installed in it. Without TypeScript, a note says the types were not checked.
-3. **The build.** Every lesson and question is compiled and every import linked, the way the app does it when it opens the course.
-4. **A render.** Every lesson and question is rendered once, so a component that throws is found here.
+3. **The build.** Every lesson, question, and component is compiled and every import linked, the way a player does it when it opens the course. A component used and never imported is found here.
 
 It also fails when `parameter.lock` is missing or does not account for every topic that has moved since it was written. Run [`parameter lock`](#parameter-lock), and check again. A player still opens such a course, so learners are never locked out: the strictness is for authors.
 
-Step 1 has to pass for the rest to run, since a course that does not load cannot be built. `--quick` stops after step 2 and needs no Node. [Checking a course](/course/checking/) lists everything each step can report.
+Step 1 has to pass for the rest to run, since a course that does not load cannot be built. [Checking a course](/course/checking/) lists everything each step can report.
 
 ## `parameter lock`
 

@@ -7,17 +7,15 @@ description: What parameter check does, and every error and warning it reports.
 
 ```
 parameter check
-parameter check --quick
 ```
 
 | Step | What it checks | Needs |
 | --- | --- | --- |
-| The folder and the headers | The manifest, the layout, every header, every link, the graph, and `parameter.lock`. One pass in `parameter-course`, with no course code run. | nothing |
+| The folder and the headers | The manifest, the layout, every header, every link, the graph, and `parameter.lock`. One pass in `parameter-course`. | nothing |
 | Types | The components' types, when the course has a `tsconfig.json`. | TypeScript, installed in the course with `npm install` |
-| The build | Every lesson and question compiled and every import linked, as a player does it. | Node |
-| A render | Every lesson and question rendered once. | Node |
+| The build | Every lesson, question, and component compiled and every import linked, as a player does it. | nothing |
 
-The first step has to pass for the build and the render to run, since a course that does not load cannot be built. `--quick` runs only the first two steps. A course with a `tsconfig.json` and no TypeScript is checked without its types, and a note says so.
+The first step has to pass for the build to run, since a course that does not load cannot be built. None of the steps runs course code, so checking a course you did not write is safe. A course with a `tsconfig.json` and no TypeScript is checked without its types, and a note says so.
 
 The command exits 1 when any course has an error. Warnings are printed and do not fail the check. A missing `parameter.lock`, or one that does not account for every topic that has moved, is an error here: run `parameter lock`.
 
@@ -36,6 +34,6 @@ error: question `getting-started/a-typed-answer` has no accepted answer
   --> src/01-getting-started/01-a-typed-answer/question.mdx
 ```
 
-Some can only be found by `parameter check`, since a player does not look for them: a type error in a component, and a lesson or question that throws when it is rendered.
+One can only be found by `parameter check`, since a player does not look for it: a type error in a component. A component that throws when it is shown is found by opening the course in a player, which shows an error in its place.
 
 The build reaches every file any lesson can load, so a broken component is found when the course is opened and not when a learner reaches it. [Builder](/course/builder/) says how.
