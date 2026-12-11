@@ -1,5 +1,5 @@
 // What a player provides to a course: the module a lesson or a question imports as
-// "parameter". This is the one description of it, Player API 2. A player's module is
+// "parameter". This is the one description of it, Player API 5. A player's module is
 // checked against it, and a course lists this file in its tsconfig.json so an editor
 // knows the types.
 declare module "parameter" {
