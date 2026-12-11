@@ -12,6 +12,8 @@ mod check;
 mod init;
 mod list;
 mod lock;
+#[cfg(test)]
+mod render_cases;
 mod report;
 mod select;
 mod template;
@@ -124,6 +126,7 @@ enum Color {
 }
 
 /// A command that could not do its work, as opposed to a course with errors.
+#[derive(Debug)]
 pub struct Failure(pub String);
 
 impl<T: std::fmt::Display> From<T> for Failure {

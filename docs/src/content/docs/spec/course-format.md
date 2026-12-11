@@ -97,14 +97,14 @@ The body is MDX, in the dialect below. Section 7 says what it may link to.
 
 ### The body
 
-A body is **MDX 3**, as version 3 of the MDX project's compiler reads it: Markdown, with JSX, JavaScript expressions in braces, and `import` and `export` statements. On top of CommonMark, its Markdown has **GitHub's extensions**, and no others: tables, struck-through text (`~~gone~~`), task lists, footnotes, and a bare `https://` or `www.` address as a link.
+A body is **MDX 3**: Markdown, with JSX, JavaScript expressions in braces, and `import` and `export` statements. On top of CommonMark, its Markdown has **GitHub's extensions**, and no others: tables, struck-through text (`~~gone~~`), task lists, footnotes, and a bare `https://` or `www.` address as a link.
 
 - **The header is not part of the body.** From the first `+++` line through the closing one is front matter, which the compiler steps over, so a line number in an error is a line of the whole file.
 - **Tags are JSX, not HTML.** A lowercase tag is an HTML element and has to be closed. Attributes are JSX, so a class is `className`. An HTML comment, `<!-- … -->`, is an error: a comment is `{/* … */}`.
 - **A capitalised tag is a component.** It has to be imported (section 7) or defined in the body with a named export, `export function Tap() { … }`. One that is neither is an error when the body is rendered. `export default` is not a component: in MDX it wraps the whole body as a layout.
 - **The JSX is compiled for React's automatic runtime,** so a compiled body imports `react/jsx-runtime`, which a player provides ([Player API 5](/spec/player-api/)).
 
-A body, compiled, is a component. **Rendered with nothing answered, and with no components given to it, it is the HTML that MDX 3 and GitHub's Markdown make of it:** `**strong**` is `<strong>`, a table is a `<table>` with a `style` for each column's alignment, a task is a disabled checkbox, and a footnote is a numbered link to a section at the end. The [rendering cases](/spec/#conformance) show each feature. The one thing a player changes is an image's address: a Markdown image keeps its path as written, and a player turns that into an address it can load.
+A body, compiled, is a component. **Rendered with nothing answered, and with no components given to it, it is the HTML that MDX 3 and GitHub's Markdown make of it:** `**strong**` is `<strong>`, a table is a `<table>` with a `style` for each column's alignment, a task is a disabled checkbox, and a footnote is a numbered link to a section at the end. The [rendering cases](/spec/#conformance) show each feature, and they are the measure: a compiler reads the dialect when it gives each case's HTML, or refuses its body at the step the case names. Parameter's own builder compiles bodies with [Sätteri](https://github.com/bruits/satteri)'s MDX compiler, and a player may use any compiler that passes them. The one thing a player changes is an image's address: a Markdown image keeps its path as written, and a player turns that into an address it can load.
 
 Anything a renderer adds that the body did not say, such as a hint to preload an image, or a line break between two elements, is not part of the result.
 

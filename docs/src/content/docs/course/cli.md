@@ -24,7 +24,7 @@ cargo install --path crates/parameter-cli
 
 That puts `parameter` in `~/.cargo/bin`, which `rustup` adds to the `PATH`. Install it again after pulling changes. To run it without installing, use `cargo run -p parameter-cli --` in place of `parameter`, from the root of the repository.
 
-**Node.** Building and rendering lessons needs [Node](https://nodejs.org) 20 or later, because the MDX compiler is JavaScript. `parameter` carries the compiler and React itself, so nothing from npm is needed. `parameter check --quick` works without Node. To use a Node that is not on the `PATH`, set `PARAMETER_NODE` to its path.
+**Node.** Rendering lessons needs [Node](https://nodejs.org) 20 or later, because React renders them. The command builds everything itself, in Rust, and carries React for the render, so nothing from npm is needed. `parameter check --quick` works without Node. To use a Node that is not on the `PATH`, set `PARAMETER_NODE` to its path.
 
 **TypeScript**, for checking the types of a course's components, comes from the course: `npm install` in a course made by `parameter init` installs it.
 

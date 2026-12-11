@@ -49,22 +49,21 @@ parameter lock                  after moving topics, record where they went, so 
 parameter list                  the courses below a folder
 ```
 
-Building and rendering lessons needs Node 20 or later. [Your first course](docs/src/content/docs/course/first-course.md) writes one from nothing, and [the parameter command](docs/src/content/docs/course/cli.md) describes every command.
+Rendering lessons needs Node 20 or later; the command builds everything else itself. [Your first course](docs/src/content/docs/course/first-course.md) writes one from nothing, and [the parameter command](docs/src/content/docs/course/cli.md) describes every command.
 
 ## The crates
 
 | Crate | What it is |
 | --- | --- |
 | `parameter-course` | Reads and checks a course. Light: no JavaScript compiler. |
-| `parameter-compiler` | Builds a course's bodies and components into modules a page can load. |
+| `parameter-compiler` | The builder: compiles a course's lessons with Sätteri and its components with oxc, and links them into modules a page can load. |
 | `parameter-log` | Reads a learner's attempt log and joins it to a course as it is now. |
 | `parameter-cli` | The `parameter` command. |
 
 ## Checks
 
 ```
-cargo test --workspace          every crate, and the conformance suite
-npm test                        the MDX setup, and the rendering cases
+cargo test --workspace          every crate, and the conformance suite, rendering cases included
 npm run check                   the types of packages/course
 npm run lint                    formatting and lint
 npm run check:courses           `parameter check` from this repository, on the folder you are in

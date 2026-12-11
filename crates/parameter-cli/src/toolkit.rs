@@ -1,8 +1,7 @@
 //! The JavaScript half of the command, run with Node.
 //!
-//! Compiling MDX needs the MDX compiler, which is JavaScript, and rendering a
-//! built lesson needs React. Both are bundled, with the same MDX setup the app
-//! uses, into one file this binary carries. It is written to a cache folder
+//! Rendering a built lesson needs React, which is JavaScript. The builder does
+//! everything else in Rust. React is bundled into one file this binary carries. It is written to a cache folder
 //! the first time it is needed and run with the `node` on the `PATH`, or the
 //! one `PARAMETER_NODE` names.
 
@@ -12,8 +11,6 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-use parameter_compiler::CompiledMdx;
-use parameter_course::CourseBody;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 
@@ -29,22 +26,21 @@ pub struct Toolkit {
     script: PathBuf,
 }
 
-/// Something the toolkit could not compile or render.
+/// Something the toolkit could not render.
 #[derive(Deserialize)]
 pub struct Problem {
     pub path: String,
     pub message: String,
 }
 
+/// What rendering found: the bodies that failed, and the HTML of each one
+/// that rendered, by its path.
 #[derive(Deserialize)]
-pub struct Compiled {
-    pub compiled: Vec<CompiledMdx>,
+pub struct Rendered {
     pub failures: Vec<Problem>,
-}
-
-#[derive(Deserialize)]
-struct Rendered {
-    failures: Vec<Problem>,
+    /// Read by the rendering cases, and not by `check`.
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub html: std::collections::BTreeMap<String, String>,
 }
 
 impl Toolkit {
@@ -76,14 +72,10 @@ impl Toolkit {
         Ok(Self { node, script })
     }
 
-    pub fn compile(&self, sources: &[CourseBody]) -> Result<Compiled, Failure> {
-        self.run(&["compile"], sources)
-    }
-
-    pub fn render(&self, out: &Path, bodies: &[String]) -> Result<Vec<Problem>, Failure> {
+    /// Render each body in `out` once, with nothing answered.
+    pub fn render(&self, out: &Path, bodies: &[String]) -> Result<Rendered, Failure> {
         let out = out.to_string_lossy();
-        let rendered: Rendered = self.run(&["render", &out], bodies)?;
-        Ok(rendered.failures)
+        self.run(&["render", &out], bodies)
     }
 
     fn run<T: DeserializeOwned, I: serde::Serialize + ?Sized>(&self, args: &[&str], input: &I) -> Result<T, Failure> {

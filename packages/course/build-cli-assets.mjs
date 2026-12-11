@@ -1,5 +1,5 @@
 // Writes the files the `parameter` binary carries into crates/parameter-cli/assets:
-// the JavaScript toolkit, bundled with the MDX compiler and React, and the description
+// the JavaScript toolkit, bundled with React, and the description
 // of the `parameter` module that `parameter init` gives a course.
 //
 //   npm run build:cli-assets

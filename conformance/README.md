@@ -54,7 +54,7 @@ A list. Each entry has `about`, a `check` in the shape a question has in `expect
 
 `case.json` has `about`, `body`, the body's file, and either `html`, the file of the HTML it renders to, or `error`: `"compile"` for a body that does not compile, or `"render"` for one that compiles and throws when it is rendered.
 
-An implementation passes when it compiles the body as the course format pins it, renders it with nothing answered and no components given to it, and gets the same HTML, or when it refuses the body at the step `error` names. The HTML is compared after removing anything a renderer adds of its own, such as React's `<link rel="preload">` for an image, and line breaks between two tags. `npm test` runs these cases against the reference setup, `packages/course/mdx.ts`: `PARAMETER_BLESS=1 npm test` writes each `expected.html`, to be read against the specification before it is committed.
+An implementation passes when it compiles the body as the course format pins it, renders it with nothing answered and no components given to it, and gets the same HTML, or when it refuses the body at the step `error` names. The HTML is compared after removing anything a renderer adds of its own, such as React's `<link rel="preload">` for an image, and line breaks between two tags. `cargo test -p parameter-cli` runs these cases: it builds each body with the builder, which compiles MDX with Sätteri, and renders it with the toolkit `parameter check` uses. `PARAMETER_BLESS=1 cargo test -p parameter-cli render_cases` writes each `expected.html`, to be read against the specification before it is committed.
 
 ## Adding a case
 

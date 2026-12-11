@@ -1,36 +1,28 @@
-// The JavaScript half of the `parameter` command. The command runs it with Node, for the
-// two steps that need JavaScript: compiling MDX, and rendering what was built. It is
-// bundled into one file, with the MDX compiler and React, and the binary carries that
-// file, so an author needs Node and nothing from npm.
+// The JavaScript half of the `parameter` command: rendering what the builder built, which
+// is the one step that needs JavaScript. The builder, in Rust, compiles every lesson,
+// prompt, and component. This is bundled into one file with React, and the binary carries
+// that file, so an author needs Node and nothing from npm.
 //
-//   node toolkit.mjs compile         stdin: [{ path, source }]   stdout: { compiled, failures }
-//   node toolkit.mjs render <out>    stdin: [path]               stdout: { failures }
+//   node toolkit.mjs render <out>    stdin: [path]    stdout: { failures, html }
 //
-// `compile` uses the same MDX setup as the app, from ./mdx. `render` imports each lesson
-// and prompt the command built into <out> and renders it once, the way a learner would
-// see it, so a component that throws is found before anyone studies the course.
+// `render` imports each lesson and prompt built into <out> and renders it once, the way a
+// learner would see it, so a component that throws is found before anyone studies the
+// course. `html` is what each one rendered to, which the rendering cases compare.
 
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import * as React from "react";
 import * as jsxRuntime from "react/jsx-runtime";
-import { renderToString } from "react-dom/server";
-import { compileMdx } from "./mdx";
+import { renderToStaticMarkup } from "react-dom/server";
 
 interface Failure {
   path: string;
   message: string;
 }
 
-// The MDX compiler says where in the file a problem is. The file is compiled whole, so
-// that is a line of the file the author has open.
 function message(reason: unknown): string {
-  const text = reason instanceof Error ? reason.message : String(reason);
-  const { line, column } = (reason ?? {}) as { line?: number; column?: number };
-  return typeof line === "number"
-    ? `${text} (line ${line}${typeof column === "number" ? `, column ${column}` : ""})`
-    : text;
+  return reason instanceof Error ? reason.message : String(reason);
 }
 
 // What a course gets for `parameter` here: a question that has not been answered, and a
@@ -47,19 +39,6 @@ const provided: Record<string, Record<string, unknown>> = {
   "react/jsx-runtime": jsxRuntime as unknown as Record<string, unknown>,
   parameter: parameter as unknown as Record<string, unknown>,
 };
-
-async function compile(sources: { path: string; source: string }[]) {
-  const compiled: { path: string; code: string }[] = [];
-  const failures: Failure[] = [];
-  for (const { path, source } of sources) {
-    try {
-      compiled.push({ path, code: await compileMdx(source) });
-    } catch (reason) {
-      failures.push({ path, message: message(reason) });
-    }
-  }
-  return { compiled, failures };
-}
 
 // Each module the app provides becomes a file in <out>/__app that hands on this
 // process's own copy, so a course and the renderer share one React.
@@ -78,6 +57,7 @@ function writeAppModules(out: string) {
 async function render(out: string, bodies: string[]) {
   writeAppModules(out);
   const failures: Failure[] = [];
+  const html: Record<string, string> = {};
   for (const path of bodies) {
     let module: { default?: unknown };
     try {
@@ -91,22 +71,22 @@ async function render(out: string, bodies: string[]) {
       continue;
     }
     try {
-      const html = renderToString(React.createElement(module.default as React.ComponentType));
-      if (!html.trim()) failures.push({ path, message: "it rendered nothing" });
+      const rendered = renderToStaticMarkup(React.createElement(module.default as React.ComponentType));
+      if (!rendered.trim()) failures.push({ path, message: "it rendered nothing" });
+      html[path] = rendered;
     } catch (reason) {
       failures.push({ path, message: `it threw while rendering: ${message(reason)}` });
     }
   }
-  return { failures };
+  return { failures, html };
 }
 
 const [command, out] = process.argv.slice(2);
 const input = JSON.parse(readFileSync(0, "utf8"));
 let result: unknown;
-if (command === "compile") result = await compile(input);
-else if (command === "render" && out) result = await render(out, input);
+if (command === "render" && out) result = await render(out, input);
 else {
-  process.stderr.write("usage: toolkit.mjs compile | render <out>\n");
+  process.stderr.write("usage: toolkit.mjs render <out>\n");
   process.exit(2);
 }
 process.stdout.write(JSON.stringify(result));

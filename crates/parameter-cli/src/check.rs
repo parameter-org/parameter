@@ -121,13 +121,11 @@ fn check(dir: &Path, quick: bool, toolkit: &mut Option<Toolkit>) -> Result<Repor
         Some(toolkit) => toolkit,
         None => toolkit.insert(Toolkit::find()?),
     };
-    let sources = course.mdx_sources()?;
-    let compiled = toolkit.compile(&sources)?;
-    let compiled_clean = compiled.failures.is_empty();
-    report.diagnostics.extend(compiled.failures.into_iter().map(error));
     let scratch = scratch_folder()?;
-    let mut built = build_course(&course, compiled.compiled, &Scratch);
-    let built_clean = compiled_clean && built.failures.is_empty();
+    // The builder compiles every lesson and prompt, and every component, and
+    // links every import. Node only renders what it built.
+    let mut built = build_course(&course, &Scratch);
+    let built_clean = built.failures.is_empty();
     report.diagnostics.append(&mut built.failures);
     // A body that imports something that did not build fails to render for the
     // same reason, so it is rendered only when the build is clean.
@@ -138,8 +136,8 @@ fn check(dir: &Path, quick: bool, toolkit: &mut Option<Toolkit>) -> Result<Repor
             .into_iter()
             .filter(|path| built.modules.contains_key(path))
             .collect();
-        let failures = toolkit.render(&scratch, &bodies)?;
-        report.diagnostics.extend(failures.into_iter().map(error));
+        let rendered = toolkit.render(&scratch, &bodies)?;
+        report.diagnostics.extend(rendered.failures.into_iter().map(error));
         report.summary = format!(
             "{counts}; {} built and rendered",
             plural(bodies.len(), "lesson or question", "lessons and questions")
@@ -180,7 +178,7 @@ const APP_FOLDER: &str = "__app";
 /// Addresses for the scratch build the render reads from disk: a relative
 /// path to the other file's module, and the toolkit's copies of what the app
 /// provides.
-struct Scratch;
+pub(crate) struct Scratch;
 
 impl Addresses for Scratch {
     fn course(&self, importer: &str, path: &str, _kind: FileKind) -> String {
@@ -195,7 +193,7 @@ impl Addresses for Scratch {
 /// Write every module of the build into `out`, at its course path with `.js`
 /// added. A media file a script imports gets a module whose default export
 /// is the file's address; rendering to a string never fetches it.
-fn write_scratch(out: &Path, built: &parameter_compiler::Built) -> Result<(), Error> {
+pub(crate) fn write_scratch(out: &Path, built: &parameter_compiler::Built) -> Result<(), Error> {
     let media = built.media.iter().map(|path| {
         let file = path.rsplit('/').next().unwrap_or(path);
         let code = format!(
@@ -237,7 +235,7 @@ fn relative(from: &str, to: &str) -> String {
 }
 
 /// A fresh folder for one course's build, which is removed afterwards.
-fn scratch_folder() -> Result<PathBuf, Failure> {
+pub(crate) fn scratch_folder() -> Result<PathBuf, Failure> {
     static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let dir = env::temp_dir().join(format!("parameter-check-{}-{n}", std::process::id()));

@@ -8,7 +8,10 @@ license.workspace = true
 [dependencies]
 parameter-course.workspace = true
 oxc.workspace = true
-serde.workspace = true
+satteri-arena.workspace = true
+satteri-ast.workspace = true
+satteri-mdxjs.workspace = true
+satteri-pulldown-cmark.workspace = true
 serde_json.workspace = true
 
 [lints]

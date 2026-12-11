@@ -1,4 +1,4 @@
-//! The compiler: turns the files of a course into JavaScript modules.
+//! The builder: turns the files of a course into JavaScript modules.
 //!
 //! A course is source. A lesson or a prompt is MDX, and a component is
 //! TypeScript or JSX. Neither runs as written. Every file becomes one
@@ -7,11 +7,10 @@
 //! imports another, so a component that two lessons use is one module,
 //! loaded once.
 //!
-//! Two compilers do the first step, each the standard one for its language.
-//! MDX is compiled by the MDX project's own compiler, which is JavaScript, so
-//! whatever runs JavaScript compiles it and hands the result to
-//! [`build_course`]. A component is compiled here by `oxc`: types are removed
-//! and JSX becomes calls.
+//! Both kinds are compiled here, in Rust, with one oxc. A lesson or a prompt
+//! is compiled by [`compile_mdx`], Sätteri's MDX compiler with Parameter's
+//! link rule, and a component by oxc: types are removed and JSX becomes
+//! calls.
 //!
 //! The second step is the same for both and happens only here. Every import
 //! in a compiled module is resolved with [`parameter_course::resolve_import`],
@@ -19,6 +18,10 @@
 //! the module can follow. The page never resolves a path.
 //!
 //! Nothing here runs course code.
+
+mod mdx;
+
+pub use mdx::{compile_mdx, leads_outside};
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fs;
@@ -31,7 +34,6 @@ use oxc::semantic::SemanticBuilder;
 use oxc::span::{SourceType, Span};
 use oxc::transformer::{TransformOptions, Transformer};
 use parameter_course::{Course, Diagnostic, Error, FileKind, Import, Severity, kind_of, resolve_import};
-use serde::Deserialize;
 
 fn err(message: impl Into<String>) -> Error {
     Error::new(message)
@@ -49,8 +51,8 @@ pub trait Addresses {
 
 /// One MDX file after the MDX compiler: the file it came from, and the
 /// JavaScript the compiler produced.
-#[derive(Debug, Clone, Deserialize)]
-pub struct CompiledMdx {
+#[derive(Debug, Clone)]
+struct CompiledMdx {
     pub path: String,
     pub code: String,
 }
@@ -77,9 +79,33 @@ struct Source<'a> {
 /// Build a course from its compiled MDX. Each compiled file is linked, and
 /// every component any of them imports is compiled and linked too, so a
 /// course that builds has every module it will ever ask for.
-pub fn build_course(course: &Course, compiled: Vec<CompiledMdx>, addresses: &dyn Addresses) -> Built {
+pub fn build_course(course: &Course, addresses: &dyn Addresses) -> Built {
+    let mut compiled = Vec::new();
+    let mut failures = Vec::new();
+    match course.mdx_sources() {
+        Ok(bodies) => {
+            for body in bodies {
+                match compile_mdx(&body.source) {
+                    Ok(code) => compiled.push(CompiledMdx { path: body.path, code }),
+                    Err(message) => failures.push(Diagnostic {
+                        severity: Severity::Error,
+                        message,
+                        path: Some(body.path),
+                    }),
+                }
+            }
+        }
+        Err(error) => failures.push(Diagnostic {
+            severity: Severity::Error,
+            message: error.message,
+            path: None,
+        }),
+    }
     let source = Source { root: &course.root };
-    build(source, compiled, addresses)
+    let mut built = build(source, compiled, addresses);
+    failures.append(&mut built.failures);
+    built.failures = failures;
+    built
 }
 
 fn build(source: Source<'_>, compiled: Vec<CompiledMdx>, addresses: &dyn Addresses) -> Built {
@@ -219,7 +245,7 @@ fn component_to_script(path: &str, source: &str) -> Result<String, Error> {
     let allocator = Allocator::default();
     let source_type = SourceType::from_path(Path::new(path)).map_err(|_| err(format!("`{path}` is not a script")))?;
     let parsed = Parser::new(&allocator, source, source_type).parse();
-    if let Some(problem) = parsed.diagnostics.first() {
+    if let Some(problem) = parsed.errors.first() {
         return Err(err(describe(problem, source)));
     }
     let mut program = parsed.program;
@@ -227,7 +253,7 @@ fn component_to_script(path: &str, source: &str) -> Result<String, Error> {
     let scoping = semantic.semantic.into_scoping();
     let transformed = Transformer::new(&allocator, Path::new(path), &TransformOptions::default())
         .build_with_scoping(scoping, &mut program);
-    if let Some(problem) = transformed.diagnostics.first() {
+    if let Some(problem) = transformed.errors.first() {
         return Err(err(describe(problem, source)));
     }
     Ok(Codegen::new().build(&program).code)
@@ -240,7 +266,7 @@ fn component_to_script(path: &str, source: &str) -> Result<String, Error> {
 fn link(source: Source<'_>, path: &str, script: &str, addresses: &dyn Addresses) -> Result<Module, Error> {
     let allocator = Allocator::default();
     let parsed = Parser::new(&allocator, script, SourceType::mjs()).parse();
-    if let Some(problem) = parsed.diagnostics.first() {
+    if let Some(problem) = parsed.errors.first() {
         return Err(err(describe(problem, script)));
     }
     // The parser says where each specifier is written, quotes included.
@@ -290,12 +316,11 @@ fn plain_string(written: &str) -> Option<&str> {
 
 /// A parser or transformer problem, with the line it is on.
 fn describe(problem: &oxc::diagnostics::OxcDiagnostic, source: &str) -> String {
-    let line = problem.labels.first().map(|label| {
-        source[..(label.offset() as usize).min(source.len())]
-            .lines()
-            .count()
-            .max(1)
-    });
+    let line = problem
+        .labels
+        .as_ref()
+        .and_then(|labels| labels.first())
+        .map(|label| source[..label.offset().min(source.len())].lines().count().max(1));
     match line {
         Some(line) => format!("{} (line {line})", problem.message),
         None => problem.message.to_string(),
