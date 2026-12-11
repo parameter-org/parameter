@@ -141,7 +141,7 @@ pub struct Memory {
     pub difficulty: f32,
     /// The second stability trace FSRS-7 keeps.
     pub stability_fast: f32,
-    /// The time of the last review, direct or through a practice edge.
+    /// The time of the last review.
     pub last: u64,
 }
 

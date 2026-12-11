@@ -2,7 +2,7 @@
 
 Desktop app for a course folder. It shows a lesson, asks a question, and spaces the reviews.
 
-It is two systems. **Courses** describe and build the content: `crates/parameter-course` reads and checks a course folder, `crates/parameter-compiler` turns it into modules, `crates/parameter-cli` is the `parameter` command, and `packages/course` holds the MDX setup and the course check. **Studying** is a learner working through a course: `crates/parameter-study` replays the private attempt log with [FSRS](https://github.com/open-spaced-repetition/fsrs-rs) and chooses the next question, and the desktop app in `src-tauri` and `src` shows it. The study side takes a loaded course from the course side and never reads the folder itself. The course side knows nothing about learners.
+It is two systems. **Courses** describe and build the content: `crates/parameter-course` reads and checks a course folder, `crates/parameter-compiler` turns it into modules, `crates/parameter-cli` is the `parameter` command, and `packages/course` holds the MDX setup and the JavaScript half of the command. **Studying** is a learner working through a course: `crates/parameter-study` replays the private attempt log with [FSRS](https://github.com/open-spaced-repetition/fsrs-rs) and chooses the next question, and the desktop app in `src-tauri` and `src` shows it. The study side takes a loaded course from the course side and never reads the folder itself. The course side knows nothing about learners.
 
 ## Run
 
@@ -15,10 +15,11 @@ The app starts by asking for a course: one of the two that ship with it, or any 
 
 ## A course
 
-A course is a folder with a `parameter.toml`, which names it, and a `src/` folder, which is the course. In `src/`, a topic is a folder that holds `topic.mdx`, and a question is a folder inside it that holds `question.mdx`. Each of those files starts with a short header of data: what the topic requires, and how a question is graded. The rest of the file is the lesson or the prompt, and it can use components the course brings with it.
+A course is a folder with a `parameter.toml`, which gives its title, a `src/` folder, which is the course, and a `parameter.lock`, which records where moved topics went. A course is identified by where it comes from, its repository and folder, so nothing in it needs editing in a fork. In `src/`, a topic is a folder that holds `topic.mdx`, and a question is a folder inside it that holds `question.mdx`. Each of those files starts with a short header of data: what the topic requires, and how a question is graded. The rest of the file is the lesson or the prompt, and it can use components the course brings with it.
 
 ```
-parameter.toml                      [course] name, title, format
+parameter.toml                      [course] title, format
+parameter.lock                      the history of the topics' names, written by `parameter lock`
 src/
   components/                       shared components
   01-foundations/                   a group
@@ -50,6 +51,7 @@ cargo install --path crates/parameter-cli    once: installs `parameter`
 
 parameter new music-theory      a new course that passes every check
 parameter check                 the folder, the headers, the types, then build and render every lesson
+parameter lock                  after moving topics, record where they went, so learners keep their progress
 parameter build                 write the course to dist/, for any player to load
 parameter list                  the courses below a folder
 ```

@@ -174,19 +174,6 @@ impl History {
         problems
     }
 
-    /// The names the course has now that the history says once meant
-    /// something else. Their old answers count for them.
-    pub fn reused(&self, current: &BTreeSet<String>) -> Vec<String> {
-        let mut reused: Vec<String> = self
-            .moved
-            .iter()
-            .filter(|moved| current.contains(&moved.from) && !self.topics.contains_key(&moved.from))
-            .map(|moved| moved.from.clone())
-            .collect();
-        reused.dedup();
-        reused
-    }
-
     /// What has changed since the file was last written.
     pub fn changes(&self, snapshot: &BTreeMap<String, Vec<String>>) -> Changes {
         Changes {
