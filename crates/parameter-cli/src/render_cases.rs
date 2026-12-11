@@ -52,7 +52,11 @@ fn comparable(html: &str) -> String {
 fn course_with(body: &str, at: &Path) -> Course {
     let _ = fs::remove_dir_all(at);
     fs::create_dir_all(at.join("src/a/q")).unwrap();
-    fs::write(at.join("parameter.toml"), "[course]\ntitle = \"Case\"\nformat = 7\n").unwrap();
+    fs::write(
+        at.join("parameter.toml"),
+        "[course]\ntitle = \"Case\"\nparameter = \"0.1\"\n",
+    )
+    .unwrap();
     fs::write(at.join("src/a/topic.mdx"), "A lesson.\n").unwrap();
     fs::write(
         at.join("src/a/q/question.mdx"),

@@ -674,7 +674,7 @@ mod tests {
         let root = std::env::temp_dir().join(format!("parameter check-{tag}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
         fs::create_dir_all(&root).unwrap();
-        fs::write(root.join(MANIFEST), "[course]\ntitle = \"Sums\"\nformat = 7\n").unwrap();
+        fs::write(root.join(MANIFEST), "[course]\ntitle = \"Sums\"\nparameter = \"0.1\"\n").unwrap();
         topic(&root, "early", "", "Add small numbers.");
         question(&root, "early/01", EXACT, "What is 2 + 3?");
         root
@@ -914,7 +914,7 @@ mod tests {
     #[test]
     fn a_problem_in_the_manifest_is_reported_and_the_pass_goes_on() {
         let root = course("record");
-        fs::write(root.join(MANIFEST), "[course]\nformat = 7\n").unwrap();
+        fs::write(root.join(MANIFEST), "[course]\nparameter = \"0.1\"\n").unwrap();
         question(&root, "early/02", "kind = \"nothing\"\n", "Which?");
         let report = validate(&root);
         let manifest = report

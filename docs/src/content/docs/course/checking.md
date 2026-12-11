@@ -27,7 +27,7 @@ The pass keeps going after a problem, so one bad file does not hide the next.
 
 ## What it reports
 
-Every error and warning `parameter check` gives is one that [Course format 7](/spec/course-format/#8-errors-and-warnings) names: the specification is the list. Each is reported with the file it is in, from where you ran the command, and with the line and column when there is one:
+Every error and warning `parameter check` gives is one that [the course format](/spec/course-format/#8-errors-and-warnings) names: the specification is the list. Each is reported with the file it is in, from where you ran the command, and with the line and column when there is one:
 
 ```
 error: TS2322: Type 'string' is not assignable to type 'number'. (line 3, column 9)

@@ -1,4 +1,4 @@
-//! The attempt log, Attempt log 2: one JSON object per line, one line per
+//! The attempt log: one JSON object per line, one line per
 //! answered question, with its result. It is the learner's record, kept
 //! apart from the course, and it is what lets a learner move between players.
 //!

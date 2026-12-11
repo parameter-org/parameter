@@ -1,0 +1,7 @@
+{
+  "about": "A course asks for a major and a minor version. A patch release changes tools only, so a course never names one.",
+  "course": "course",
+  "error_in": [
+    "parameter.toml"
+  ]
+}

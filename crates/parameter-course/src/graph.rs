@@ -1,4 +1,4 @@
-//! The edges between topics, checked: Course format 6, section 5. A course
+//! The edges between topics, checked: the course format, section 5. A course
 //! whose `requires` name a topic that is not there, name the topic itself, or
 //! go round in a circle is refused. This is a rule of the
 //! course, so it is checked here, and what a player does with the graph is its own.

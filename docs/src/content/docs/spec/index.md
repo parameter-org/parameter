@@ -1,15 +1,15 @@
 ---
 title: Specifications
-description: The three specifications that make Parameter a standard - what they cover, how they are versioned, and the conformance suite that checks an implementation.
+description: The three specifications that make Parameter a standard - what they cover, the one version they share, and the conformance suite that checks an implementation.
 ---
 
 Parameter is a set of formats first and a set of programs second. Courses and learners' logs outlast any scheduler or app, so the formats are specified precisely and change slowly, and the programs are free to change.
 
-| Specification | Version | Covers | Between |
-| --- | --- | --- | --- |
-| [Course format](/spec/course-format/) | 7 | The folder, `parameter.toml`, topics and questions, `requires`, the result each check gives an answer, links, and what is an error. | An author and every tool that reads a course |
-| [Player API](/spec/player-api/) | 5 | What a player gives a course: the `parameter` module, React, how a body is shown and styled. A player loads a course from its source. | A course's components and every player |
-| [Attempt log](/spec/attempt-log/) | 2 | The record of a learner's answers, how it is read, and how a line is joined to a course that has changed. | Every study tool |
+| Specification | Covers | Between |
+| --- | --- | --- |
+| [Course format](/spec/course-format/) | The folder, `parameter.toml`, topics and questions, `requires`, the result each check gives an answer, links, and what is an error. | An author and every tool that reads a course |
+| [Player API](/spec/player-api/) | What a player gives a course: the `parameter` module, React, how a body is shown and styled. A player loads a course from its source. | A course's components and every player |
+| [Attempt log](/spec/attempt-log/) | The record of a learner's answers, how it is read, and how a line is joined to a course that has changed. | Every study tool |
 
 ## What is not specified
 
@@ -35,6 +35,18 @@ Each case says what it shows in its `case.json`. `conformance/README.md` gives t
 
 The suite does not yet cover components imported from a course's files, or the Player API, which needs a player to test.
 
-## How a specification changes
+## Versions
 
-Each specification has a version. A change that keeps every valid course, player, or log valid, such as a new optional field, stays in the same version. Any other change is a new version, and the course format says which Player API version its courses use. A tool says which versions it reads.
+Parameter has one version, for the standard and for its tools together: the course format, the Player API, the attempt log, the `parameter` command, the Rust crates, and `@parameter-org/types` are all released as one, with one tag, such as `v0.1.0`. This is Parameter 0.1.
+
+A course says which version it is written for in `parameter.toml`, as a major and a minor version: `parameter = "0.1"`. That is the oldest version that reads it, as `go 1.22` is in a Go module. A tool reads a course for its own major version and its own minor version or an older one.
+
+| A release that | Changes the | Example |
+| --- | --- | --- |
+| fixes a tool and changes no specification | patch: 0.1.0 to 0.1.1 | a better message from `parameter check` |
+| adds to a specification, and leaves every valid course, player, and log valid | minor: 0.1 to 0.2 | a new question kind, a new export in the `parameter` module, an optional field in the log |
+| changes or removes something | major: 1 to 2 | renaming a header field |
+
+Before 1.0, a minor version may also change or remove something, because the standard is still settling. The [changelog](/spec/changelog/) says what each version changed, and how to move a course to it.
+
+A change to a specification comes with the cases that show it.

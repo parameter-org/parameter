@@ -1,9 +1,9 @@
 ---
-title: Player API 5
+title: Player API
 description: The specification of what a player gives a course - the parameter module, React, and how a body is shown and styled.
 ---
 
-A **player** is a program that shows a course to a learner: [Para](https://github.com/parameter-org/para), or any other. This is the specification of what a player gives a course, version 5. A component written against it works in any player that provides it. [Course format 7](/spec/course-format/) courses are written against Player API 5.
+A **player** is a program that shows a course to a learner: [Para](https://github.com/parameter-org/para), or any other. This is the specification of what a player gives a course, in Parameter 0.1. A component written against it works in any player for the same version.
 
 ## What a player provides
 
@@ -17,7 +17,7 @@ A course imports exactly three modules from its player, by these names:
 
 ## The `parameter` module
 
-[`@parameter-org/types`](https://github.com/parameter-org/parameter/tree/main/packages/types) is the one description of it, in TypeScript: `packages/types/index.d.ts`. Its major version is this API's, so version 5 is Player API 5. A course made by `parameter init` installs it for an editor, and a player checks its own module against it.
+[`@parameter-org/types`](https://github.com/parameter-org/parameter/tree/main/packages/types) is the one description of it, in TypeScript: `packages/types/index.d.ts`. It is versioned with the rest of Parameter: version 0.1.0 is this page as Parameter 0.1 has it. A course made by `parameter init` installs it for an editor, and a player checks its own module against it.
 
 | Export | Is |
 | --- | --- |
@@ -88,15 +88,8 @@ A checker renders every body once with no learner, as `parameter check` does in 
 
 ## Loading a course
 
-A player loads a course from its source: the folder that [Course format 7](/spec/course-format/) describes, as a Git checkout or any copy of one. There is no built form of a course in the standard. How a player compiles the MDX and the components, and how it serves the modules, is its own, so long as every body it shows behaves as this page says.
+A player loads a course from its source: the folder that [the course format](/spec/course-format/) describes, as a Git checkout or any copy of one. There is no built form of a course in the standard. How a player compiles the MDX and the components, and how it serves the modules, is its own, so long as every body it shows behaves as this page says.
 
 ## Versions
 
-This is Player API 5. Adding an export, a variable, or a field is a change within version 5. Removing or changing one is version 6, and a course format that needs it says so.
-
-| Version | Changed |
-| --- | --- |
-| 5 | There is no built course: `parameter build`'s folder and `course.json` are no longer part of the standard. A player loads a course from its source. The `parameter` module is unchanged. |
-| 4 | `submit` takes a score and a response, and no `effort`. In `course.json`, a question's check fields are on the question as in its header, topics are listed in course order with no `order`, and there are no `name`, `authors`, `license`, or `repository`. It has `moved`, the course's history. |
-| 3 | `course.json` has no `practice` and no `aliases`, which format 6 dropped. The `parameter` module is unchanged. |
-| 2 | `submit(result)`, with a score, in place of version 1's `submit(rating)` and its four grades. |
+Every specification here is part of one version of Parameter, written in the course's `parameter.toml`. [Versions](/spec/#versions) says what a version promises, and the [changelog](/spec/changelog/) what each one changed.

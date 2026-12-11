@@ -1,7 +1,7 @@
 {
   "name": "@parameter-org/types",
-  "version": "5.0.0",
-  "description": "Types for Parameter's Player API 5: the `parameter` module a course imports, and what importing a stylesheet or a media file gives",
+  "version": "0.1.0",
+  "description": "Types for Parameter's Player API: the `parameter` module a course imports, and what importing a stylesheet or a media file gives",
   "license": "MIT",
   "types": "index.d.ts",
   "files": [

@@ -2,7 +2,7 @@
   "private": true,
   "description": "Type-checking for this course's components. `npm install`, then `parameter check` checks their types too.",
   "devDependencies": {
-    "@parameter-org/types": "https://github.com/parameter-org/parameter/releases/download/types-v5.0.0/parameter-org-types-5.0.0.tgz",
+    "@parameter-org/types": "https://github.com/parameter-org/parameter/releases/download/v{{version}}/parameter-org-types-{{version}}.tgz",
     "@types/react": "^19.3.3",
     "typescript": "~6.0.3"
   }

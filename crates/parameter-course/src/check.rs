@@ -1,4 +1,4 @@
-//! What a question's check observes: Course format 7, section 6.
+//! What a question's check observes: the course format, section 6.
 //!
 //! An answer ends in a **result**: a score from 0 to 1, and whether it
 //! passed, which is whether the score reached the question's `pass` mark. The

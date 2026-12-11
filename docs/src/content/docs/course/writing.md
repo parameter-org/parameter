@@ -3,7 +3,7 @@ title: Writing a good course
 description: Advice for authors - how to cut topics, how many questions to write, which check to use and where to set the pass mark, when to use requires, and how to name and number folders.
 ---
 
-[Course format 7](/spec/course-format/) says what a course can be. This page is about what makes one good. None of it is a rule a tool checks.
+[The course format](/spec/course-format/) says what a course can be. This page is about what makes one good. None of it is a rule a tool checks.
 
 ## One topic, one idea
 

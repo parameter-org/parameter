@@ -1,4 +1,4 @@
 [course]
 name = "case"
 title = "T"
-format = 7
+parameter = "0.1"

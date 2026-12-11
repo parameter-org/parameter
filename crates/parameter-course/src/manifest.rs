@@ -1,6 +1,7 @@
 //! `parameter.toml`: the manifest of a course. A folder with one is a course,
 //! and its source is in `src/` beside it.
 
+use std::fmt;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -10,8 +11,59 @@ use crate::error::{Error, err};
 
 /// The file that makes a folder a course.
 pub const MANIFEST: &str = "parameter.toml";
-/// The version of the course format this crate reads.
-pub const FORMAT: u64 = 7;
+/// The version of Parameter this crate is, and the newest a course may ask
+/// for: the major and minor of the workspace's version, which is the one
+/// version of the standard and its tools. A patch release changes tools only.
+pub const VERSION: Version = Version {
+    major: parse(env!("CARGO_PKG_VERSION_MAJOR")),
+    minor: parse(env!("CARGO_PKG_VERSION_MINOR")),
+};
+
+/// A version of Parameter, as a course asks for it: `"0.1"`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Version {
+    pub major: u64,
+    pub minor: u64,
+}
+
+impl Version {
+    /// Read `"0.1"`: a major and a minor version, and nothing else.
+    pub fn parse(text: &str) -> Option<Self> {
+        let (major, minor) = text.split_once('.')?;
+        let number = |part: &str| {
+            let plain =
+                !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit()) && (part == "0" || !part.starts_with('0'));
+            plain.then(|| part.parse().ok()).flatten()
+        };
+        Some(Self {
+            major: number(major)?,
+            minor: number(minor)?,
+        })
+    }
+
+    /// Whether a tool at this version reads a course that asks for `asked`:
+    /// the same major version, and no newer.
+    pub fn reads(self, asked: Version) -> bool {
+        asked.major == self.major && asked.minor <= self.minor
+    }
+}
+
+impl fmt::Display for Version {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}.{}", self.major, self.minor)
+    }
+}
+
+const fn parse(digits: &str) -> u64 {
+    let bytes = digits.as_bytes();
+    let mut value = 0;
+    let mut at = 0;
+    while at < bytes.len() {
+        value = value * 10 + (bytes[at] - b'0') as u64;
+        at += 1;
+    }
+    value
+}
 /// The folder, beside the manifest, that holds the course's source.
 pub const SRC: &str = "src";
 
@@ -22,8 +74,8 @@ pub const SRC: &str = "src";
 pub struct CourseManifest {
     pub title: String,
     pub description: String,
-    /// The version of the course format the course is written in.
-    pub format: u64,
+    /// The version of Parameter the course asks for: the oldest that reads it.
+    pub parameter: Version,
 }
 
 #[derive(Deserialize)]
@@ -36,7 +88,7 @@ struct ManifestToml {
 #[serde(deny_unknown_fields)]
 struct CourseToml {
     title: String,
-    format: u64,
+    parameter: String,
     #[serde(default)]
     description: Option<String>,
 }
@@ -48,23 +100,43 @@ pub fn load_course(root: &Path) -> Result<CourseManifest, Error> {
         return Err(err(format!("{MANIFEST} is missing")));
     }
     let text = fs::read_to_string(&path).map_err(|error| err(format!("{MANIFEST} could not be read: {error}")))?;
-    let parsed: ManifestToml = toml::from_str(&text)
-        .map_err(|error| err(format!("{MANIFEST} is not a course manifest: {}", error.message())))?;
+    let parsed: ManifestToml = toml::from_str(&text).map_err(|error| {
+        // A course from before Parameter had one version says `format = 7`.
+        let old = toml::from_str::<toml::Table>(&text)
+            .ok()
+            .and_then(|table| table.get("course")?.as_table()?.get("format").cloned());
+        match old {
+            Some(_) => err(format!(
+                "{MANIFEST} has `format`, which a course had before Parameter had one version. Replace it with `parameter = \"{VERSION}\"`"
+            )),
+            None => err(format!("{MANIFEST} is not a course manifest: {}", error.message())),
+        }
+    })?;
     let course = parsed.course;
     let title = course.title.trim().to_string();
     if title.is_empty() {
         return Err(err("`title` is blank"));
     }
-    if course.format != FORMAT {
+    let Some(parameter) = Version::parse(course.parameter.trim()) else {
         return Err(err(format!(
-            "the course is in format {}, and this version of Parameter reads format {FORMAT}",
-            course.format
+            "`parameter = {:?}` is not a version of Parameter. It is a major and a minor version, such as `parameter = \"{VERSION}\"`",
+            course.parameter
+        )));
+    };
+    if parameter > VERSION {
+        return Err(err(format!(
+            "the course asks for Parameter {parameter}, and this is Parameter {VERSION}. A newer version reads it"
+        )));
+    }
+    if !VERSION.reads(parameter) {
+        return Err(err(format!(
+            "the course is for Parameter {parameter}, and this is Parameter {VERSION}, which does not read it. The changelog says how to move a course to {VERSION}"
         )));
     }
     Ok(CourseManifest {
         title,
         description: course.description.unwrap_or_default().trim().to_string(),
-        format: course.format,
+        parameter,
     })
 }
 
@@ -121,6 +193,33 @@ pub fn valid_part(part: &str) -> bool {
 mod tests {
     use super::*;
 
+    #[test]
+    fn a_version_is_a_major_and_a_minor() {
+        assert_eq!(Version::parse("0.1"), Some(Version { major: 0, minor: 1 }));
+        assert_eq!(Version::parse("12.30"), Some(Version { major: 12, minor: 30 }));
+        for bad in ["0.1.0", "1", "v0.1", "0.01", "", ".1", "0.", "0.x"] {
+            assert_eq!(Version::parse(bad), None, "{bad}");
+        }
+    }
+
+    #[test]
+    fn a_tool_reads_its_own_major_up_to_its_own_minor() {
+        let tool = Version { major: 1, minor: 3 };
+        assert!(tool.reads(Version { major: 1, minor: 0 }));
+        assert!(tool.reads(Version { major: 1, minor: 3 }));
+        assert!(!tool.reads(Version { major: 1, minor: 4 }));
+        assert!(!tool.reads(Version { major: 0, minor: 9 }));
+        assert!(!tool.reads(Version { major: 2, minor: 0 }));
+    }
+
+    #[test]
+    fn the_version_is_the_workspace_version() {
+        assert_eq!(
+            format!("{VERSION}.{}", env!("CARGO_PKG_VERSION_PATCH")),
+            env!("CARGO_PKG_VERSION")
+        );
+    }
+
     fn folder(tag: &str) -> PathBuf {
         let root = std::env::temp_dir().join(format!("parameter-manifest-{tag}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
@@ -134,11 +233,12 @@ mod tests {
     }
 
     #[test]
-    fn a_manifest_gives_the_title_and_the_format() {
+    fn a_manifest_gives_the_title_and_the_version() {
         let root = folder("course");
-        write(&root, "[course]\ntitle = \" Sums \"\nformat = 7\n");
+        write(&root, "[course]\ntitle = \" Sums \"\nparameter = \"0.1\"\n");
         let manifest = load_course(&root).unwrap();
         assert_eq!(manifest.title, "Sums");
+        assert_eq!(manifest.parameter, Version { major: 0, minor: 1 });
         let _ = fs::remove_dir_all(&root);
     }
 
@@ -146,25 +246,37 @@ mod tests {
     fn a_bad_manifest_says_what_is_wrong() {
         let root = folder("bad");
         for (text, wanted) in [
-            ("format = 7\n", "unknown field `format`"),
-            ("[course]\nformat = 7\n", "missing field `title`"),
+            ("parameter = \"0.1\"\n", "unknown field `parameter`"),
+            ("[course]\nparameter = \"0.1\"\n", "missing field `title`"),
             // A course is identified by where it comes from, not by a name in the file.
             (
-                "[course]\nname = \"sums\"\ntitle = \"T\"\nformat = 7\n",
+                "[course]\nname = \"sums\"\ntitle = \"T\"\nparameter = \"0.1\"\n",
                 "unknown field `name`",
             ),
-            ("[course]\ntitle = \" \"\nformat = 7\n", "blank"),
-            ("[course]\ntitle = \"T\"\n", "missing field `format`"),
-            ("[course]\ntitle = \"T\"\nformat = 6\n", "format 6"),
+            ("[course]\ntitle = \" \"\nparameter = \"0.1\"\n", "blank"),
+            ("[course]\ntitle = \"T\"\n", "missing field `parameter`"),
+            // The version before there was one version: say what it is now.
             (
-                "[course]\ntitle = \"T\"\nformat = 7\nauthors = [\"A\"]\n",
+                "[course]\ntitle = \"T\"\nformat = 7\n",
+                "Replace it with `parameter = \"0.1\"`",
+            ),
+            (
+                "[course]\ntitle = \"T\"\nparameter = \"0.1.0\"\n",
+                "a major and a minor",
+            ),
+            (
+                "[course]\ntitle = \"T\"\nparameter = \"99.0\"\n",
+                "asks for Parameter 99.0",
+            ),
+            (
+                "[course]\ntitle = \"T\"\nparameter = \"0.1\"\nauthors = [\"A\"]\n",
                 "unknown field `authors`",
             ),
             (
-                "[course]\ntitle = \"T\"\nformat = 7\nsrc = \"lessons\"\n",
+                "[course]\ntitle = \"T\"\nparameter = \"0.1\"\nsrc = \"lessons\"\n",
                 "unknown field `src`",
             ),
-            ("[course]\ntitle = \"T\"\nformat = \"6\"\n", "invalid type"),
+            ("[course]\ntitle = \"T\"\nparameter = 0.1\n", "invalid type"),
             ("[workspace]\nmembers = []\n", "unknown field `workspace`"),
         ] {
             write(&root, text);
@@ -177,14 +289,23 @@ mod tests {
     #[test]
     fn a_course_is_found_above_and_courses_below() {
         let root = folder("find");
-        write(&root.join("courses/alpha"), "[course]\ntitle = \"A\"\nformat = 7\n");
-        write(&root.join("courses/beta"), "[course]\ntitle = \"B\"\nformat = 7\n");
+        write(
+            &root.join("courses/alpha"),
+            "[course]\ntitle = \"A\"\nparameter = \"0.1\"\n",
+        );
+        write(
+            &root.join("courses/beta"),
+            "[course]\ntitle = \"B\"\nparameter = \"0.1\"\n",
+        );
         // A course inside a course's folder is not looked for, nor one in node_modules.
         write(
             &root.join("courses/alpha/src/inner"),
-            "[course]\ntitle = \"I\"\nformat = 7\n",
+            "[course]\ntitle = \"I\"\nparameter = \"0.1\"\n",
         );
-        write(&root.join("node_modules/x"), "[course]\ntitle = \"X\"\nformat = 7\n");
+        write(
+            &root.join("node_modules/x"),
+            "[course]\ntitle = \"X\"\nparameter = \"0.1\"\n",
+        );
         fs::create_dir_all(root.join("courses/alpha/src/deep")).unwrap();
         let alpha = fs::canonicalize(root.join("courses/alpha")).unwrap();
         assert_eq!(find_course(&root.join("courses/alpha/src/deep")), Some(alpha.clone()));

@@ -61,6 +61,7 @@ export default defineConfig({
 						{ slug: 'spec/course-format' },
 						{ slug: 'spec/player-api' },
 						{ slug: 'spec/attempt-log' },
+						{ slug: 'spec/changelog' },
 					],
 				},
 				{ slug: 'limits' },

@@ -38,11 +38,19 @@ const FILES: &[(&str, &str)] = &[
     ),
 ];
 
-/// Every file of a new course, filled in.
+/// Every file of a new course, filled in: the title, the version of
+/// Parameter it is written for, and the version of the types it installs,
+/// which is this command's own.
 pub fn files(title: &str) -> Vec<(&'static str, String)> {
     FILES
         .iter()
-        .map(|(path, text)| (*path, text.replace("{{title}}", &escape(title))))
+        .map(|(path, text)| {
+            let text = text
+                .replace("{{title}}", &escape(title))
+                .replace("{{parameter}}", &parameter_course::VERSION.to_string())
+                .replace("{{version}}", env!("CARGO_PKG_VERSION"));
+            (*path, text)
+        })
         .collect()
 }
 
@@ -69,5 +77,28 @@ mod tests {
     fn a_folder_names_and_titles_a_course() {
         assert_eq!(title_from("music-theory"), "Music theory");
         assert_eq!(escape("A \"quoted\" title"), "A \\\"quoted\\\" title");
+    }
+
+    #[test]
+    fn a_new_course_is_for_this_version_and_installs_its_types() {
+        let files = files("T");
+        let file = |name: &str| &files.iter().find(|(path, _)| *path == name).unwrap().1;
+        assert!(file("parameter.toml").contains(&format!("parameter = \"{}\"", parameter_course::VERSION)));
+        let version = env!("CARGO_PKG_VERSION");
+        assert!(file("package.json").contains(&format!("/v{version}/parameter-org-types-{version}.tgz")));
+        assert!(files.iter().all(|(_, text)| !text.contains("{{")));
+    }
+
+    /// Parameter has one version. The types package is released with it, so
+    /// its version is the workspace's.
+    #[test]
+    fn the_types_package_has_the_one_version() {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../packages/types/package.json");
+        let package: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        assert_eq!(
+            package["version"],
+            env!("CARGO_PKG_VERSION"),
+            "packages/types/package.json"
+        );
     }
 }

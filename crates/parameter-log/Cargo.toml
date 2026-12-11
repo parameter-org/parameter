@@ -1,6 +1,6 @@
 [package]
 name = "parameter-log"
-description = "The attempt log, Attempt log 2: a learner's record of answers, read and joined to a course"
+description = "The attempt log: a learner's record of answers, read and joined to a course"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

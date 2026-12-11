@@ -3,7 +3,7 @@ title: Components and media
 description: How to use components, images, sound, video, stylesheets, and data in a course, how to style a component, and how a component reports a result.
 ---
 
-The body of a lesson or a question is MDX, so it can import a React component and use it beside the text. This page shows how. The exact rules are in [Course format 7](/spec/course-format/#7-links) and [Player API 5](/spec/player-api/).
+The body of a lesson or a question is MDX, so it can import a React component and use it beside the text. This page shows how. The exact rules are in [the course format](/spec/course-format/#7-links) and [the Player API](/spec/player-api/).
 
 ```mdx
 import Balance from "./Balance.tsx"
@@ -18,7 +18,7 @@ import BothSides from "@course/snippets/both-sides.mdx"
 
 ## Linking files
 
-A link is an ordinary path from the file it is written in, with the file's extension: `./Balance.tsx`, `../Balance.tsx`, `scale.svg`. `@course/` starts at `src/`, so `@course/components/Listen.tsx` is the same wherever it is written. Use it for anything more than one topic uses: renumbering a folder then changes no link. [Course format 7](/spec/course-format/#7-links) has the whole rule, and what each kind of file gives.
+A link is an ordinary path from the file it is written in, with the file's extension: `./Balance.tsx`, `../Balance.tsx`, `scale.svg`. `@course/` starts at `src/`, so `@course/components/Listen.tsx` is the same wherever it is written. Use it for anything more than one topic uses: renumbering a folder then changes no link. [The course format](/spec/course-format/#7-links) has the whole rule, and what each kind of file gives.
 
 A course is only its own folder: there are no packages to install. A course that needs a library carries the library's code as its own files.
 
@@ -45,7 +45,7 @@ A component is drawn on the player's page, inside a lesson or a prompt. It start
 
 **Plain elements are already styled.** A button, a text field, a table, or a player looks like the player's with no class on it.
 
-**Use the player's variables** for colours, fonts, corners, and spacing, such as `var(--parameter-ink)` and `var(--parameter-radius)`, so a component matches whichever player shows it. [Player API 5](/spec/player-api/#styling) lists them, and they and the plain elements are all a course can rely on.
+**Use the player's variables** for colours, fonts, corners, and spacing, such as `var(--parameter-ink)` and `var(--parameter-radius)`, so a component matches whichever player shows it. [The Player API](/spec/player-api/#styling) lists them, and they and the plain elements are all a course can rely on.
 
 **A stylesheet is a `.css` file the component imports.** Its rules go on the page once, however many components import it.
 
@@ -71,7 +71,7 @@ A player's own class names are not part of the API, so a course does not use the
 
 ## Reporting a result
 
-A component in a [`custom`](/spec/course-format/#question-header) question reports what it saw: a score from 0 to 1, and what the learner did. It imports `useAttempt` and `useKeys` from `parameter`, which [Player API 5](/spec/player-api/#the-parameter-module) describes exactly.
+A component in a [`custom`](/spec/course-format/#question-header) question reports what it saw: a score from 0 to 1, and what the learner did. It imports `useAttempt` and `useKeys` from `parameter`, which [the Player API](/spec/player-api/#the-parameter-module) describes exactly.
 
 ```tsx
 import { useAttempt, useKeys } from "parameter"

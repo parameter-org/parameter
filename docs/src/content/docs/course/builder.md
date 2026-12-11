@@ -3,9 +3,9 @@ title: Builder
 description: How a course's files become modules a page can load, with Parameter's reference builder.
 ---
 
-A course is source: MDX files and the components they import. A player builds it when it opens it. An author does not run a build, and a course folder never holds built files: [Player API 5](/spec/player-api/#loading-a-course) has a player load a course from its source.
+A course is source: MDX files and the components they import. A player builds it when it opens it. An author does not run a build, and a course folder never holds built files: [the Player API](/spec/player-api/#loading-a-course) has a player load a course from its source.
 
-[Course format 7](/spec/course-format/) says what a course may contain and how a body renders. This page describes the reference builder, which `parameter check` uses and a player may embed.
+[The course format](/spec/course-format/) says what a course may contain and how a body renders. This page describes the reference builder, which `parameter check` uses and a player may embed.
 
 ```
 topic.mdx, question.mdx ──▶ Sätteri (parameter-compiler) ──┐
@@ -25,7 +25,7 @@ Nothing is bundled. A component that two lessons use is one module, loaded once,
 
 A course has two kinds of source, and each is compiled by the standard tool for it.
 
-**MDX** is compiled by [Sätteri](https://github.com/bruits/satteri)'s MDX compiler, `satteri-mdxjs`, in the dialect [Course format 7](/spec/course-format/#the-body) pins: MDX 3, GitHub's Markdown, and the TOML header as front matter, with nothing else turned on. Markdown becomes calls that make elements, a component written in the body becomes a call to that component, and every `import` line is kept as it is. Parameter adds the link rule: a Markdown link to a file is an error. `compile_mdx` in `parameter-compiler` is the whole setup. A player can use any compiler that passes the rendering cases.
+**MDX** is compiled by [Sätteri](https://github.com/bruits/satteri)'s MDX compiler, `satteri-mdxjs`, in the dialect [the course format](/spec/course-format/#the-body) pins: MDX 3, GitHub's Markdown, and the TOML header as front matter, with nothing else turned on. Markdown becomes calls that make elements, a component written in the body becomes a call to that component, and every `import` line is kept as it is. Parameter adds the link rule: a Markdown link to a file is an error. `compile_mdx` in `parameter-compiler` is the whole setup. A player can use any compiler that passes the rendering cases.
 
 **Components**, `.tsx`, `.ts`, `.jsx`, and `.js`, are compiled by [oxc](https://oxc.rs), in `parameter-compiler`. Types are removed and JSX becomes calls. Nothing else changes: an import stays an import.
 

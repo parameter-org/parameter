@@ -1,4 +1,4 @@
-//! `parameter.lock`: the history of a course's topic names, Course format 7,
+//! `parameter.lock`: the history of a course's topic names, the course format,
 //! section 9.
 //!
 //! A topic's name is its path, so moving a topic's folder changes its name.

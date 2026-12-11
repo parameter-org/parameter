@@ -1,9 +1,9 @@
 ---
-title: Attempt log 2
+title: Attempt log
 description: The specification of the attempt log - one JSON object per answered question, with its result - how it is read, and how a line is joined to the course as it is now.
 ---
 
-The attempt log is the record of a learner's answers to one course: one line for each answered question. It is the learner's, and it is not part of the course. This is the specification of it, version 2. Any study tool can read a log any other wrote.
+The attempt log is the record of a learner's answers to one course: one line for each answered question. It is the learner's, and it is not part of the course. This is the specification of it, in Parameter 0.1. Any study tool can read a log any other wrote.
 
 The log records what happened and nothing that is worked out from it. A memory, a due date, or whether a topic is learned is each tool's to work out by reading the log. So a log written by one scheduler can be read by another.
 
@@ -55,8 +55,10 @@ A line joined to several topics, after a split, counts once for each. Nothing be
 
 ## For a memory model
 
-A line is one review of one card, in the sense memory models use: the card is the topic the line is joined to, and `at` is the time of the review. A memory model needs a grade, and makes one from the result: Para's scheduler, for one, reads a line that did not pass as a lapse, and one that passed as a recall, made harder or easier by `effort`, as [its scheduling page](https://github.com/parameter-org/para/blob/main/docs/scheduling.md) says says. Another may use the score or the duration as well. Grouped by topic, and graded that way, a log can be handed to an FSRS optimizer to fit the model to the learner.
+A line is one review of one card, in the sense memory models use: the card is the topic the line is joined to, and `at` is the time of the review. A memory model needs a grade, and makes one from the result: Para's scheduler, for one, reads a line that did not pass as a lapse, and one that passed as a recall, made harder or easier by `effort`, as [its scheduling page](https://github.com/parameter-org/para/blob/main/docs/scheduling.md) says. Another may use the score or the duration as well. Grouped by topic, and graded that way, a log can be handed to an FSRS optimizer to fit the model to the learner.
 
 ## Versions
 
-This is Attempt log 2. Version 1 recorded a `rating` from 1 to 4, which was a memory model's grade. Version 2 records the result, and leaves grading to the reader. With Course format 7, a line is no longer joined through a topic's `aliases`, which format 6 does not have. Adding an optional field is a change within version 2, since readers ignore fields they do not know. Changing or removing a field is version 3.
+Every specification here is part of one version of Parameter, written in the course's `parameter.toml`. [Versions](/spec/#versions) says what a version promises, and the [changelog](/spec/changelog/) what each one changed.
+
+A log does not record a version. A reader ignores a field it does not know, so a field added in a later minor version is read by older tools as if it were not there.

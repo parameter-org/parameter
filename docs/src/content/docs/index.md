@@ -9,7 +9,7 @@ This repository is the standard and its tools. Players are separate programs bui
 
 | | |
 | --- | --- |
-| Specifications | [Course format 7](/spec/course-format/), [Player API 5](/spec/player-api/), [Attempt log 2](/spec/attempt-log/), and a [conformance suite](/spec/#conformance) |
+| Specifications | [The course format](/spec/course-format/), [the Player API](/spec/player-api/), [the attempt log](/spec/attempt-log/), and a [conformance suite](/spec/#conformance) |
 | The command | `parameter`: `init`, `check`, `lock`, `list` |
 | Rust crates | `parameter-course` reads and checks a course. `parameter-compiler` builds it into modules. `parameter-log` reads a learner's log and joins it to a course. `parameter-cli` is the command. |
 | Other code | `packages/types`: `@parameter-org/types`, the Player API in TypeScript. `packages/course`: the JavaScript half of the command, which renders. |
@@ -39,11 +39,11 @@ The crates know nothing of a player. `parameter-course` does not depend on `para
 | --- | --- |
 | Write a course for the first time | [Your first course](/course/first-course/) |
 | Create, check, or lock a course from the command line | [The parameter command](/course/cli/) |
-| Know exactly what a course may contain, and what is an error | [Course format 7](/spec/course-format/) |
+| Know exactly what a course may contain, and what is an error | [The course format](/spec/course-format/) |
 | Write a course that teaches well | [Writing a good course](/course/writing/) |
 | Draw or ask something Markdown cannot | [Components and media](/course/components/) |
 | Find out why a course will not open | [Checking a course](/course/checking/) |
 | Know how a course becomes modules a page can load | [Builder](/course/builder/) |
-| Read or write a learner's log | [Attempt log 2](/spec/attempt-log/) |
-| Write a player of your own | [Player API 5](/spec/player-api/) |
+| Read or write a learner's log | [The attempt log](/spec/attempt-log/) |
+| Write a player of your own | [The Player API](/spec/player-api/) |
 | See what is not built | [Limits and what is next](/limits/) |

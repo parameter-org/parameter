@@ -32,10 +32,10 @@ percent/
 [course]
 title = "Percentages"
 description = ""
-format = 7
+parameter = "0.1"
 ```
 
-Nothing in it names the course: a course is known by where it comes from, its repository and folder once you publish it, so a copy or a fork needs no edit. `parameter.lock` is written by `parameter lock` and you never edit it. It matters once you move topics around: see [Writing a good course](/course/writing/#numbers-drafts-and-moving-things).
+`parameter` is the version of Parameter the course is written for; `parameter init` fills in its own. Nothing in it names the course: a course is known by where it comes from, its repository and folder once you publish it, so a copy or a fork needs no edit. `parameter.lock` is written by `parameter lock` and you never edit it. It matters once you move topics around: see [Writing a good course](/course/writing/#numbers-drafts-and-moving-things).
 
 Now empty `src/`, and write this course in it instead:
 
@@ -198,6 +198,6 @@ Run `parameter check` again. In the app, choose **Courses** and open the folder 
 ## Next
 
 - [Writing a good course](/course/writing/): how to cut topics, how many questions to write, and when to use each edge.
-- [Course format 7](/spec/course-format/): every rule, header field, and error, and how a typed answer is compared.
+- [The course format](/spec/course-format/): every rule, header field, and error, and how a typed answer is compared.
 - [Components and media](/course/components/): images, sound, shared components, the keyboard, and editor setup.
 - [The parameter command](/course/cli/): every command and flag.

@@ -1,6 +1,6 @@
 # Conformance
 
-Cases that check an implementation against the specifications in `docs/src/content/docs/spec/`: Course format 7, Player API 5, and Attempt log 2. Every case is data, so an implementation in any language can run them. `parameter-course` and `parameter-study` run them all in `cargo test`.
+Cases that check an implementation against the specifications in `docs/src/content/docs/spec/`: the course format, the Player API, and the attempt log, as this version of Parameter has them. Every case is data, so an implementation in any language can run them. `parameter-course` and `parameter-study` run them all in `cargo test`.
 
 ```
 course/valid/<case>/      a course that is valid
@@ -23,7 +23,7 @@ An implementation passes when it loads the course with no error, and what it fou
 
 | Field | Is |
 | --- | --- |
-| `format` | The manifest's `format`. |
+| `parameter` | The manifest's `parameter`, the version of Parameter the course is written for, as written: `"0.1"`. |
 | `title`, `description` | From the manifest. `description` is `""` when the manifest has none. |
 | `topics` | Every topic, in the course's [order](../docs/src/content/docs/spec/course-format.md#order). |
 | `moved` | The course's history from `parameter.lock`, oldest first: each record's `from` and `to`. Empty when the course has no `parameter.lock`. |

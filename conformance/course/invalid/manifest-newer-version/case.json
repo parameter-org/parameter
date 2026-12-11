@@ -1,0 +1,7 @@
+{
+  "about": "A course that asks for a newer Parameter than the one reading it.",
+  "course": "course",
+  "error_in": [
+    "parameter.toml"
+  ]
+}

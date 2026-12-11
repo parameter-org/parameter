@@ -1,5 +1,5 @@
 //! The conformance suite in `conformance/log`: a log is read and joined to
-//! its course as Attempt log 2 says.
+//! its course as the attempt log says.
 
 use std::fs;
 use std::path::PathBuf;

@@ -1,5 +1,5 @@
 {
-  "about": "Another format.",
+  "about": "The version is `parameter`, a version of Parameter. `format`, the old course-format number, is not a key.",
   "course": "course",
   "error_in": [
     "parameter.toml"

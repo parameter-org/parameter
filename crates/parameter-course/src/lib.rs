@@ -24,7 +24,7 @@ pub use course::Course;
 pub use error::Error;
 pub use files::{FileKind, Import, course_path, kind_of, resolve_import};
 pub use history::{Changes, Guess, History, LOCK, Moved};
-pub use manifest::{CourseManifest, FORMAT, MANIFEST, SRC, find_course, find_courses, load_course};
+pub use manifest::{CourseManifest, MANIFEST, SRC, VERSION, Version, find_course, find_courses, load_course};
 pub use parse::{Check, Question, Topic, with_requires};
 pub use source::source;
 pub use validate::{CourseBody, Diagnostic, Outline, OutlineTopic, Report, Severity, outline, validate};
