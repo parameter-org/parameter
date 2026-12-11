@@ -115,7 +115,7 @@ A component runs with the player's own privileges. A course is code, in the way 
 
 ## Editor support
 
-A course made by `parameter init` has a `tsconfig.json`, which tells an editor what `@course/` means and that components are React, and a `package.json` that installs TypeScript and React's types. It also has `parameter.d.ts`, the description of the `parameter` module, which `parameter init` writes from the copy the command carries. Without these an editor marks correct components as errors. The example courses in this repository point at `packages/course/parameter.d.ts` instead of a copy.
+A course made by `parameter init` has a `tsconfig.json`, which tells an editor what `@course/` means and that components are React, and a `package.json` that installs TypeScript, React's types, and [`@parameter-org/types`](https://github.com/parameter-org/parameter/tree/main/packages/types), the description of the `parameter` module. Run `npm install` once. Without these an editor marks correct components as errors. The package's major version is the Player API's, so a course moves to a new API by raising one version.
 
 ```json
 {
@@ -129,9 +129,10 @@ A course made by `parameter init` has a `tsconfig.json`, which tells an editor w
     "noEmit": true,
     "skipLibCheck": true,
     "resolveJsonModule": true,
+    "types": ["@parameter-org/types"],
     "paths": { "@course/*": ["./src/*"] }
   },
-  "include": ["src/**/*.ts", "src/**/*.tsx", "parameter.d.ts"]
+  "include": ["src/**/*.ts", "src/**/*.tsx"]
 }
 ```
 

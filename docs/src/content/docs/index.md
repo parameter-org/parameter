@@ -12,7 +12,7 @@ This repository is the standard and its tools. Players are separate programs bui
 | Specifications | [Course format 7](/spec/course-format/), [Player API 5](/spec/player-api/), [Attempt log 2](/spec/attempt-log/), and a [conformance suite](/spec/#conformance) |
 | The command | `parameter`: `init`, `check`, `lock`, `list` |
 | Rust crates | `parameter-course` reads and checks a course. `parameter-compiler` builds it into modules. `parameter-log` reads a learner's log and joins it to a course. `parameter-cli` is the command. |
-| Other code | `packages/course`: the reference MDX setup, the JavaScript half of the command, and `parameter.d.ts` |
+| Other code | `packages/types`: `@parameter-org/types`, the Player API in TypeScript. `packages/course`: the JavaScript half of the command, which renders. |
 | Example courses | `examples/intervals` and `examples/equations` |
 
 ## What is standard, and what is a player's

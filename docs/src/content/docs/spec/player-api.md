@@ -17,7 +17,7 @@ A course imports exactly three modules from its player, by these names:
 
 ## The `parameter` module
 
-`parameter.d.ts` is the one description of it, in TypeScript. `parameter init` writes it into a course for an editor.
+[`@parameter-org/types`](https://github.com/parameter-org/parameter/tree/main/packages/types) is the one description of it, in TypeScript: `packages/types/index.d.ts`. Its major version is this API's, so version 5 is Player API 5. A course made by `parameter init` installs it for an editor, and a player checks its own module against it.
 
 | Export | Is |
 | --- | --- |

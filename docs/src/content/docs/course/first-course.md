@@ -23,8 +23,7 @@ percent/
   parameter.lock      the history of its topics' names, for when you move them
   src/                the course: topics, questions, components
   tsconfig.json       for an editor
-  parameter.d.ts
-  package.json        TypeScript, for checking components' types
+  package.json        TypeScript and the parameter module's types, for checking components
 ```
 
 `parameter.toml`:

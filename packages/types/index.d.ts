@@ -1,7 +1,7 @@
 // What a player provides to a course: the module a lesson or a question imports as
-// "parameter". This is the one description of it, Player API 5. A player's module is
-// checked against it, and a course lists this file in its tsconfig.json so an editor
-// knows the types.
+// "parameter". This is the one description of it, Player API 5, published as
+// @parameter-org/types. A player's module is checked against it, and a course lists the
+// package in its tsconfig.json's `types` so an editor knows the types.
 declare module "parameter" {
   /**
    * What a question observed about an answer. Whether it passed is worked out from the

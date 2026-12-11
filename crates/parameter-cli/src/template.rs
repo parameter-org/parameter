@@ -8,8 +8,6 @@ const FILES: &[(&str, &str)] = &[
     (".gitignore", include_str!("../template/gitignore")),
     ("package.json", include_str!("../template/package.json")),
     ("tsconfig.json", include_str!("../template/tsconfig.json")),
-    // The description of the `parameter` module, from packages/course.
-    ("parameter.d.ts", include_str!("../assets/parameter.d.ts")),
     (
         "src/01-getting-started/topic.mdx",
         include_str!("../template/src/01-getting-started/topic.mdx"),

@@ -1,0 +1,32 @@
+name: types
+
+# Releases @parameter-org/types when a tag types-v<version> is pushed. The tag must
+# match the version in packages/types/package.json.
+on:
+  push:
+    tags: ["types-v*"]
+
+permissions:
+  contents: write
+  id-token: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - name: The tag is the package's version
+        run: test "types-v$(node -p "require('./packages/types/package.json').version")" = "$GITHUB_REF_NAME"
+      - run: npm pack ./packages/types
+      - run: gh release create "$GITHUB_REF_NAME" parameter-org-types-*.tgz --title "@parameter-org/types ${GITHUB_REF_NAME#types-v}" --notes "Player API ${GITHUB_REF_NAME#types-v}. Install with npm install --save-dev https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/$(ls parameter-org-types-*.tgz)"
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Publish to npm, when the repository has a token
+        if: ${{ env.NODE_AUTH_TOKEN != '' }}
+        run: npm publish ./packages/types --access public --provenance
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

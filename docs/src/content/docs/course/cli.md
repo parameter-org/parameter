@@ -54,9 +54,8 @@ parameter.toml        the manifest
 parameter.lock        the history of the topics' names, started empty
 README.md
 .gitignore            node_modules/
-package.json          TypeScript, for checking the components' types
+package.json          TypeScript and @parameter-org/types, for checking the components' types
 tsconfig.json         tells an editor what @course/ and parameter mean
-parameter.d.ts        the description of the parameter module
 src/                  the course
 ```
 

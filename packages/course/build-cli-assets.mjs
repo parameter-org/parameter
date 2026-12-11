@@ -1,13 +1,12 @@
-// Writes the files the `parameter` binary carries into crates/parameter-cli/assets:
-// the JavaScript toolkit, bundled with React, and the description
-// of the `parameter` module that `parameter init` gives a course.
+// Writes the file the `parameter` binary carries into crates/parameter-cli/assets:
+// the JavaScript toolkit, bundled with React.
 //
 //   npm run build:cli-assets
 //
-// Both are generated, and committed, so that `cargo install` works without Node or npm.
+// It is generated, and committed, so that `cargo install` works without Node or npm.
 // CI runs this and fails when the committed files differ from what it writes.
 
-import { copyFileSync, mkdirSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
@@ -32,4 +31,3 @@ await build({
   define: { "process.env.NODE_ENV": '"production"' },
   logLevel: "warning",
 });
-copyFileSync(join(here, "parameter.d.ts"), join(assets, "parameter.d.ts"));
