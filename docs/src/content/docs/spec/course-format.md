@@ -93,7 +93,20 @@ Folders sort the way a file browser sorts them: runs of digits compare as number
 
 `topic.mdx` and `question.mdx` are each a **header** and a **body**. When the first line of the file is `+++`, the header is the TOML between it and the next line that is `+++`, and the body is everything after. Otherwise the header is empty and the whole file is the body. A header that is opened and never closed is an error.
 
-The body is MDX, with the Markdown of GitHub: tables, struck-through text, task lists, footnotes, and autolinks. Section 7 says what it may link to.
+The body is MDX, in the dialect below. Section 7 says what it may link to.
+
+### The body
+
+A body is **MDX 3**, as version 3 of the MDX project's compiler reads it: Markdown, with JSX, JavaScript expressions in braces, and `import` and `export` statements. On top of CommonMark, its Markdown has **GitHub's extensions**, and no others: tables, struck-through text (`~~gone~~`), task lists, footnotes, and a bare `https://` or `www.` address as a link.
+
+- **The header is not part of the body.** From the first `+++` line through the closing one is front matter, which the compiler steps over, so a line number in an error is a line of the whole file.
+- **Tags are JSX, not HTML.** A lowercase tag is an HTML element and has to be closed. Attributes are JSX, so a class is `className`. An HTML comment, `<!-- … -->`, is an error: a comment is `{/* … */}`.
+- **A capitalised tag is a component.** It has to be imported (section 7) or defined in the body with a named export, `export function Tap() { … }`. One that is neither is an error when the body is rendered. `export default` is not a component: in MDX it wraps the whole body as a layout.
+- **The JSX is compiled for React's automatic runtime,** so a compiled body imports `react/jsx-runtime`, which a player provides ([Player API 5](/spec/player-api/)).
+
+A body, compiled, is a component. **Rendered with nothing answered, and with no components given to it, it is the HTML that MDX 3 and GitHub's Markdown make of it:** `**strong**` is `<strong>`, a table is a `<table>` with a `style` for each column's alignment, a task is a disabled checkbox, and a footnote is a numbered link to a section at the end. The [rendering cases](/spec/#conformance) show each feature. The one thing a player changes is an image's address: a Markdown image keeps its path as written, and a player turns that into an address it can load.
+
+Anything a renderer adds that the body did not say, such as a hint to preload an image, or a line break between two elements, is not part of the result.
 
 ### Topic header
 
@@ -262,6 +275,6 @@ This is format 7. A change that makes a valid format 7 course invalid, or that c
 
 | Format | Changed |
 | --- | --- |
-| 7 | Simpler again. A course is identified by its source and the manifest has no `name`. `parameter.lock` records what became of moved topics. A question's header has no `[check]` table. Folders sort as a file browser sorts them, and a topic has no list of order numbers. A typed answer is matched only after trimming, spacing, and case. A result is a score and a response. A link names its file's extension. The manifest has no `authors`, `license`, or `repository`. |
+| 7 | Simpler again. The body's dialect, MDX 3 with GitHub's Markdown, is pinned, with rendering cases. A course is identified by its source and the manifest has no `name`. `parameter.lock` records what became of moved topics. A question's header has no `[check]` table. Folders sort as a file browser sorts them, and a topic has no list of order numbers. A typed answer is matched only after trimming, spacing, and case. A result is a score and a response. A link names its file's extension. The manifest has no `authors`, `license`, or `repository`. |
 | 6 | No `practice` edges, no `aliases`, no workspaces, and the source folder is always `src/`. A name part is lowercase letters, digits, and `-`. |
 | 5 | An answer ends in a result, a score and whether it passed a pass mark, in place of format 4's four grades. |

@@ -89,7 +89,7 @@ npm run check:app                              starts the real window, studies o
 npm --prefix docs run build                    the docs site
 ```
 
-The conformance suite in `conformance/` runs inside `cargo test --workspace`. `conformance/README.md` says how a case is laid out.
+The conformance suite in `conformance/` runs inside `cargo test --workspace`, except its rendering cases in `conformance/render/`, which `npm test` runs, since the reference compiler for bodies is JavaScript. `conformance/README.md` says how a case is laid out.
 
 `npm run check:app` is the only check of the real window. A change to the page, the commands, or the course scheme is not verified without it.
 

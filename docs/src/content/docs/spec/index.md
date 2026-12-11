@@ -27,12 +27,13 @@ Nor is how a player looks, beyond the [styling it promises a course](/spec/playe
 | `conformance/course/invalid/` | a course with one mistake, and the file the error is in | it refuses the course, with an error in that file |
 | `conformance/grading.json` | a check, an answer, and the result | it grades the answer the same way |
 | `conformance/log/` | a course, an `attempts.jsonl`, and the attempts once read and joined | it reads and joins the log the same way |
+| `conformance/render/` | a body, and the HTML it renders to, or the step at which it is an error | it compiles and renders the body to the same HTML, or refuses it at that step |
 
 Each case says what it shows in its `case.json`. `conformance/README.md` gives the exact layout of a case.
 
-`parameter-course` and `parameter-study` run the whole suite in their tests. A change to a specification comes with the cases that show it.
+`parameter-course` and `parameter-study` run the suite in their tests, and the page's tests (`npm test`) run the rendering cases, since the reference compiler for bodies is JavaScript. A change to a specification comes with the cases that show it.
 
-The suite does not yet cover the errors only building or rendering finds, such as a body that does not compile, or the Player API, which needs a player to test.
+The suite does not yet cover components imported from a course's files, or the Player API, which needs a player to test.
 
 ## How a specification changes
 

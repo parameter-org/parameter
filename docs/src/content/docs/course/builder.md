@@ -29,7 +29,7 @@ The app builds a course once, when it opens it. A lesson or a prompt that does n
 
 A course has two kinds of source, and each is compiled by the standard tool for it.
 
-**MDX** is compiled by the MDX project's own compiler, `@mdx-js/mdx`. Markdown becomes calls that make elements: a paragraph, a list, an image. A component written in the body, such as `<Balance left="x + 5" />`, becomes a call to that component. Every `import` line is kept as it is. The compiler is JavaScript, so it runs in the page. Its options are in one place, `packages/course/mdx.ts`: GitHub's Markdown, and a rule that a link leads to the web. It is given the whole file. The TOML header is frontmatter, which the compiler steps over with the standard `remark-frontmatter` plugin, so a line number in an error is a line of the file.
+**MDX** is compiled by the MDX project's own compiler, `@mdx-js/mdx`. Markdown becomes calls that make elements: a paragraph, a list, an image. A component written in the body, such as `<Balance left="x + 5" />`, becomes a call to that component. Every `import` line is kept as it is. The compiler is JavaScript, so it runs in the page. The dialect it reads is pinned in [Course format 7](/spec/course-format/#the-body), and the rendering cases check it. Its options are set in one place, `packages/course/mdx.ts`: `remark-frontmatter` for the TOML header, `remark-gfm` for GitHub's Markdown, and the link rule as a small plugin of its own.
 
 **Components**, `.tsx`, `.ts`, `.jsx`, and `.js`, are compiled by [oxc](https://oxc.rs), in the app's process. Types are removed and JSX becomes calls. Nothing else changes: an import stays an import.
 

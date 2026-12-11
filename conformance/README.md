@@ -7,6 +7,7 @@ course/valid/<case>/      a course that is valid
 course/invalid/<case>/    a course with one mistake
 grading.json              checks, answers, and the result each answer earns
 log/<case>/               a course and a log, and the log once read and joined
+render/<case>/            a body, and the HTML it renders to
 ```
 
 ## `course/valid/<case>/`
@@ -49,8 +50,14 @@ A list. Each entry has `about`, a `check` in the shape a question has in `expect
 
 `case.json` has `about`, `course`, `log`, the log's file, and either `attempts` or `error: true`. An implementation passes when it reads the log against the course and its attempts, in the specification's order and with every field they have, equal `attempts`, or when it refuses a log marked `error`. Numbers compare as numbers.
 
+## `render/<case>/`
+
+`case.json` has `about`, `body`, the body's file, and either `html`, the file of the HTML it renders to, or `error`: `"compile"` for a body that does not compile, or `"render"` for one that compiles and throws when it is rendered.
+
+An implementation passes when it compiles the body as the course format pins it, renders it with nothing answered and no components given to it, and gets the same HTML, or when it refuses the body at the step `error` names. The HTML is compared after removing anything a renderer adds of its own, such as React's `<link rel="preload">` for an image, and line breaks between two tags. The page's tests run these cases: `PARAMETER_BLESS=1 npm test` writes each `expected.html`, to be read against the specification before it is committed.
+
 ## Adding a case
 
 A change to a specification comes with the cases that show it. Write the case by hand. For a valid course, `PARAMETER_BLESS=1 cargo test -p parameter-course --test conformance` writes its `expected.json`. Read what it wrote against the specification before committing it: a case written by the implementation only shows the implementation agrees with itself.
 
-Not covered yet: errors that only building or rendering a course finds, such as a body that does not compile or that throws. `parameter check`'s own tests cover those.
+Not covered yet: components imported from a course's files, which the rendering cases leave out so that a case is one file. `parameter check`'s own tests cover those.
