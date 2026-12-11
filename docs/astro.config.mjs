@@ -40,7 +40,7 @@ export default defineConfig({
 					},
 				},
 			},
-			description: 'A desktop tutor that reads a course folder, asks the next question, and spaces the reviews.',
+			description: 'An open standard for courses, and the tools for writing them.',
 			sidebar: [
 				{ label: 'Overview', link: '/' },
 				{

@@ -31,7 +31,7 @@ Nor is how a player looks, beyond the [styling it promises a course](/spec/playe
 
 Each case says what it shows in its `case.json`. `conformance/README.md` gives the exact layout of a case.
 
-`parameter-course`, `parameter-compiler`, and `parameter-log` run the suite in their tests, and the page's tests (`npm test`) run the rendering cases, since the reference compiler for bodies is JavaScript. A change to a specification comes with the cases that show it.
+`parameter-course`, `parameter-compiler`, and `parameter-log` run the suite in their tests, and `npm test` runs the rendering cases, since the reference compiler for bodies is JavaScript. A change to a specification comes with the cases that show it.
 
 The suite does not yet cover components imported from a course's files, or the Player API, which needs a player to test.
 
