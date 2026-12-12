@@ -1,0 +1,48 @@
+{
+  "about": "A lesson that was shown is a line of its own, joined to the course's topics as an answer is: under a name the lock file says moved it joins the topics it became, a removed topic's lesson is left out, and a retraction takes one back. The answers in the same log are the course's answers.",
+  "answers": [
+    {
+      "at": 5,
+      "course": "example.com/sums",
+      "id": "l05",
+      "passed": true,
+      "question": "sums/one",
+      "score": 1.0
+    },
+    {
+      "at": 5,
+      "course": "example.com/sums",
+      "id": "l05",
+      "passed": true,
+      "question": "late/q",
+      "score": 1.0
+    }
+  ],
+  "course": "course",
+  "lessons": [
+    {
+      "at": 1,
+      "course": "example.com/sums",
+      "duration": 30.5,
+      "hash": "0123456789abcdef",
+      "id": "l01",
+      "topic": "sums",
+      "version": "v0.1.0"
+    },
+    {
+      "at": 2,
+      "course": "example.com/sums",
+      "id": "l02",
+      "topic": "sums"
+    },
+    {
+      "at": 2,
+      "course": "example.com/sums",
+      "id": "l02",
+      "topic": "late"
+    }
+  ],
+  "log": "log",
+  "skipped": 0,
+  "source": "example.com/sums"
+}

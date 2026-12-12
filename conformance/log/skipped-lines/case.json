@@ -1,5 +1,5 @@
 {
-  "about": "A line that is not an answer is skipped, and the rest of the log is read: one without `passed`, a score above 1, an effort that is not hard or easy, one without `course`, and one that is not JSON. A reader reports how many it skipped.",
+  "about": "A line that is not one of the kinds is skipped, and the rest of the log is read: an answer without `passed`, a score above 1, an effort that is not hard or easy, an answer without `course`, a line that is not JSON, and a line with no `kind`. A reader reports how many it skipped.",
   "answers": [
     {
       "at": 6,
@@ -11,7 +11,8 @@
     }
   ],
   "course": "course",
+  "lessons": [],
   "log": "log",
-  "skipped": 5,
+  "skipped": 6,
   "source": "example.com/sums"
 }

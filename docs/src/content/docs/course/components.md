@@ -101,7 +101,7 @@ A small component can be written in the prompt itself, as a named export: `expor
 `submit` takes a [result](/spec/course-format/#6-results-and-grading):
 
 - **`score`**: 0 or 1 for right or wrong, or the fraction for partial credit, as in `submit({ score: 0.75 })` for three of four forces drawn right.
-- **`response`**: optional. What the learner did, as short text, for the record.
+- **`response`**: optional. What the learner did, as short text, for the log.
 
 The component does not decide whether the answer passed. The player compares the score with the question's [`pass` mark](/course/writing/#where-to-set-the-pass-mark), which you set in the question's header.
 

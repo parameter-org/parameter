@@ -1,5 +1,5 @@
 {
-  "about": "Unknown fields are ignored, optional fields are kept, empty lines are skipped, a last line without a newline is not read, and answers are in time order, then by id.",
+  "about": "Unknown fields are ignored, and so is a line of a kind from a later version, which is not skipped as a mistake. Optional fields are kept, empty lines are skipped, a last line without a newline is not read, and answers are in time order, then by id.",
   "answers": [
     {
       "at": 10,
@@ -30,6 +30,7 @@
     }
   ],
   "course": "course",
+  "lessons": [],
   "log": "log",
   "skipped": 0,
   "source": "example.com/sums"

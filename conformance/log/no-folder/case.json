@@ -2,6 +2,7 @@
   "about": "A log folder that is not there is an empty log.",
   "answers": [],
   "course": "course",
+  "lessons": [],
   "log": "log",
   "skipped": 0,
   "source": "example.com/sums"

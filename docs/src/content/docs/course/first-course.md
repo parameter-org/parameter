@@ -174,7 +174,7 @@ A coat costs 80. It is 25% off. What do you pay?
 <Pick options={["55", "60", "65"]} answer="60" />
 ```
 
-`pick-the-price/Pick.tsx` reports the result with `submit`: a score of 1 for the right price and 0 for any other, and the price picked, for the record.
+`pick-the-price/Pick.tsx` reports the result with `submit`: a score of 1 for the right price and 0 for any other, and the price picked, for the log.
 
 ```tsx
 import { useAttempt } from "parameter";

@@ -1,7 +1,7 @@
 import { useAttempt, useKeys } from "parameter";
 
 // One button per option. The right one scores 1 and any other 0, and the option picked is
-// the response, for the record. A digit picks the option in that place.
+// the response, for the log. A digit picks the option in that place.
 export default function Pick({ options, answer }: { options: string[]; answer: string }) {
   const { submit, done } = useAttempt();
   const pick = (option: string) => submit({ score: option === answer ? 1 : 0, response: option });

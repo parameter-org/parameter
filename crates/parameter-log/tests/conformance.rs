@@ -1,8 +1,9 @@
 //! The conformance suite in `conformance/log`: a log folder is read, merged,
-//! and joined to its course as the log's specification says.
+//! and joined to its course as the log's specification says: its answers,
+//! and its lessons.
 //!
 //! `PARAMETER_BLESS=1 cargo test -p parameter-log --test conformance` writes
-//! each case's `answers` and `skipped`. Read what it wrote against the
+//! each case's `answers`, `lessons`, and `skipped`. Read what it wrote against the
 //! specification before committing it.
 
 use std::fs;
@@ -33,11 +34,15 @@ fn a_log_is_read_merged_and_joined_as_the_specification_says() {
             .unwrap_or_else(|| panic!("{} does not load", dir.display()));
         let log = Log::open(dir.join(case["log"].as_str().unwrap()))
             .unwrap_or_else(|error| panic!("{}: {error}", dir.display()));
-        let answers = parameter_log::join(&course, log.course(case["source"].as_str().unwrap()));
+        let source = case["source"].as_str().unwrap();
+        let answers = parameter_log::join(&course, log.answers_to(source));
         let got: Vec<Value> = answers.iter().map(|a| serde_json::to_value(a).unwrap()).collect();
+        let lessons = parameter_log::join_lessons(&course, log.lessons_of(source));
+        let shown: Vec<Value> = lessons.iter().map(|l| serde_json::to_value(l).unwrap()).collect();
         let skipped = log.problems().len();
         if bless {
             case["answers"] = Value::Array(got);
+            case["lessons"] = Value::Array(shown);
             case["skipped"] = json!(skipped);
             fs::write(
                 dir.join("case.json"),
@@ -49,6 +54,12 @@ fn a_log_is_read_merged_and_joined_as_the_specification_says() {
                 as_floats(Value::Array(got)),
                 as_floats(case["answers"].clone()),
                 "{}",
+                dir.display()
+            );
+            assert_eq!(
+                as_floats(Value::Array(shown)),
+                as_floats(case["lessons"].clone()),
+                "{}: lessons",
                 dir.display()
             );
             assert_eq!(json!(skipped), case["skipped"], "{}: lines skipped", dir.display());

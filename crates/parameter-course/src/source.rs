@@ -67,16 +67,53 @@ fn git_dir(dot: &Path) -> Option<PathBuf> {
 
 /// A worktree keeps its remotes in the main repository's config.
 fn config_path(git: &Path) -> PathBuf {
+    common_dir(git).join("config")
+}
+
+/// The main repository's Git directory: a worktree's names it in
+/// `commondir`, and holds its branches there.
+fn common_dir(git: &Path) -> PathBuf {
     if let Ok(common) = fs::read_to_string(git.join("commondir")) {
         let common = Path::new(common.trim());
-        let common = if common.is_absolute() {
+        return if common.is_absolute() {
             common.to_path_buf()
         } else {
             git.join(common)
         };
-        return common.join("config");
     }
-    git.join("config")
+    git.to_path_buf()
+}
+
+/// The commit the course in `root` is at, when it is in a Git checkout: the
+/// version a player records in the log. `None` outside a checkout, or for a
+/// branch with no commit yet. Read from the checkout's files, so no Git
+/// program is needed.
+pub fn revision(root: &Path) -> Option<String> {
+    let root = fs::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
+    let dot = root.ancestors().map(|dir| dir.join(".git")).find(|dot| dot.exists())?;
+    let git = git_dir(&dot)?;
+    let head = fs::read_to_string(git.join("HEAD")).ok()?;
+    let head = head.trim();
+    let Some(name) = head.strip_prefix("ref:").map(str::trim) else {
+        return commit(head);
+    };
+    let common = common_dir(&git);
+    if let Ok(text) = fs::read_to_string(common.join(name)).or_else(|_| fs::read_to_string(git.join(name))) {
+        return commit(text.trim());
+    }
+    // A branch that was packed is a line of `packed-refs`: `<commit> <name>`.
+    let packed = fs::read_to_string(common.join("packed-refs")).ok()?;
+    packed
+        .lines()
+        .filter_map(|line| line.split_once(' '))
+        .find(|(_, packed_name)| *packed_name == name)
+        .and_then(|(hash, _)| commit(hash))
+}
+
+/// A commit's name: 40 hexadecimal digits, or 64 in a SHA-256 repository.
+fn commit(text: &str) -> Option<String> {
+    ((text.len() == 40 || text.len() == 64) && text.bytes().all(|b| b.is_ascii_hexdigit()))
+        .then(|| text.to_ascii_lowercase())
 }
 
 /// The `origin` remote's URL in a Git config, or else the first remote's, as
@@ -171,5 +208,36 @@ mod tests {
         fs::create_dir_all(&alone).unwrap();
         assert_eq!(source(&alone), fs::canonicalize(&alone).unwrap().to_string_lossy());
         let _ = fs::remove_dir_all(&alone);
+    }
+
+    #[test]
+    fn the_revision_is_the_commit_a_checkout_is_at() {
+        let root = std::env::temp_dir().join(format!("parameter-revision-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let git = root.join(".git");
+        fs::create_dir_all(git.join("refs/heads")).unwrap();
+        fs::create_dir_all(root.join("course")).unwrap();
+        let a = "0123456789abcdef0123456789abcdef01234567";
+        let b = "89abcdef0123456789abcdef0123456789abcdef";
+        // A branch, read from its file.
+        fs::write(git.join("HEAD"), "ref: refs/heads/main\n").unwrap();
+        fs::write(git.join("refs/heads/main"), format!("{a}\n")).unwrap();
+        assert_eq!(revision(&root.join("course")).as_deref(), Some(a));
+        // A packed branch.
+        fs::remove_file(git.join("refs/heads/main")).unwrap();
+        fs::write(
+            git.join("packed-refs"),
+            format!("# pack-refs with: peeled\n{b} refs/heads/main\n"),
+        )
+        .unwrap();
+        assert_eq!(revision(&root).as_deref(), Some(b));
+        // A detached head, as jj leaves one.
+        fs::write(git.join("HEAD"), format!("{a}\n")).unwrap();
+        assert_eq!(revision(&root).as_deref(), Some(a));
+        // A branch with no commit yet.
+        fs::write(git.join("HEAD"), "ref: refs/heads/new\n").unwrap();
+        assert_eq!(revision(&root), None);
+        let _ = fs::remove_dir_all(&root);
+        assert_eq!(revision(&std::env::temp_dir().join("parameter-nowhere-at-all")), None);
     }
 }

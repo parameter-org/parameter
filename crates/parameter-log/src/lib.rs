@@ -1,18 +1,19 @@
-//! The log: every answer a learner has given, in every course, kept by the
-//! learner and shared by every player on their devices.
+//! The log: what a learner has done, in every course: each answer they gave
+//! and each lesson they read. It is kept by the learner and shared by every
+//! player on their devices. It names what was shown, and never copies it.
 //!
 //! The log is a folder of JSONL files. Each writer, one player running on
 //! one device, adds to a file of its own that it named when it started, so
 //! no two writers ever share a file and nothing is locked, as Maildir keeps
 //! mail. A sync tool that copies the folder between devices only ever copies
 //! whole files. A reader reads every file and merges them, as `journalctl`
-//! merges journal files: an answer is a fact with an id of its own, so
-//! merging is keeping every answer once.
+//! merges journal files: each line is a fact with an id of its own, so
+//! merging is keeping every line once.
 //!
-//! [`Home`] finds the folder. [`Writer`] adds answers. [`Log`] reads and
-//! merges, and reads only what is new when it is refreshed. [`join`] joins a
-//! course's answers to the course as it is now, following its
-//! `parameter.lock` when topics have moved.
+//! [`Home`] finds the folder. [`Writer`] adds answers and lessons. [`Log`]
+//! reads and merges, and reads only what is new when it is refreshed.
+//! [`join`] and [`join_lessons`] join a course's lines to the course as it is
+//! now, following its `parameter.lock` when topics have moved.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, File, OpenOptions};
@@ -23,6 +24,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use parameter_course::{Course, Error};
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 
 fn err(message: impl Into<String>) -> Error {
     Error::new(message)
@@ -37,11 +39,12 @@ pub enum Effort {
     Easy,
 }
 
-/// One answer: which question of which course, when, and the result.
+/// One answer: which question of which course, when, and the result. Its
+/// line in the log has `"kind": "answer"`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Answer {
-    /// Unique to this answer. A writer gives each a UUIDv7; a reader takes
-    /// any string, and keeps one answer for each id.
+    /// Unique to this line. A writer gives each a UUIDv7; a reader takes any
+    /// string, and keeps one line for each id.
     pub id: String,
     /// When it was answered: Unix time in whole seconds.
     pub at: u64,
@@ -51,6 +54,9 @@ pub struct Answer {
     /// it: a tag or a commit.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub version: Option<String>,
+    /// The question's file as it was shown, by [`hash`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hash: Option<String>,
     /// The question's name when it was answered.
     pub question: String,
     /// From 0 to 1.
@@ -70,8 +76,32 @@ pub struct Answer {
     pub player: Option<String>,
 }
 
-/// A line that takes back an earlier answer, such as one given by mistake.
-/// The answer stays in its file; every reader leaves it out.
+/// A lesson that was shown: which topic of which course, when, and for how
+/// long. Its line in the log has `"kind": "lesson"`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Lesson {
+    /// Unique to this line, as an answer's is.
+    pub id: String,
+    /// When it was shown: Unix time in whole seconds.
+    pub at: u64,
+    /// The course, by its source.
+    pub course: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub version: Option<String>,
+    /// The topic's file as it was shown, by [`hash`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hash: Option<String>,
+    /// The topic's name when it was shown.
+    pub topic: String,
+    /// Seconds the lesson was on screen.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub duration: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub player: Option<String>,
+}
+
+/// A line that takes back an earlier line, such as an answer given by
+/// mistake. The line stays in its file; every reader leaves it out.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 struct Retraction {
     id: String,
@@ -81,19 +111,54 @@ struct Retraction {
     player: Option<String>,
 }
 
+/// A line of the log, as it is written: its `kind`, then its fields.
+#[derive(Serialize)]
+#[serde(tag = "kind", rename_all = "lowercase")]
+enum Line<'a> {
+    Answer(&'a Answer),
+    Lesson(&'a Lesson),
+    Retraction(&'a Retraction),
+}
+
+/// What names a file as it was shown, in the log: the first 16 hexadecimal
+/// digits of the SHA-256 of its bytes. With the course's version it says
+/// exactly what the learner saw, even of a course that is not in Git.
+pub fn hash(bytes: &[u8]) -> String {
+    Sha256::digest(bytes)
+        .iter()
+        .take(8)
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
+}
+
+fn check_common(id: &str, course: &str, duration: Option<f64>) -> Result<(), String> {
+    if id.is_empty() {
+        return Err("`id` is empty".into());
+    }
+    if course.is_empty() {
+        return Err("`course` is empty".into());
+    }
+    if duration.is_some_and(|seconds| seconds.is_nan() || seconds < 0.0) {
+        return Err("`duration` is negative".into());
+    }
+    Ok(())
+}
+
+impl Lesson {
+    fn check(&self) -> Result<(), String> {
+        check_common(&self.id, &self.course, self.duration)?;
+        if self.topic.is_empty() {
+            return Err("`topic` is empty".into());
+        }
+        Ok(())
+    }
+}
+
 impl Answer {
     fn check(&self) -> Result<(), String> {
-        if self.id.is_empty() {
-            return Err("`id` is empty".into());
-        }
-        if self.course.is_empty() {
-            return Err("`course` is empty".into());
-        }
+        check_common(&self.id, &self.course, self.duration)?;
         if !(0.0..=1.0).contains(&self.score) {
             return Err(format!("`score` is {}, and a score is from 0 to 1", self.score));
-        }
-        if self.duration.is_some_and(|seconds| seconds.is_nan() || seconds < 0.0) {
-            return Err("`duration` is negative".into());
         }
         Ok(())
     }
@@ -255,19 +320,32 @@ impl Writer {
             answer.player = Some(self.player.clone());
         }
         answer.check().map_err(err)?;
-        self.append(&serde_json::to_string(&answer).map_err(|error| err(error.to_string()))?)?;
+        self.append(&Line::Answer(&answer))?;
         Ok(answer)
     }
 
-    /// Take back the answer with id `answer`.
-    pub fn retract(&self, answer: &str, at: u64) -> Result<(), Error> {
-        let line = Retraction {
+    /// Add a lesson that was shown, as [`Writer::answer`] adds an answer.
+    pub fn lesson(&self, mut lesson: Lesson) -> Result<Lesson, Error> {
+        if lesson.id.is_empty() {
+            lesson.id = new_id();
+        }
+        if lesson.player.is_none() {
+            lesson.player = Some(self.player.clone());
+        }
+        lesson.check().map_err(err)?;
+        self.append(&Line::Lesson(&lesson))?;
+        Ok(lesson)
+    }
+
+    /// Take back the line with id `line`.
+    pub fn retract(&self, line: &str, at: u64) -> Result<(), Error> {
+        let retraction = Retraction {
             id: new_id(),
             at,
-            retracts: answer.to_string(),
+            retracts: line.to_string(),
             player: Some(self.player.clone()),
         };
-        self.append(&serde_json::to_string(&line).map_err(|error| err(error.to_string()))?)
+        self.append(&Line::Retraction(&retraction))
     }
 
     /// The file this writer adds to this month.
@@ -281,7 +359,8 @@ impl Writer {
     }
 
     /// Add one line, whole, and wait until it is on disk.
-    fn append(&self, line: &str) -> Result<(), Error> {
+    fn append(&self, line: &Line<'_>) -> Result<(), Error> {
+        let line = serde_json::to_string(line).map_err(|error| err(error.to_string()))?;
         let month = year_month(now());
         let mut open = self.file.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         if open.as_ref().is_none_or(|(at, _)| *at != month) {
@@ -298,7 +377,7 @@ impl Writer {
             return Err(err("the log file is not open"));
         };
         let mut text = String::with_capacity(line.len() + 1);
-        text.push_str(line);
+        text.push_str(&line);
         text.push('\n');
         file.write_all(text.as_bytes())
             .and_then(|()| file.sync_data())
@@ -344,6 +423,7 @@ pub struct Log {
     /// For each file, how far it has been read, and how many lines.
     read: BTreeMap<String, (u64, usize)>,
     answers: BTreeMap<String, Answer>,
+    lessons: BTreeMap<String, Lesson>,
     retracted: BTreeSet<String>,
     problems: Vec<Problem>,
 }
@@ -360,7 +440,7 @@ impl Log {
     }
 
     /// Read what was added since the log was last read, by this player or
-    /// any other. Returns whether an answer came or went. A file that got
+    /// any other. Returns whether a line came or went. A file that got
     /// shorter, or went away, was rewritten, so the whole log is read again.
     pub fn refresh(&mut self) -> Result<bool, Error> {
         let mut files: Vec<(String, PathBuf)> = match fs::read_dir(&self.dir) {
@@ -380,17 +460,18 @@ impl Log {
                 let length = fs::metadata(path).map_or(0, |meta| meta.len());
                 self.read.get(name).is_some_and(|(offset, _)| length < *offset)
             });
-        let before = (self.answers.len(), self.retracted.len());
+        let before = (self.answers.len(), self.lessons.len(), self.retracted.len());
         if rewritten {
             self.read.clear();
             self.answers.clear();
+            self.lessons.clear();
             self.retracted.clear();
             self.problems.clear();
         }
         for (name, path) in files {
             self.read_file(&name, &path)?;
         }
-        Ok(rewritten || before != (self.answers.len(), self.retracted.len()))
+        Ok(rewritten || before != (self.answers.len(), self.lessons.len(), self.retracted.len()))
     }
 
     fn read_file(&mut self, name: &str, path: &Path) -> Result<(), Error> {
@@ -415,14 +496,18 @@ impl Log {
                 continue;
             }
             match read_line(line) {
+                // Merging: the same line in two files, from a sync tool's
+                // copy, counts once.
                 Ok(Parsed::Answer(answer)) => {
-                    // Merging: the same answer in two files, from a sync
-                    // tool's copy, counts once.
                     self.answers.entry(answer.id.clone()).or_insert(answer);
+                }
+                Ok(Parsed::Lesson(lesson)) => {
+                    self.lessons.entry(lesson.id.clone()).or_insert(lesson);
                 }
                 Ok(Parsed::Retraction(retraction)) => {
                     self.retracted.insert(retraction.retracts);
                 }
+                Ok(Parsed::Later) => {}
                 Err(message) => self.problems.push(Problem {
                     file: name.to_string(),
                     line: line_number,
@@ -448,10 +533,31 @@ impl Log {
     }
 
     /// The answers to one course, identified by its source.
-    pub fn course(&self, source: &str) -> Vec<Answer> {
+    pub fn answers_to(&self, source: &str) -> Vec<Answer> {
         self.answers()
             .into_iter()
             .filter(|answer| answer.course == source)
+            .cloned()
+            .collect()
+    }
+
+    /// Every lesson shown, once, leaving out the ones taken back, by time and
+    /// then by id.
+    pub fn lessons(&self) -> Vec<&Lesson> {
+        let mut lessons: Vec<&Lesson> = self
+            .lessons
+            .values()
+            .filter(|lesson| !self.retracted.contains(&lesson.id))
+            .collect();
+        lessons.sort_by(|left, right| left.at.cmp(&right.at).then_with(|| left.id.cmp(&right.id)));
+        lessons
+    }
+
+    /// The lessons of one course that were shown.
+    pub fn lessons_of(&self, source: &str) -> Vec<Lesson> {
+        self.lessons()
+            .into_iter()
+            .filter(|lesson| lesson.course == source)
             .cloned()
             .collect()
     }
@@ -460,6 +566,11 @@ impl Log {
     /// not count it as news.
     pub fn insert(&mut self, answer: Answer) {
         self.answers.entry(answer.id.clone()).or_insert(answer);
+    }
+
+    /// Add a lesson this player has just written, as [`Log::insert`] does.
+    pub fn insert_lesson(&mut self, lesson: Lesson) {
+        self.lessons.entry(lesson.id.clone()).or_insert(lesson);
     }
 
     /// The lines that were not read.
@@ -474,21 +585,42 @@ impl Log {
 
 enum Parsed {
     Answer(Answer),
+    Lesson(Lesson),
     Retraction(Retraction),
+    /// A kind from a later version.
+    Later,
 }
 
-/// A line as an answer or a retraction, or why it is neither. A field a
-/// reader does not know is left alone, so that a later version can add one.
+/// A line as one of the kinds this reader knows, or why it is not one. A
+/// field a reader does not know is left alone, and so is a kind, so that a
+/// later version can add either.
 fn read_line(line: &str) -> Result<Parsed, String> {
-    let value: serde_json::Value = serde_json::from_str(line).map_err(|_| "it is not JSON".to_string())?;
-    if value.get("retracts").is_some() {
-        let retraction: Retraction =
-            serde_json::from_value(value).map_err(|error| format!("it is not a retraction: {error}"))?;
-        return Ok(Parsed::Retraction(retraction));
+    let mut value: serde_json::Value = serde_json::from_str(line).map_err(|_| "it is not JSON".to_string())?;
+    let kind = match value.as_object_mut().and_then(|object| object.remove("kind")) {
+        Some(serde_json::Value::String(kind)) => kind,
+        Some(_) => return Err("`kind` is not a string".into()),
+        None => return Err("it has no `kind`".into()),
+    };
+    match kind.as_str() {
+        "answer" => {
+            let answer: Answer =
+                serde_json::from_value(value).map_err(|error| format!("it is not an answer: {error}"))?;
+            answer.check()?;
+            Ok(Parsed::Answer(answer))
+        }
+        "lesson" => {
+            let lesson: Lesson =
+                serde_json::from_value(value).map_err(|error| format!("it is not a lesson: {error}"))?;
+            lesson.check()?;
+            Ok(Parsed::Lesson(lesson))
+        }
+        "retraction" => {
+            let retraction: Retraction =
+                serde_json::from_value(value).map_err(|error| format!("it is not a retraction: {error}"))?;
+            Ok(Parsed::Retraction(retraction))
+        }
+        _ => Ok(Parsed::Later),
     }
-    let answer: Answer = serde_json::from_value(value).map_err(|error| format!("it is not an answer: {error}"))?;
-    answer.check()?;
-    Ok(Parsed::Answer(answer))
 }
 
 /// A course's answers, each joined to the questions it is about in the course
@@ -501,6 +633,29 @@ pub fn join(course: &Course, answers: Vec<Answer>) -> Vec<Answer> {
             joined.push(Answer {
                 question,
                 ..answer.clone()
+            });
+        }
+    }
+    joined
+}
+
+/// A course's lessons, each joined to the topics it is about in the course as
+/// it is now: itself, when the topic is still there, or the topics the
+/// course's history follows it to. A lesson of a topic that is gone joins
+/// none.
+pub fn join_lessons(course: &Course, lessons: Vec<Lesson>) -> Vec<Lesson> {
+    let current: BTreeSet<String> = course.topics.keys().cloned().collect();
+    let mut joined = Vec::new();
+    for lesson in lessons {
+        let topics = if current.contains(&lesson.topic) {
+            vec![lesson.topic.clone()]
+        } else {
+            course.history.resolve(&lesson.topic, &current)
+        };
+        for topic in topics {
+            joined.push(Lesson {
+                topic,
+                ..lesson.clone()
             });
         }
     }
@@ -556,6 +711,7 @@ mod tests {
             at,
             course: "example.com/sums".into(),
             version: None,
+            hash: None,
             question: question.into(),
             score: 1.0,
             passed: true,
@@ -683,11 +839,11 @@ mod tests {
         fs::write(
             dir.join("x1234-2026-01-abcd.jsonl"),
             [
-                r#"{"id":"a","at":1,"course":"c","question":"a/q","score":1.5,"passed":true}"#,
-                r#"{"id":"b","at":1,"course":"c","question":"a/q","score":1,"passed":true,"effort":"medium"}"#,
-                r#"{"id":"c","at":1,"question":"a/q","score":1,"passed":true}"#,
+                r#"{"kind":"answer","id":"a","at":1,"course":"c","question":"a/q","score":1.5,"passed":true}"#,
+                r#"{"kind":"answer","id":"b","at":1,"course":"c","question":"a/q","score":1,"passed":true,"effort":"medium"}"#,
+                r#"{"kind":"answer","id":"c","at":1,"question":"a/q","score":1,"passed":true}"#,
                 "not json",
-                r#"{"id":"d","at":1,"course":"c","question":"a/q","score":1,"passed":true,"later":"field"}"#,
+                r#"{"kind":"answer","id":"d","at":1,"course":"c","question":"a/q","score":1,"passed":true,"later":"field"}"#,
                 "",
             ]
             .join("\n"),
@@ -700,6 +856,59 @@ mod tests {
             vec![1, 2, 3, 4]
         );
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_lesson_is_logged_joined_and_taken_back_like_an_answer() {
+        let dir = scratch("lesson");
+        let writer = Writer::new(&dir, "laptop1", "test").unwrap();
+        let shown = writer
+            .lesson(Lesson {
+                id: String::new(),
+                at: 5,
+                course: "example.com/sums".into(),
+                version: Some("v0.1.0".into()),
+                hash: Some(hash(b"+++\ntitle = \"Sums\"\n+++\n")),
+                topic: "sums".into(),
+                duration: Some(42.0),
+                player: None,
+            })
+            .unwrap();
+        let line = fs::read_to_string(writer.path()).unwrap();
+        assert!(line.starts_with(r#"{"kind":"lesson","id":""#), "{line}");
+        let log = Log::open(&dir).unwrap();
+        assert_eq!(log.lessons_of("example.com/sums"), vec![shown.clone()]);
+        assert!(log.answers().is_empty());
+        writer.retract(&shown.id, 6).unwrap();
+        assert!(Log::open(&dir).unwrap().lessons().is_empty());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_kind_from_a_later_version_is_passed_over_and_a_line_with_no_kind_is_not() {
+        let dir = scratch("kinds");
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(
+            dir.join("x1234-2026-01-abcd.jsonl"),
+            concat!(
+                r#"{"kind":"bookmark","id":"a","at":1,"course":"c","topic":"t"}"#,
+                "\n",
+                r#"{"id":"b","at":1,"course":"c","question":"a/q","score":1,"passed":true}"#,
+                "\n",
+            ),
+        )
+        .unwrap();
+        let log = Log::open(&dir).unwrap();
+        assert!(log.answers().is_empty());
+        assert_eq!(log.problems().len(), 1, "{:?}", log.problems());
+        assert_eq!(log.problems()[0].line, 2);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_hash_is_the_start_of_the_sha256() {
+        assert_eq!(hash(b""), "e3b0c44298fc1c14");
+        assert_eq!(hash(b"abc"), "ba7816bf8f01cfea");
     }
 
     #[test]

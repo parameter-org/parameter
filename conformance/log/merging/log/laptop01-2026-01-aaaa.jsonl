@@ -1,2 +1,2 @@
-{"id": "m01", "at": 10, "course": "example.com/sums", "question": "sums/one", "score": 1, "passed": true}
-{"id": "m03", "at": 30, "course": "example.com/sums", "question": "late/q", "score": 0, "passed": false}
+{"kind": "answer", "id": "m01", "at": 10, "course": "example.com/sums", "question": "sums/one", "score": 1, "passed": true}
+{"kind": "answer", "id": "m03", "at": 30, "course": "example.com/sums", "question": "late/q", "score": 0, "passed": false}

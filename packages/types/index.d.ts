@@ -10,7 +10,7 @@ declare module "parameter" {
   export interface Result {
     /** From 0 to 1. A question that only knows right from wrong gives 0 or 1. */
     score: number;
-    /** What the learner did, as text, for the record: the option they picked, say. */
+    /** What the learner did, as text, for the log: the option they picked, say. */
     response?: string;
   }
 

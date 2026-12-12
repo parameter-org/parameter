@@ -1,5 +1,5 @@
-{"id": "h01", "at": 1, "course": "example.com/sums", "question": "early/one", "score": 1, "passed": true}
-{"id": "h02", "at": 2, "course": "example.com/sums", "question": "early/harder/carry", "score": 1, "passed": true}
-{"id": "h03", "at": 3, "course": "example.com/sums", "question": "both/one", "score": 1, "passed": true}
-{"id": "h04", "at": 4, "course": "example.com/sums", "question": "gone/one", "score": 1, "passed": true}
-{"id": "h05", "at": 5, "course": "example.com/sums", "question": "early/missing", "score": 1, "passed": true}
+{"kind": "answer", "id": "h01", "at": 1, "course": "example.com/sums", "question": "early/one", "score": 1, "passed": true}
+{"kind": "answer", "id": "h02", "at": 2, "course": "example.com/sums", "question": "early/harder/carry", "score": 1, "passed": true}
+{"kind": "answer", "id": "h03", "at": 3, "course": "example.com/sums", "question": "both/one", "score": 1, "passed": true}
+{"kind": "answer", "id": "h04", "at": 4, "course": "example.com/sums", "question": "gone/one", "score": 1, "passed": true}
+{"kind": "answer", "id": "h05", "at": 5, "course": "example.com/sums", "question": "early/missing", "score": 1, "passed": true}

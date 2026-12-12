@@ -7,13 +7,13 @@ description: Advice for authors - how to cut topics, how many questions to write
 
 ## One topic, one idea
 
-A topic is the unit a learner's memory is kept for. A study tool remembers how well the learner knows the topic, not each question. So a topic should be one idea that a learner either has or does not: "a perfect fifth is 3 : 2", not "intervals".
+A topic is the unit a learner's memory is kept for. A player remembers how well the learner knows the topic, not each question. So a topic should be one idea that a learner either has or does not: "a perfect fifth is 3 : 2", not "intervals".
 
 When you want to group a few questions apart from the rest of a topic, that is usually two topics. Groups of topics are folders, and nest as deep as you like.
 
 ## Questions that test the same thing
 
-The questions of a topic are different ways of asking about the same idea, and a study tool treats them as interchangeable. Nothing can check that they are. A topic whose fourth question tests something the first three do not can be "learned" without the fourth idea ever being tested. Move such a question to a topic of its own.
+The questions of a topic are different ways of asking about the same idea, and a player treats them as interchangeable. Nothing can check that they are. A topic whose fourth question tests something the first three do not can be "learned" without the fourth idea ever being tested. Move such a question to a topic of its own.
 
 Write three or more questions for a topic. Parameter's app counts a topic learned after three right answers, and a repeat of one question counts only once every other question has been answered right. With three questions, a learner answers all three.
 
@@ -43,7 +43,7 @@ A `choice` question can be passed by guessing: one in three, with three choices.
 
 ## Prerequisites
 
-Use **`requires`** for what a learner needs first, and nothing else. Each unneeded edge delays a topic for no reason, and a study tool cannot find out that an edge was unneeded, because it never shows the later topic first.
+Use **`requires`** for what a learner needs first, and nothing else. Each unneeded edge delays a topic for no reason, and a player cannot find out that an edge was unneeded, because it never shows the later topic first.
 
 `requires` is the only edge. A topic's name is enough to point at, and the folders say the rest.
 
@@ -57,4 +57,4 @@ A topic's name is its path, so moving or renaming its folder changes its name. R
 
 ## Lessons
 
-A lesson is shown the first time its topic comes up, before the first question. Show a worked example before asking for the attempt. Keep it to what the questions need.
+A lesson is shown the first time its topic comes up, before the first question. Show a worked example before asking for an answer. Keep it to what the questions need.

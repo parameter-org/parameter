@@ -6,7 +6,7 @@ Cases that check an implementation against the specifications in `docs/src/conte
 course/valid/<case>/      a course that is valid
 course/invalid/<case>/    a course with one mistake
 grading.json              checks, answers, and the result each answer earns
-log/<case>/               a course and a log folder, and the course's answers once read, merged, and joined
+log/<case>/               a course and a log folder, and the course's answers and lessons once read, merged, and joined
 compile/<case>/           a body, and whether it compiles
 build/<case>/             a course whose components import files, and whether it builds
 ```
@@ -49,9 +49,9 @@ A list. Each entry has `about`, a `check` in the shape a question has in `expect
 
 ## `log/<case>/`
 
-`case.json` has `about`, `course`, `source`, the source the course is identified by, `log`, the log's folder, `answers`, and `skipped`. An implementation passes when it reads every file of the folder and merges them as the specification says, and the answers whose `course` is `source`, joined to the course, equal `answers`, in the specification's order and with every field they have, and it skipped `skipped` lines. Numbers compare as numbers.
+`case.json` has `about`, `course`, `source`, the source the course is identified by, `log`, the log's folder, `answers`, `lessons`, and `skipped`. An implementation passes when it reads every file of the folder and merges them as the specification says, and the answers and the lessons whose `course` is `source`, joined to the course, equal `answers` and `lessons`, in the specification's order and with every field they have, and it skipped `skipped` lines. Numbers compare as numbers.
 
-The cases cover merging the files of several sessions and devices, a sync tool's copy, retractions, a line cut short, other courses in the same log, files that are not part of the log, lines that are skipped, and joining answers to a course whose topics moved.
+The cases cover merging the files of several sessions and devices, a sync tool's copy, retractions, a line cut short, other courses in the same log, files that are not part of the log, lines that are skipped, a kind from a later version, lessons, and joining lines to a course whose topics moved.
 
 ## `compile/<case>/`
 

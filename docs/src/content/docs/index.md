@@ -3,7 +3,7 @@ title: Parameter
 description: An open standard for courses, and the tools for writing them. Players read the same courses and keep the same records.
 ---
 
-Parameter is an open standard for courses: a course is a folder of lessons and questions, written in an open format, checked like code, and shared like software. Any player can show it, and a learner's record of answers moves with them from one player to another.
+Parameter is an open standard for courses: a course is a folder of lessons and questions, written in an open format, checked like code, and shared like software. Any player can show it, and a learner's log, every answer they gave and every lesson they read, moves with them from one player to another.
 
 This repository is the standard and its tools. Players are separate programs built on it. [Para](https://github.com/parameter-org/para) is one, a desktop app that schedules reviews so each topic comes back just before it would be forgotten.
 
@@ -20,8 +20,8 @@ This repository is the standard and its tools. Players are separate programs bui
 The standard is what has to be the same everywhere, so that a course written once works in any player and a learner's history is never trapped in one:
 
 - **The course format:** the folder, the manifest, topics and questions, `requires`, what a check observes, the body's dialect, links, the lock file, and what is an error.
-- **The log:** every answer a learner has given, in every course, as a folder every player shares, and how an answer joins a course as it is now.
-- **The player API:** the `parameter` module a component imports, and the `--parameter-*` variables a course may style with.
+- **The log:** every answer a learner has given and every lesson they were shown, in every course, as a folder every player shares, and how a line joins a course as it is now.
+- **The Player API:** the `parameter` module a component imports, and the `--parameter-*` variables a course may style with.
 
 Everything else is a player's to choose: how it chooses the next question, its keys, its layout, and its settings. `requires` is a fact about content, so every player honours it, and what else it does with the graph is its own.
 

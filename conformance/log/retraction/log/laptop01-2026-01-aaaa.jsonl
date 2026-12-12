@@ -1,3 +1,3 @@
-{"id": "t01", "at": 10, "course": "example.com/sums", "question": "sums/one", "score": 1, "passed": true}
-{"id": "t02", "at": 20, "course": "example.com/sums", "question": "sums/one", "score": 1, "passed": true}
-{"id": "t03", "at": 21, "retracts": "t02"}
+{"kind": "answer", "id": "t01", "at": 10, "course": "example.com/sums", "question": "sums/one", "score": 1, "passed": true}
+{"kind": "answer", "id": "t02", "at": 20, "course": "example.com/sums", "question": "sums/one", "score": 1, "passed": true}
+{"kind": "retraction", "id": "t03", "at": 21, "retracts": "t02"}

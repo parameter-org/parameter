@@ -1,6 +1,7 @@
-{"id": "s01", "at": 1, "course": "example.com/sums", "question": "sums/one", "score": 1}
-{"id": "s02", "at": 2, "course": "example.com/sums", "question": "sums/one", "score": 1.5, "passed": true}
-{"id": "s03", "at": 3, "course": "example.com/sums", "question": "sums/one", "score": 1, "passed": true, "effort": "medium"}
-{"id": "s04", "at": 4, "question": "sums/one", "score": 1, "passed": true}
+{"kind": "answer", "id": "s01", "at": 1, "course": "example.com/sums", "question": "sums/one", "score": 1}
+{"kind": "answer", "id": "s02", "at": 2, "course": "example.com/sums", "question": "sums/one", "score": 1.5, "passed": true}
+{"kind": "answer", "id": "s03", "at": 3, "course": "example.com/sums", "question": "sums/one", "score": 1, "passed": true, "effort": "medium"}
+{"kind": "answer", "id": "s04", "at": 4, "question": "sums/one", "score": 1, "passed": true}
 {"id": "s05", "at": 5, "course"
-{"id": "s06", "at": 6, "course": "example.com/sums", "question": "sums/one", "score": 1, "passed": true}
+{"kind": "answer", "id": "s06", "at": 6, "course": "example.com/sums", "question": "sums/one", "score": 1, "passed": true}
+{"id": "s07", "at": 7, "course": "example.com/sums", "question": "sums/one", "score": 1, "passed": true}

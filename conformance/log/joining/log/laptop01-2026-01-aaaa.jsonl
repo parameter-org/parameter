@@ -1,6 +1,6 @@
-{"id": "j01", "at": 1, "course": "example.com/sums", "question": "sums/one", "score": 1, "passed": true}
-{"id": "j02", "at": 2, "course": "example.com/sums", "question": "early/one", "score": 1, "passed": true}
-{"id": "j03", "at": 3, "course": "example.com/sums", "question": "sums/harder/carry", "score": 0.5, "passed": false}
-{"id": "j04", "at": 4, "course": "example.com/sums", "question": "sums/gone", "score": 0, "passed": false}
-{"id": "j05", "at": 5, "course": "example.com/sums", "question": "nowhere/one", "score": 1, "passed": true}
-{"id": "j06", "at": 6, "course": "example.com/sums", "question": "late/q", "score": 1, "passed": true}
+{"kind": "answer", "id": "j01", "at": 1, "course": "example.com/sums", "question": "sums/one", "score": 1, "passed": true}
+{"kind": "answer", "id": "j02", "at": 2, "course": "example.com/sums", "question": "early/one", "score": 1, "passed": true}
+{"kind": "answer", "id": "j03", "at": 3, "course": "example.com/sums", "question": "sums/harder/carry", "score": 0.5, "passed": false}
+{"kind": "answer", "id": "j04", "at": 4, "course": "example.com/sums", "question": "sums/gone", "score": 0, "passed": false}
+{"kind": "answer", "id": "j05", "at": 5, "course": "example.com/sums", "question": "nowhere/one", "score": 1, "passed": true}
+{"kind": "answer", "id": "j06", "at": 6, "course": "example.com/sums", "question": "late/q", "score": 1, "passed": true}

@@ -1,6 +1,6 @@
 # Parameter
 
-Parameter is an open standard for courses, and the tools for writing them. A course is a folder of lessons and questions, written in an open format, checked like code, versioned with Git, and shared like software. Any player can show it, and a learner's record of answers moves with them from one player to another.
+Parameter is an open standard for courses, and the tools for writing them. A course is a folder of lessons and questions, written in an open format, checked like code, versioned with Git, and shared like software. Any player can show it, and a learner's log, every answer they gave and every lesson they read, moves with them from one player to another.
 
 This repository is the standard and its reference tools. [Para](https://github.com/parameter-org/para), a desktop player that spaces reviews so each topic comes back just before it would be forgotten, is built on it in a repository of its own.
 
@@ -8,7 +8,7 @@ This repository is the standard and its reference tools. [Para](https://github.c
 
 - [The course format](docs/src/content/docs/spec/course-format.md): the folder, the manifest, topics and questions, `requires`, what a check observes, the body's dialect, links, the lock file, and what is an error.
 - [The Player API](docs/src/content/docs/spec/player-api.md): the `parameter` module a course imports, and what every player provides.
-- [The log](docs/src/content/docs/spec/log.md): every answer a learner has given, in every course, shared by every player, and how it joins a course as it is now.
+- [The log](docs/src/content/docs/spec/log.md): every answer a learner has given and every lesson they were shown, in every course, shared by every player, and how it joins a course as it is now.
 - [The conformance suite](conformance/README.md): cases any implementation can run.
 
 How a player chooses the next question, and everything else about how it looks and behaves, is its own.
@@ -57,7 +57,7 @@ Rendering lessons needs Node 20 or later; the command builds everything else its
 | --- | --- |
 | `parameter-course` | Reads and checks a course. Light: no JavaScript compiler. |
 | `parameter-compiler` | The builder: compiles a course's lessons with Sätteri and its components with oxc, and links them into modules a page can load. |
-| `parameter-log` | Finds a learner's log, writes answers to it, merges its files, and joins a course's answers to the course as it is now. |
+| `parameter-log` | Finds a learner's log, writes answers and lessons to it, merges its files, and joins a course's lines to the course as it is now. |
 | `parameter-cli` | The `parameter` command. |
 
 ## Checks

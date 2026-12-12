@@ -5,7 +5,7 @@ description: The specification of a course - its folder, its manifest, its topic
 
 This is the specification of a Parameter course, in Parameter 0.1. A course that follows it can be read by any tool for Parameter 0.1, and graded the same way by any player. The guides, [Your first course](/course/first-course/) and the pages beside it, teach the same things by example. Where they differ, this page is right.
 
-What a course's components can import from a player is the [Player API](/spec/player-api/). What a learner's answers leave behind is the [log](/spec/log/). The [conformance suite](/spec/#conformance) checks an implementation against all three.
+What a course's components can import from a player is the [Player API](/spec/player-api/). What a learner does, each answer and each lesson they read, is kept in the [log](/spec/log/). The [conformance suite](/spec/#conformance) checks an implementation against all three.
 
 ## 1. A course
 
@@ -140,15 +140,15 @@ The header is required. It holds a `kind`, the fields of that kind, and optional
 
 ## 5. Requires
 
-`requires` is the one edge between topics. It says this topic builds on those: a learner needs them first. A study tool does not teach a topic before every topic it requires.
+`requires` is the one edge between topics. It says this topic builds on those: a learner needs them first. A player does not teach a topic before every topic it requires.
 
 A name in `requires` must be a topic of the course, and not the topic itself, or it is an error. The `requires` edges may not form a cycle.
 
-What else a study tool does with the graph, such as reviewing a topic less because later topics build on it, is the tool's own.
+What else a player does with the graph, such as reviewing a topic less because later topics build on it, is the tool's own.
 
 ## 6. Results and grading
 
-Every answer to a question ends in a **result**: what the question observed, and nothing about what it means for memory. What a study tool does with a result is its own.
+Every answer to a question ends in a **result**: what the question observed, and nothing about what it means for memory. What a player does with a result is its own.
 
 | Field | Is |
 | --- | --- |

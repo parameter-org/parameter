@@ -1,5 +1,6 @@
-{"id": "r01", "at": 20, "course": "example.com/sums", "question": "sums/one", "score": 1, "passed": true, "mood": "fine"}
+{"kind": "answer", "id": "r01", "at": 20, "course": "example.com/sums", "question": "sums/one", "score": 1, "passed": true, "mood": "fine"}
+{"kind": "bookmark", "id": "r99", "at": 15, "course": "example.com/sums", "topic": "sums"}
 
-{"id": "r02", "at": 10, "course": "example.com/sums", "question": "late/q", "score": 0, "passed": false, "response": "7", "duration": 4.5}
-{"id": "r03", "at": 20, "course": "example.com/sums", "question": "late/q", "score": 0.7, "passed": true, "effort": "hard"}
-{"id": "r04", "at": 30, "course": "example.com/sums", "question": "sums/one", "score": 1, "passed": true}
+{"kind": "answer", "id": "r02", "at": 10, "course": "example.com/sums", "question": "late/q", "score": 0, "passed": false, "response": "7", "duration": 4.5}
+{"kind": "answer", "id": "r03", "at": 20, "course": "example.com/sums", "question": "late/q", "score": 0.7, "passed": true, "effort": "hard"}
+{"kind": "answer", "id": "r04", "at": 30, "course": "example.com/sums", "question": "sums/one", "score": 1, "passed": true}

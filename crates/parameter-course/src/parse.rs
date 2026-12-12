@@ -34,7 +34,7 @@ pub struct Topic {
     /// The topic's place among the course's topics, in path order, from 0.
     pub order: usize,
     pub title: String,
-    /// The topics this one builds on. A study tool does not teach this topic
+    /// The topics this one builds on. A player does not teach this topic
     /// before them.
     pub requires: Vec<String>,
     /// The lesson: the MDX body of the topic file.

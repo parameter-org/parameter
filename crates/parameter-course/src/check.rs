@@ -2,7 +2,7 @@
 //!
 //! An answer ends in a **result**: a score from 0 to 1, and whether it
 //! passed, which is whether the score reached the question's `pass` mark. The
-//! check says what it saw, and nothing about memory: what a study tool does
+//! check says what it saw, and nothing about memory: what a player does
 //! with a result is the tool's. `accept` is compared the way
 //! [`crate::parse::equivalent`] says.
 
@@ -31,7 +31,7 @@ pub struct Graded {
     pub score: Option<f64>,
     /// Whether the score reached the question's pass mark.
     pub passed: Option<bool>,
-    /// What the learner gave, as text, for the record.
+    /// What the learner gave, as text, for the log.
     pub response: Option<String>,
     /// Whether it was right, when the check can tell.
     pub correct: Option<bool>,
