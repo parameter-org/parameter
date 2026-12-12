@@ -12,24 +12,28 @@ The log records what happened and nothing worked out from it. A memory, a due da
 A person has one log on each device, in a folder:
 
 1. `PARAMETER_LOG`, when it is set, is the folder.
-2. Otherwise, the `log` key of `config.toml` in Parameter's home folder, when it is there. A leading `~/` is the user's home folder.
-3. Otherwise, `log/` in Parameter's home folder.
+2. Otherwise, the `log` key of the config file, when it is there. A leading `~/` is the user's home folder.
+3. Otherwise, `log/` in Parameter's data folder.
 
-Parameter's **home folder** is `PARAMETER_HOME` when it is set, and otherwise the system's place for an app's data:
+Each kind of file is where the platform keeps that kind, as the [`dirs`](https://docs.rs/dirs) crate gives them:
 
-| System | Home folder |
-| --- | --- |
-| macOS | `~/Library/Application Support/Parameter` |
-| Linux and others | `$XDG_DATA_HOME/parameter`, which is `~/.local/share/parameter` when `XDG_DATA_HOME` is not set |
-| Windows | `%APPDATA%\Parameter` |
+| | macOS | Linux | Windows |
+| --- | --- | --- | --- |
+| The log | `~/Library/Application Support/Parameter/log/` | `$XDG_DATA_HOME/parameter/log/`, usually `~/.local/share/parameter/log/` | `%LOCALAPPDATA%\Parameter\log\` |
+| The config file, `config.toml` | `~/Library/Application Support/Parameter/` | `$XDG_CONFIG_HOME/parameter/`, usually `~/.config/parameter/` | `%APPDATA%\Parameter\` |
+| The device's id, `device` | `~/Library/Application Support/Parameter/` | `$XDG_STATE_HOME/parameter/`, usually `~/.local/state/parameter/` | `%LOCALAPPDATA%\Parameter\` |
 
-Every player on a device uses that folder, so they share one log. To keep a log on several devices, a learner puts the folder where a sync tool keeps it, such as Dropbox, iCloud Drive, or a Git repository, and says so in `config.toml`:
+On Windows the log and the device's id are local, so they do not roam between machines with a user's profile; the config file roams. `PARAMETER_HOME`, when it is set, is one folder that holds all three, as a test or a portable setup uses.
+
+Every player on a device uses that folder, so they share one log. To keep a log on several devices, a learner puts the folder where a sync tool keeps it, such as Dropbox, iCloud Drive, or a Git repository, and says so in the config file:
 
 ```toml
 log = "~/Dropbox/parameter/log"
 ```
 
-A player may offer to do that for them. The home folder also holds the device's id, in a file named `device`: 4 to 32 lowercase letters and digits, made at random the first time a player needs it. It stays out of the log folder, so each synced device keeps its own.
+A player may offer to do that for them. The device's id is 4 to 32 lowercase letters and digits, made at random the first time a player needs it. It is kept apart from the log, which may be synced, so each device keeps its own.
+
+**A sandboxed player**, such as one from the Mac App Store or on iOS, cannot reach these folders on its own. It asks the learner to choose the log's folder once, keeps the permission to it, and uses that folder; it does not start a log of its own in its container without saying so, since the learner's answers would then be kept from every other player.
 
 ## The files
 

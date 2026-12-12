@@ -99,11 +99,25 @@ impl Answer {
     }
 }
 
-/// The folder where a person's Parameter files are: the log, the config
-/// file, and this device's id.
+/// Where a person's Parameter files are on this device, each where the
+/// platform keeps that kind of file:
+///
+/// | | macOS | Linux | Windows |
+/// | --- | --- | --- | --- |
+/// | the log | `~/Library/Application Support/Parameter/log` | `~/.local/share/parameter/log` | `%LOCALAPPDATA%\Parameter\log` |
+/// | `config.toml` | `~/Library/Application Support/Parameter` | `~/.config/parameter` | `%APPDATA%\Parameter` |
+/// | the device id | `~/Library/Application Support/Parameter` | `~/.local/state/parameter` | `%LOCALAPPDATA%\Parameter` |
+///
+/// On Linux each honours its XDG variable. The log and the device id are
+/// local on Windows, so they do not roam between machines with a profile;
+/// the config roams. `PARAMETER_HOME` puts all three in one folder.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Home {
-    dir: PathBuf,
+    /// The log is in `log/` here.
+    data: PathBuf,
+    config: PathBuf,
+    /// The device id is here.
+    state: PathBuf,
 }
 
 /// The config file in [`Home`]. Its `log` key moves the log elsewhere, such
@@ -116,69 +130,68 @@ struct Config {
 }
 
 impl Home {
-    /// `PARAMETER_HOME` when it is set, and otherwise the system's place for
-    /// an app's data: `~/Library/Application Support/Parameter` on macOS,
-    /// `$XDG_DATA_HOME/parameter` (`~/.local/share/parameter`) on Linux, and
-    /// `%APPDATA%\Parameter` on Windows.
+    /// `PARAMETER_HOME` when it is set, and otherwise the platform's places,
+    /// as [`dirs`] gives them.
     pub fn find() -> Result<Self, Error> {
         if let Some(dir) = std::env::var_os("PARAMETER_HOME").filter(|dir| !dir.is_empty()) {
             return Ok(Self::at(dir));
         }
-        let home = || {
-            std::env::var_os("HOME")
-                .filter(|dir| !dir.is_empty())
-                .map(PathBuf::from)
-        };
-        let dir = if cfg!(target_os = "macos") {
-            home().map(|home| home.join("Library/Application Support/Parameter"))
-        } else if cfg!(windows) {
-            std::env::var_os("APPDATA").map(|dir| PathBuf::from(dir).join("Parameter"))
+        // Linux names a folder in lowercase; macOS and Windows capitalise it.
+        let name = if cfg!(any(target_os = "macos", windows)) {
+            "Parameter"
         } else {
-            std::env::var_os("XDG_DATA_HOME")
-                .filter(|dir| !dir.is_empty())
-                .map(PathBuf::from)
-                .or_else(|| home().map(|home| home.join(".local/share")))
-                .map(|dir| dir.join("parameter"))
+            "parameter"
         };
-        dir.map(Self::at)
-            .ok_or_else(|| err("there is no home folder to keep the log in. Set PARAMETER_HOME"))
+        let missing = || err("there is no home folder to keep the log in. Set PARAMETER_HOME");
+        let data = dirs::data_local_dir().ok_or_else(missing)?.join(name);
+        let config = dirs::config_dir().ok_or_else(missing)?.join(name);
+        // Only Linux has a place for state; elsewhere it is local data.
+        let state = dirs::state_dir().map_or_else(|| data.clone(), |dir| dir.join(name));
+        Ok(Self { data, config, state })
     }
 
-    /// A home in `dir`, as a test or a self-check uses.
+    /// A home with everything in `dir`, as a test or a self-check uses.
     pub fn at(dir: impl Into<PathBuf>) -> Self {
-        Self { dir: dir.into() }
+        let dir = dir.into();
+        Self {
+            data: dir.clone(),
+            config: dir.clone(),
+            state: dir,
+        }
     }
 
-    pub fn dir(&self) -> &Path {
-        &self.dir
+    /// The config file: it may say where the log is.
+    pub fn config_file(&self) -> PathBuf {
+        self.config.join(CONFIG)
     }
 
     /// The log's folder: `PARAMETER_LOG` when it is set, then the config
-    /// file's `log`, and otherwise `log/` in this home. A leading `~/` in the
-    /// config file is the user's home folder.
+    /// file's `log`, and otherwise `log/` in this home's data. A leading `~/`
+    /// in the config file is the user's home folder.
     pub fn log_dir(&self) -> Result<PathBuf, Error> {
         if let Some(dir) = std::env::var_os("PARAMETER_LOG").filter(|dir| !dir.is_empty()) {
             return Ok(PathBuf::from(dir));
         }
-        let path = self.dir.join(CONFIG);
+        let path = self.config_file();
         if path.is_file() {
             let text = fs::read_to_string(&path).map_err(|error| err(format!("{}: {error}", path.display())))?;
             let config: Config =
                 toml::from_str(&text).map_err(|error| err(format!("{}: {}", path.display(), error.message())))?;
             if let Some(log) = config.log {
-                return Ok(match (log.strip_prefix("~/"), std::env::var_os("HOME")) {
-                    (Some(rest), Some(home)) => PathBuf::from(home).join(rest),
+                return Ok(match (log.strip_prefix("~/"), dirs::home_dir()) {
+                    (Some(rest), Some(home)) => home.join(rest),
                     _ => PathBuf::from(log),
                 });
             }
         }
-        Ok(self.dir.join("log"))
+        Ok(self.data.join("log"))
     }
 
     /// This device's id: random, made the first time it is asked for, and
-    /// kept in this home, which is not synced, so each device keeps its own.
+    /// kept apart from the log, which may be synced, so each device keeps its
+    /// own.
     pub fn device(&self) -> Result<String, Error> {
-        let path = self.dir.join("device");
+        let path = self.state.join("device");
         if let Ok(text) = fs::read_to_string(&path) {
             let id = text.trim();
             if valid_name(id) {
@@ -186,7 +199,7 @@ impl Home {
             }
         }
         let id = uuid::Uuid::new_v4().simple().to_string()[..12].to_string();
-        fs::create_dir_all(&self.dir).map_err(|error| err(format!("{}: {error}", self.dir.display())))?;
+        fs::create_dir_all(&self.state).map_err(|error| err(format!("{}: {error}", self.state.display())))?;
         fs::write(&path, format!("{id}\n")).map_err(|error| err(format!("{}: {error}", path.display())))?;
         Ok(id)
     }
@@ -704,12 +717,32 @@ mod tests {
         if std::env::var_os("PARAMETER_LOG").is_none() {
             assert_eq!(home.log_dir().unwrap(), dir.join("log"));
             fs::create_dir_all(&dir).unwrap();
-            fs::write(dir.join(CONFIG), "log = \"/elsewhere/log\"\n").unwrap();
+            fs::write(home.config_file(), "log = \"/elsewhere/log\"\n").unwrap();
             assert_eq!(home.log_dir().unwrap(), PathBuf::from("/elsewhere/log"));
         }
         let device = home.device().unwrap();
         assert!(valid_name(&device));
         assert_eq!(home.device().unwrap(), device);
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_platform_places_are_where_the_platform_keeps_them() {
+        if std::env::var_os("PARAMETER_HOME").is_some() {
+            return;
+        }
+        let home = Home::find().unwrap();
+        let shown = |path: &Path| path.to_string_lossy().replace('\\', "/");
+        if cfg!(target_os = "macos") {
+            assert!(shown(&home.data).ends_with("Library/Application Support/Parameter"));
+            assert_eq!(home.config, home.data);
+        } else if cfg!(windows) {
+            assert!(shown(&home.data).contains("AppData/Local/Parameter"));
+            assert!(shown(&home.config).contains("AppData/Roaming/Parameter"));
+            assert_eq!(home.state, home.data);
+        } else {
+            assert!(shown(&home.data).ends_with("parameter"));
+            assert_ne!(home.config, home.data);
+        }
     }
 }
