@@ -6,9 +6,9 @@ This repository is the standard and its reference tools. [Para](https://github.c
 
 ## The standard
 
-- [The course format](docs/src/content/docs/spec/course-format.md): the folder, the manifest, topics and questions, `requires`, what a check observes, the body's dialect, links, the lock file, and what is an error.
-- [The Player API](docs/src/content/docs/spec/player-api.md): the `parameter` module a course imports, and what every player provides.
-- [The log](docs/src/content/docs/spec/log.md): every answer a learner has given and every lesson they were shown, in every course, shared by every player, and how it joins a course as it is now.
+- [Course](docs/src/content/docs/spec/course.md): the folder, the manifest, topics and questions, `requires`, what a check observes, the body's dialect, links, the lock file, and what is an error.
+- [Player](docs/src/content/docs/spec/player.md): what every player gives a course, the `parameter` module among it, and how it shows and loads one.
+- [Log](docs/src/content/docs/spec/log.md): every answer a learner has given and every lesson they were shown, in every course, shared by every player, and how it joins a course as it is now.
 - [The conformance suite](conformance/README.md): cases any implementation can run.
 
 How a player chooses the next question, and everything else about how it looks and behaves, is its own.

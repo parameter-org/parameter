@@ -1,11 +1,11 @@
 ---
-title: Course format
+title: Course
 description: The specification of a course - its folder, its manifest, its topics and questions, the one edge between topics, what a question observes about an answer, and what is an error.
 ---
 
 This is the specification of a Parameter course, in Parameter 0.1. A course that follows it can be read by any tool for Parameter 0.1, and graded the same way by any player. The guides, [Your first course](/course/first-course/) and the pages beside it, teach the same things by example. Where they differ, this page is right.
 
-What a course's components can import from a player is the [Player API](/spec/player-api/). What a learner does, each answer and each lesson they read, is kept in the [log](/spec/log/). The [conformance suite](/spec/#conformance) checks an implementation against all three.
+What a course's components can import from a player is in the [player specification](/spec/player/#the-parameter-module). What a learner does, each answer and each lesson they read, is kept in the [log](/spec/log/). The [conformance suite](/spec/#conformance) checks an implementation against all three.
 
 ## 1. A course
 
@@ -102,7 +102,7 @@ A body is **MDX 3**: Markdown, with JSX, JavaScript expressions in braces, and `
 - **The header is not part of the body.** From the first `+++` line through the closing one is front matter, which the compiler steps over, so a line number in an error is a line of the whole file.
 - **Tags are JSX, not HTML.** A lowercase tag is an HTML element and has to be closed. Attributes are JSX, so a class is `className`. An HTML comment, `<!-- … -->`, is an error: a comment is `{/* … */}`.
 - **A capitalised tag is a component.** It has to be imported (section 7) or defined in the body with a named export, `export function Tap() { … }`. One that is neither is an error. `export default` is not a component: in MDX it wraps the whole body as a layout.
-- **The JSX is compiled for React's automatic runtime,** so a compiled body imports `react/jsx-runtime`, which a player provides ([the Player API](/spec/player-api/)).
+- **The JSX is compiled for React's automatic runtime,** so a compiled body imports `react/jsx-runtime`, which a player provides ([the player specification](/spec/player/)).
 
 A body, compiled, is a component. **Rendered with nothing answered, and with no components given to it, it is the HTML that MDX 3 and GitHub's Markdown make of it:** `**strong**` is `<strong>`, a table is a `<table>` with a `style` for each column's alignment, a task is a disabled checkbox, and a footnote is a numbered link to a section at the end. The dialect is defined by those two specifications, MDX 3's and GitHub's, and by the rules on this page. The [compile cases](/spec/#conformance) show what a body may and may not hold. Parameter's own builder compiles bodies with [Sätteri](https://github.com/bruits/satteri)'s MDX compiler, and a player may use any compiler that reads the dialect. **A Markdown image of a course file is an import of that file.** `![A scale](scale.svg)` is the same as importing `./scale.svg` and giving it to the image as `src`, so its path follows the import rules (section 7), and a player gives it an address as it does any media file. An image on the web keeps its address.
 
@@ -166,7 +166,7 @@ Each kind of check gives its score this way:
 | `exact` | non-empty text | 1 when it [matches](#61-matching) any string in `accept`, 0 otherwise | the text |
 | `choice` | one of the choices | 1 when it matches `answer`, 0 otherwise | the choice |
 | `self` | text, then, after seeing the criterion, a judgment of how much of it the answer meets: not at all, partly, or fully | 0, 0.5, or 1 | the text |
-| `custom` | whatever the component asks | what the component reports, through [the Player API](/spec/player-api/#the-parameter-module) | what the component reports |
+| `custom` | whatever the component asks | what the component answers with, through [the player specification](/spec/player/#the-parameter-module) | what the component reports |
 
 A score sent with an `exact` or `choice` answer is ignored: the check works it out. A score outside 0 to 1 is not a result, and is refused.
 
@@ -186,7 +186,7 @@ A body or a component links to other files of the course. A link is written in o
 | --- | --- |
 | `./name`, `../name`, or a bare relative path in a Markdown image | the path relative to the folder of the file it is written in |
 | `@course/name` | the path relative to `src/` |
-| `parameter`, `react`, `react/jsx-runtime` | the modules a player provides ([the Player API](/spec/player-api/#what-a-player-provides)) |
+| `parameter`, `react`, `react/jsx-runtime` | the modules a player provides ([the player specification](/spec/player/#what-a-player-provides)) |
 
 A link that leaves the course folder, or enters a folder whose name starts with `.`, is an error. An import of anything else, such as a package name, is an error.
 

@@ -9,10 +9,10 @@ This repository is the standard and its tools. Players are separate programs bui
 
 | | |
 | --- | --- |
-| Specifications | [The course format](/spec/course-format/), [the Player API](/spec/player-api/), [the log](/spec/log/), and a [conformance suite](/spec/#conformance) |
+| Specifications | [Course](/spec/course/), [Player](/spec/player/), and [Log](/spec/log/), and a [conformance suite](/spec/#conformance) |
 | The command | `parameter`: `init`, `check`, `lock`, `list` |
 | Rust crates | `parameter-course` reads and checks a course. `parameter-compiler` builds it into modules. `parameter-log` reads a learner's log and joins it to a course. `parameter-cli` is the command. |
-| Other code | `packages/types`: `@parameter-org/types`, the Player API in TypeScript. |
+| Other code | `packages/types`: `@parameter-org/types`, the `parameter` module in TypeScript. |
 | Example courses | `examples/intervals` and `examples/equations` |
 
 ## What is standard, and what is a player's
@@ -21,7 +21,7 @@ The standard is what has to be the same everywhere, so that a course written onc
 
 - **The course format:** the folder, the manifest, topics and questions, `requires`, what a check observes, the body's dialect, links, the lock file, and what is an error.
 - **The log:** every answer a learner has given and every lesson they were shown, in every course, as a folder every player shares, and how a line joins a course as it is now.
-- **The Player API:** the `parameter` module a component imports, and the `--parameter-*` variables a course may style with.
+- **The player:** what every player gives a course, the `parameter` module a component imports, and the `--parameter-*` variables a course may style with.
 
 Everything else is a player's to choose: how it chooses the next question, its keys, its layout, and its settings. `requires` is a fact about content, so every player honours it, and what else it does with the graph is its own.
 
@@ -39,11 +39,11 @@ The crates know nothing of a player. `parameter-course` does not depend on `para
 | --- | --- |
 | Write a course for the first time | [Your first course](/course/first-course/) |
 | Create, check, or lock a course from the command line | [The parameter command](/course/cli/) |
-| Know exactly what a course may contain, and what is an error | [The course format](/spec/course-format/) |
+| Know exactly what a course may contain, and what is an error | [The course format](/spec/course/) |
 | Write a course that teaches well | [Writing a good course](/course/writing/) |
 | Draw or ask something Markdown cannot | [Components and media](/course/components/) |
 | Find out why a course will not open | [Checking a course](/course/checking/) |
 | Know how a course becomes modules a page can load | [Builder](/course/builder/) |
 | Read or write a learner's log | [The log](/spec/log/) |
-| Write a player of your own | [The Player API](/spec/player-api/) |
+| Write a player of your own | [Player](/spec/player/) |
 | See what is not built | [Limits and what is next](/limits/) |

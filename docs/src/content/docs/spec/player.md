@@ -1,9 +1,9 @@
 ---
-title: Player API
-description: The specification of what a player gives a course - the parameter module, React, and how a body is shown and styled.
+title: Player
+description: The specification of a player - what it gives a course, the parameter module and React, how it shows and styles a body, and how it loads a course.
 ---
 
-A **player** is a program that shows a course to a learner: [Para](https://github.com/parameter-org/para), or any other. This is the specification of what a player gives a course, in Parameter 0.1. A component written against it works in any player for the same version.
+A **player** is a program that shows a course to a learner: [Para](https://github.com/parameter-org/para), or any other. This is the specification of what every player gives a course and does with it, in Parameter 0.1. A component written against it works in any player for the same version. What a player chooses for itself, such as which question comes next, its keys, and its look, is not here.
 
 ## What a player provides
 
@@ -21,13 +21,13 @@ A course imports exactly three modules from its player, by these names:
 
 | Export | Is |
 | --- | --- |
-| `useAttempt()` | A React hook. Returns `{ submit, done }`. |
-| `Result` | A type: what `submit` takes. |
+| `useQuestion()` | A React hook. Returns `{ answer, answered }`: the question on screen, as a component in it sees it. |
+| `Result` | A type: what `answer` takes. |
 | `useKeys(handler)` | A React hook. Gives the component the keyboard. |
 
-### `useAttempt()`
+### `useQuestion()`
 
-- `submit(result)` reports the [result](/spec/course-format/#6-results-and-grading) of the question that is on screen. The player takes the first report for that question and ignores any other. In a lesson, where nothing is answered, it does nothing.
+- `answer(result)` answers the question that is on screen with a [result](/spec/course/#6-results-and-grading). The player takes the first answer to that question and ignores any other. In a lesson, where nothing is asked, it does nothing.
 
 `result` is an object:
 
@@ -37,14 +37,14 @@ A course imports exactly three modules from its player, by these names:
 | `response` | Optional. What the learner did, as text: the option they picked, the value they set. |
 
 ```tsx
-submit({ score: right ? 1 : 0, response: picked })
-submit({ score: 0.75, response: "3 of 4 forces drawn" })
+answer({ score: right ? 1 : 0, response: picked })
+answer({ score: 0.75, response: "3 of 4 forces drawn" })
 ```
 
 A component does not say whether the answer passed. The player works that out from the score and the question's `pass` mark, which is the author's to set in the question's header.
-- `done` is `true` once the question on screen has been answered, by any means, and is always `true` in a lesson.
+- `answered` is `true` once the question on screen has been answered, by any means, and is always `true` in a lesson.
 
-A [`custom`](/spec/course-format/#question-header) question's result is what its component submits. A player does not offer to show the answer of a `custom` question, since the component holds it.
+A [`custom`](/spec/course/#question-header) question's result is what its component answers with. A player does not offer to show the answer of a `custom` question, since the component holds it.
 
 ### `useKeys(handler)`
 
@@ -92,7 +92,7 @@ A player may render a body where there is no page, such as on a server or in a t
 
 ## Loading a course
 
-A player loads a course from its source: the folder that [the course format](/spec/course-format/) describes, as a Git checkout or any copy of one. There is no built form of a course in the standard. How a player compiles the MDX and the components, and how it serves the modules, is its own, so long as every body it shows behaves as this page says.
+A player loads a course from its source: the folder that [the course format](/spec/course/) describes, as a Git checkout or any copy of one. There is no built form of a course in the standard. How a player compiles the MDX and the components, and how it serves the modules, is its own, so long as every body it shows behaves as this page says.
 
 ## Versions
 

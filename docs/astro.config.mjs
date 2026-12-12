@@ -58,8 +58,8 @@ export default defineConfig({
 					label: 'Specifications',
 					items: [
 						{ slug: 'spec' },
-						{ slug: 'spec/course-format' },
-						{ slug: 'spec/player-api' },
+						{ slug: 'spec/course' },
+						{ slug: 'spec/player' },
 						{ slug: 'spec/log' },
 						{ slug: 'spec/changelog' },
 					],

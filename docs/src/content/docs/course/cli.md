@@ -37,7 +37,7 @@ Every command finds `parameter.toml` by walking up from the folder it is given, 
 | Inside a course | that course |
 | In a folder that is not in a course | every course below it. A course's own folder, hidden folders, and `node_modules` are not searched for more. |
 
-`--course <name>` keeps only the courses whose folder has that name, among the ones found, or whose [source](/spec/course-format/#where-a-course-comes-from) it is. Give it more than once for several. So in a repository with a `courses/` folder, `parameter check --course intervals` from the root checks `courses/intervals`.
+`--course <name>` keeps only the courses whose folder has that name, among the ones found, or whose [source](/spec/course/#where-a-course-comes-from) it is. Give it more than once for several. So in a repository with a `courses/` folder, `parameter check --course intervals` from the root checks `courses/intervals`.
 
 ## `parameter init`
 
@@ -86,7 +86,7 @@ parameter lock --moved octave=octave-up,octave-factor
 parameter lock --removed frame
 ```
 
-Moving or renaming a topic's folder changes its name. `parameter lock` records what became of every topic that has left the course since it last ran, in [`parameter.lock`](/spec/course-format/#9-history-parameterlock), so a learner's progress follows it. Run it after you move topics around, and commit the file with the course. `parameter check` fails when you have moved something and not run it.
+Moving or renaming a topic's folder changes its name. `parameter lock` records what became of every topic that has left the course since it last ran, in [`parameter.lock`](/spec/course/#9-history-parameterlock), so a learner's progress follows it. Run it after you move topics around, and commit the file with the course. `parameter check` fails when you have moved something and not run it.
 
 1. **What it can tell, it records.** A topic whose questions all moved to one new topic is that topic, renamed, as when a folder is moved or renamed.
 2. **What it cannot tell, it asks.** For a topic that is gone, it asks whether it became another topic, was split into several, or was removed, and suggests the answer its questions point to. With no terminal to ask in, it stops and says which `--moved` or `--removed` to give.
@@ -106,7 +106,7 @@ parameter list
 parameter list --format json
 ```
 
-Lists the course you are in, or every course below the folder: each one's title, folder, and how many topics and questions it has. `--format json` adds each one's [source](/spec/course-format/#where-a-course-comes-from).
+Lists the course you are in, or every course below the folder: each one's title, folder, and how many topics and questions it has. `--format json` adds each one's [source](/spec/course/#where-a-course-comes-from).
 
 ## Output
 

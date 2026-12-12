@@ -1,6 +1,6 @@
 # Conformance
 
-Cases that check an implementation against the specifications in `docs/src/content/docs/spec/`: the course format, the Player API, and the log, as this version of Parameter has them. Every case is data, so an implementation in any language can run them. `cargo test --workspace` runs them all: `parameter-course` the course and grading cases, `parameter-log` the log cases, and `parameter-compiler` the compile and build cases.
+Cases that check an implementation against the specifications in `docs/src/content/docs/spec/`: the course format, the player specification, and the log, as this version of Parameter has them. Every case is data, so an implementation in any language can run them. `cargo test --workspace` runs them all: `parameter-course` the course and grading cases, `parameter-log` the log cases, and `parameter-compiler` the compile and build cases.
 
 ```
 course/valid/<case>/      a course that is valid
@@ -26,7 +26,7 @@ An implementation passes when it loads the course with no error, and what it fou
 | --- | --- |
 | `parameter` | The manifest's `parameter`, the version of Parameter the course is written for, as written: `"0.1"`. |
 | `title`, `description` | From the manifest. `description` is `""` when the manifest has none. |
-| `topics` | Every topic, in the course's [order](../docs/src/content/docs/spec/course-format.md#order). |
+| `topics` | Every topic, in the course's [order](../docs/src/content/docs/spec/course.md#order). |
 | `moved` | The course's history from `parameter.lock`, oldest first: each record's `from` and `to`. Empty when the course has no `parameter.lock`. |
 
 Each topic has `name`, `title`, and `requires`, as in the course; `lesson`, the course path of its `topic.mdx`, or `null` when the lesson is empty; and `questions`, in order.
@@ -69,4 +69,4 @@ The cases cover what a component can import: another component or script, a type
 
 A change to a specification comes with the cases that show it. Write the case by hand. For a valid course, `PARAMETER_BLESS=1 cargo test -p parameter-course --test conformance` writes its `expected.json`. Read what it wrote against the specification before committing it: a case written by the implementation only shows the implementation agrees with itself.
 
-Not covered yet: the Player API at run time, which needs a player to test. `player/` is a course for that: open it in a player, and every card says whether the player passed.
+Not covered by data: a player at run time, which needs the player to test. `player/` is a course for that: open it in a player, and every card says whether the player passed.

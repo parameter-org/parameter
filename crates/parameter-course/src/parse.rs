@@ -556,7 +556,7 @@ mod tests {
 
     #[test]
     fn imports_and_images_are_found_outside_code() {
-        let body = "import Tuner from \"./Tuner\"\nimport { useAttempt } from 'parameter';\n\nA fifth.\n\n![String](./string.svg) and ![Web](https://example.com/a.png)\n\n```js\nimport nothing from \"./ignored\"\n```\n";
+        let body = "import Tuner from \"./Tuner\"\nimport { useQuestion } from 'parameter';\n\nA fifth.\n\n![String](./string.svg) and ![Web](https://example.com/a.png)\n\n```js\nimport nothing from \"./ignored\"\n```\n";
         assert_eq!(
             references(body),
             vec![

@@ -1,6 +1,6 @@
 // What a player provides to a course: the module a lesson or a question imports as
-// "parameter". This is the one description of it, the Player API, published as
-// @parameter-org/types at the version of Parameter it belongs to. A player's module is checked against it, and a course lists the
+// "parameter". This is the one description of it, from the player specification,
+// published as @parameter-org/types at the version of Parameter it belongs to. A player's module is checked against it, and a course lists the
 // package in its tsconfig.json's `types` so an editor knows the types.
 declare module "parameter" {
   /**
@@ -14,13 +14,14 @@ declare module "parameter" {
     response?: string;
   }
 
-  export interface Attempt {
-    /** Report the result of the question on screen. It counts once. */
-    submit(result: Result): void;
-    /** True once the question has been answered, and in a lesson, where nothing is rated. */
-    done: boolean;
+  /** The question on screen, as a component in it sees it. */
+  export interface Question {
+    /** Answer the question on screen with a result. The first answer counts, and any other is ignored. */
+    answer(result: Result): void;
+    /** True once the question has been answered, by any means, and always in a lesson, where nothing is asked. */
+    answered: boolean;
   }
-  export function useAttempt(): Attempt;
+  export function useQuestion(): Question;
 
   /**
    * Get key presses while this component's card is the current one, before the player's

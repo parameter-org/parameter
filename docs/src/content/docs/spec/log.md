@@ -63,11 +63,11 @@ A writer adds a whole line, ending in a newline, and makes sure it is on disk be
 | `kind` | yes | `"answer"`. |
 | `id` | yes | Unique to this line. A writer gives each a [UUIDv7](https://www.rfc-editor.org/rfc/rfc9562#name-uuid-version-7), which sorts by time. A reader takes any string that is not empty. |
 | `at` | yes | When the question was answered: Unix time in whole seconds, a non-negative integer. |
-| `course` | yes | The course, by its [source](/spec/course-format/#where-a-course-comes-from), which is what identifies a course. |
+| `course` | yes | The course, by its [source](/spec/course/#where-a-course-comes-from), which is what identifies a course. |
 | `version` | no | The version of the course it was answered in: a tag, or a commit. |
 | `hash` | no | The question's file as it was shown: the first 16 hexadecimal digits, in lowercase, of the SHA-256 of its bytes. With `version`, it says exactly what the learner saw, even of a course that is not in Git or was edited. |
-| `question` | yes | The [question's name](/spec/course-format/#names) as it was then. |
-| `score` | yes | The [result's](/spec/course-format/#6-results-and-grading) score: a number from 0 to 1. |
+| `question` | yes | The [question's name](/spec/course/#names) as it was then. |
+| `score` | yes | The [result's](/spec/course/#6-results-and-grading) score: a number from 0 to 1. |
 | `passed` | yes | Whether the score reached the question's pass mark when it was answered. It is kept, and not worked out again, so that an answer means the same after an author changes a pass mark. |
 | `response` | no | What the learner gave, as text. |
 | `duration` | no | Seconds from the question being shown to the answer, a non-negative number, as the player measured it. |
@@ -91,7 +91,7 @@ A lesson that was shown to the learner:
 | `kind` | yes | `"lesson"`. |
 | `id`, `at`, `course`, `version`, `player` | as in an answer | `at` is when the lesson was shown. |
 | `hash` | no | The topic's file as it was shown, hashed as in an answer. |
-| `topic` | yes | The [topic's name](/spec/course-format/#names) as it was then. |
+| `topic` | yes | The [topic's name](/spec/course/#names) as it was then. |
 | `duration` | no | Seconds the lesson was on screen, a non-negative number. |
 
 A player writes a lesson when the learner leaves it, so that it knows how long it was shown. Writing lessons is optional: a player that does not show lessons, or does not record them, writes none, and a player that reads the log works from answers alone when there are no lessons.
@@ -126,8 +126,8 @@ Answers, and lessons, are in the order of `(at, id)`: by time, and lines from th
 A course's answers are the ones whose `course` is its source. They are read against the course as it is now, which may have changed since they were given. Each answer's `question` is joined to the questions it is about in the current course:
 
 1. A question with that name is that question.
-2. Otherwise, the answer's **topic** is the longest start of the name, ending just before a `/`, that is the name of a topic of the course or a name in the course's [history](/spec/course-format/#9-history-parameterlock). The rest of the name is the question's name under its topic.
-3. The topic is [followed](/spec/course-format/#following-a-name) to the topics it stands for now. For each of them, the answer is joined to the question with the same name under it, or, when there is none, to its first question in [question order](/spec/course-format/#order).
+2. Otherwise, the answer's **topic** is the longest start of the name, ending just before a `/`, that is the name of a topic of the course or a name in the course's [history](/spec/course/#9-history-parameterlock). The rest of the name is the question's name under its topic.
+3. The topic is [followed](/spec/course/#following-a-name) to the topics it stands for now. For each of them, the answer is joined to the question with the same name under it, or, when there is none, to its first question in [question order](/spec/course/#order).
 4. An answer that reaches no topic is not joined, and takes no part in what the player works out. It stays in the log.
 
 A course's lessons are joined the same way, by their `topic`: a topic that is still there is itself, and otherwise it is followed through the history to the topics it stands for now. A lesson of a topic that is gone joins none. A course that dropped a topic still loads.

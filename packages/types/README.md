@@ -1,8 +1,8 @@
 # @parameter-org/types
 
-The types of [Parameter](https://github.com/parameter-org/parameter)'s Player API: the `parameter` module a lesson or a question imports, and what importing a stylesheet or a media file gives. This file is the one description of the API.
+The types of [Parameter](https://github.com/parameter-org/parameter)'s `parameter` module, which every player gives a course: the module a lesson or a question imports, and what importing a stylesheet or a media file gives. This file is the one description of the API.
 
-It is versioned with the rest of Parameter: 0.1.0 is the Player API as Parameter 0.1 has it. A course written for `parameter = "0.1"` uses `@parameter-org/types` 0.1.
+It is versioned with the rest of Parameter: 0.1.0 is the module as Parameter 0.1 has it. A course written for `parameter = "0.1"` uses `@parameter-org/types` 0.1.
 
 A course lists it in `tsconfig.json`, and `parameter init` sets that up:
 

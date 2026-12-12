@@ -1,9 +1,9 @@
 ---
 title: Components and media
-description: How to use components, images, sound, video, stylesheets, and data in a course, how to style a component, and how a component reports a result.
+description: How to use components, images, sound, video, stylesheets, and data in a course, how to style a component, and how a component answers a question.
 ---
 
-The body of a lesson or a question is MDX, so it can import a React component and use it beside the text. This page shows how. The exact rules are in [the course format](/spec/course-format/#7-links) and [the Player API](/spec/player-api/).
+The body of a lesson or a question is MDX, so it can import a React component and use it beside the text. This page shows how. The exact rules are in [the course format](/spec/course/#7-links) and [the player specification](/spec/player/).
 
 ```mdx
 import Balance from "./Balance.tsx"
@@ -18,7 +18,7 @@ import BothSides from "@course/snippets/both-sides.mdx"
 
 ## Linking files
 
-A link is an ordinary path from the file it is written in, with the file's extension: `./Balance.tsx`, `../Balance.tsx`, `scale.svg`. `@course/` starts at `src/`, so `@course/components/Listen.tsx` is the same wherever it is written. Use it for anything more than one topic uses: renumbering a folder then changes no link. [The course format](/spec/course-format/#7-links) has the whole rule, and what each kind of file gives.
+A link is an ordinary path from the file it is written in, with the file's extension: `./Balance.tsx`, `../Balance.tsx`, `scale.svg`. `@course/` starts at `src/`, so `@course/components/Listen.tsx` is the same wherever it is written. Use it for anything more than one topic uses: renumbering a folder then changes no link. [The course format](/spec/course/#7-links) has the whole rule, and what each kind of file gives.
 
 A course is only its own folder: there are no packages to install. A course that needs a library carries the library's code as its own files.
 
@@ -45,7 +45,7 @@ A component is drawn on the player's page, inside a lesson or a prompt. It start
 
 **Plain elements are already styled.** A button, a text field, a table, or a player looks like the player's with no class on it.
 
-**Use the player's variables** for colours, fonts, corners, and spacing, such as `var(--parameter-ink)` and `var(--parameter-radius)`, so a component matches whichever player shows it. [The Player API](/spec/player-api/#styling) lists them, and they and the plain elements are all a course can rely on.
+**Use the player's variables** for colours, fonts, corners, and spacing, such as `var(--parameter-ink)` and `var(--parameter-radius)`, so a component matches whichever player shows it. [The player specification](/spec/player/#styling) lists them, and they and the plain elements are all a course can rely on.
 
 **A stylesheet is a `.css` file the component imports.** Its rules go on the page once, however many components import it.
 
@@ -71,25 +71,25 @@ A player's own class names are not part of the API, so a course does not use the
 
 ## Reporting a result
 
-A component in a [`custom`](/spec/course-format/#question-header) question reports what it saw: a score from 0 to 1, and what the learner did. It imports `useAttempt` and `useKeys` from `parameter`, which [the Player API](/spec/player-api/#the-parameter-module) describes exactly.
+A component in a [`custom`](/spec/course/#question-header) question answers it with what it saw: a score from 0 to 1, and what the learner did. It imports `useQuestion` and `useKeys` from `parameter`, which [the player specification](/spec/player/#the-parameter-module) describes exactly.
 
 ```tsx
-import { useAttempt, useKeys } from "parameter"
+import { useKeys, useQuestion } from "parameter"
 
-export default function Pick({ options, answer }) {
-  const { submit, done } = useAttempt()
-  const pick = (option) => submit({ score: option === answer ? 1 : 0, response: option })
+export default function Pick({ options, correct }) {
+  const { answer, answered } = useQuestion()
+  const pick = (option) => answer({ score: option === correct ? 1 : 0, response: option })
 
   // A digit picks the option in that place.
   useKeys((event) => {
     const option = options[Number(event.key) - 1]
-    if (done || !option) return false
+    if (answered || !option) return false
     pick(option)
     return true
   })
 
   return options.map((option) => (
-    <button key={option} disabled={done} onClick={() => pick(option)}>
+    <button key={option} disabled={answered} onClick={() => pick(option)}>
       {option}
     </button>
   ))
@@ -98,9 +98,9 @@ export default function Pick({ options, answer }) {
 
 A small component can be written in the prompt itself, as a named export: `export function Tap() { … }`, then `<Tap />`. Do not use `export default` in MDX: it sets a layout for the whole body.
 
-`submit` takes a [result](/spec/course-format/#6-results-and-grading):
+`answer` takes a [result](/spec/course/#6-results-and-grading):
 
-- **`score`**: 0 or 1 for right or wrong, or the fraction for partial credit, as in `submit({ score: 0.75 })` for three of four forces drawn right.
+- **`score`**: 0 or 1 for right or wrong, or the fraction for partial credit, as in `answer({ score: 0.75 })` for three of four forces drawn right.
 - **`response`**: optional. What the learner did, as short text, for the log.
 
 The component does not decide whether the answer passed. The player compares the score with the question's [`pass` mark](/course/writing/#where-to-set-the-pass-mark), which you set in the question's header.
@@ -115,7 +115,7 @@ A component runs with the player's own privileges. A course is code, in the way 
 
 ## Editor support
 
-A course made by `parameter init` has a `tsconfig.json`, which tells an editor what `@course/` means and that components are React, and a `package.json` that installs TypeScript, React's types, and [`@parameter-org/types`](https://github.com/parameter-org/parameter/tree/main/packages/types), the description of the `parameter` module. Run `npm install` once. Without these an editor marks correct components as errors. The package's major version is the Player API's, so a course moves to a new API by raising one version.
+A course made by `parameter init` has a `tsconfig.json`, which tells an editor what `@course/` means and that components are React, and a `package.json` that installs TypeScript, React's types, and [`@parameter-org/types`](https://github.com/parameter-org/parameter/tree/main/packages/types), the description of the `parameter` module. Run `npm install` once. Without these an editor marks correct components as errors. The package's major version is the player specification's, so a course moves to a new API by raising one version.
 
 ```json
 {

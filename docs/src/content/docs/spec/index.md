@@ -7,15 +7,15 @@ Parameter is a set of formats first and a set of programs second. Courses and le
 
 | Specification | Covers | Between |
 | --- | --- | --- |
-| [Course format](/spec/course-format/) | The folder, `parameter.toml`, topics and questions, `requires`, the result each check gives an answer, links, and what is an error. | An author and every tool that reads a course |
-| [Player API](/spec/player-api/) | What a player gives a course: the `parameter` module, React, how a body is shown and styled. A player loads a course from its source. | A course's components and every player |
+| [Course](/spec/course/) | The folder, `parameter.toml`, topics and questions, `requires`, the result each check gives an answer, links, and what is an error. | An author and every tool that reads a course |
+| [Player](/spec/player/) | What a player gives a course: the `parameter` module, React, how a body is shown and styled. A player loads a course from its source. | A course's components and every player |
 | [Log](/spec/log/) | Every answer a learner has given and every lesson they were shown, in every course, shared by every player: where it is, how it is written and merged, and how a line is joined to a course that has changed. | Every player |
 
 ## What is not specified
 
 How a player chooses the next question is not part of the standard. [Para's scheduler](https://github.com/parameter-org/para/blob/main/docs/scheduling.md), which uses FSRS, is one way. Another tool may schedule by other rules, for mastery, for an exam, or by another memory model. It still reads the same courses, honours `requires`, and reads and writes the same log.
 
-Nor is how a player looks, beyond the [styling it promises a course](/spec/player-api/#styling).
+Nor is how a player looks, beyond the [styling it promises a course](/spec/player/#styling).
 
 ## Conformance
 
@@ -34,11 +34,11 @@ Each case says what it shows in its `case.json`. `conformance/README.md` gives t
 
 `parameter-course`, `parameter-compiler`, and `parameter-log` run the suite in their tests, and `parameter-compiler` runs the compile and build cases. A change to a specification comes with the cases that show it.
 
-The Player API needs a player to test, so its cases are a course, `conformance/player/`: open it in the player, and every check on every card says whether the player passed. [The Player API](/spec/player-api/#conformance) says how.
+A player can only be tested by running it, so its cases are a course, `conformance/player/`: open it in the player, and every check on every card says whether the player passed. [The player specification](/spec/player/#conformance) says how.
 
 ## Versions
 
-Parameter has one version, for the standard and for its tools together: the course format, the Player API, the log, the `parameter` command, the Rust crates, and `@parameter-org/types` are all released as one, with one tag, such as `v0.1.0`. This is Parameter 0.1.
+Parameter has one version, for the standard and for its tools together: the course format, the player specification, the log, the `parameter` command, the Rust crates, and `@parameter-org/types` are all released as one, with one tag, such as `v0.1.0`. This is Parameter 0.1.
 
 A course says which version it is written for in `parameter.toml`, as a major and a minor version: `parameter = "0.1"`. That is the oldest version that reads it, as `go 1.22` is in a Go module. A tool reads a course for its own major version and its own minor version or an older one.
 

@@ -337,7 +337,7 @@
     "result": "error"
   },
   {
-    "about": "custom: the score the component reports",
+    "about": "custom: the score the component answers with",
     "check": {
       "kind": "custom",
       "pass": 1
