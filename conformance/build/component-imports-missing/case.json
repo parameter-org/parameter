@@ -1,0 +1,7 @@
+{
+  "about": "A component imports a file that is not there.",
+  "course": "course",
+  "error_in": [
+    "src/01-weighing/Balance.tsx"
+  ]
+}

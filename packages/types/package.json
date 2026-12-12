@@ -2,10 +2,12 @@
   "name": "@parameter-org/types",
   "version": "0.1.0",
   "description": "Types for Parameter's Player API: the `parameter` module a course imports, and what importing a stylesheet or a media file gives",
-  "license": "MIT",
+  "license": "MIT OR Apache-2.0",
   "types": "index.d.ts",
   "files": [
-    "index.d.ts"
+    "index.d.ts",
+    "LICENSE-APACHE",
+    "LICENSE-MIT"
   ],
   "repository": {
     "type": "git",

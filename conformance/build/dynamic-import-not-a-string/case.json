@@ -1,0 +1,7 @@
+{
+  "about": "`import()` of anything but a plain string cannot be followed.",
+  "course": "course",
+  "error_in": [
+    "src/01-weighing/Balance.tsx"
+  ]
+}

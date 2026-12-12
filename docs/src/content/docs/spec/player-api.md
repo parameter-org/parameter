@@ -57,7 +57,7 @@ A key typed into a text field, and a key pressed with Ctrl or Cmd held, is never
 A built lesson or prompt is a module whose default export is a React component that takes no props. A player renders it inside a card.
 
 - **Errors.** A body that throws while it renders is reported on its own card, and the session goes on.
-- **Markdown images.** A Markdown image's address is relative to the body's own file, and a player resolves it that way.
+- **Markdown images.** A Markdown image of a course file is an import of the file, as the course format says, so a player serves it like any media a component imports, and resolves no path itself.
 - **Links.** A link in a body leads to the web. A player opens it outside itself, in a browser, and never navigates away from the session. A player may enforce this for links a component draws too.
 - **Stylesheets.** A stylesheet a component imports is applied to the whole page, once.
 - **The pointer.** A component gets the pointer and touch on its own elements, with nothing in between.
@@ -84,7 +84,11 @@ A component can rely on these and on nothing else of the player's look. A player
 
 ## Rendering where there is no page
 
-A checker renders every body once with no learner, as `parameter check` does in Node. Its `parameter` module reports a question that has not been answered, `done` false, and a keyboard nobody presses. So a component that reaches for `window`, `document`, or an `AudioContext` while it renders fails the check: it does that in an event handler or an effect instead.
+A player may render a body where there is no page, such as on a server or in a test, before it is shown. So a component reaches for `window`, `document`, or an `AudioContext` in an event handler or an effect, and not while it renders.
+
+## Conformance
+
+`conformance/player/` is a course that checks a player against this page. Open it in the player: each lesson checks itself as it is shown, each question asks for one thing and then checks it, and every line says `pass` when the player does what this page says. Each check carries `data-conformance`, so a player's own tests can look for a `fail`.
 
 ## Loading a course
 

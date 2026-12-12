@@ -4,7 +4,7 @@
   "description": "Parameter: the standard for courses, and the tools for writing them",
   "type": "module",
   "private": true,
-  "license": "MIT",
+  "license": "MIT OR Apache-2.0",
   "scripts": {
     "check": "tsc --noEmit",
     "check:courses": "cargo run -q -p parameter-cli -- check",

@@ -6,7 +6,7 @@ members = ["crates/*"]
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
-license = "MIT"
+license = "MIT OR Apache-2.0"
 
 [workspace.dependencies]
 # The reference implementation of the standard: the course model, the
@@ -18,7 +18,7 @@ parameter-compiler = { path = "crates/parameter-compiler" }
 mime_guess = "2.0.5"
 # oxc is at the version Sätteri's MDX compiler uses, so the builder and it
 # share one copy. Move them together.
-oxc = { version = "0.121", features = ["transformer", "codegen", "semantic"] }
+oxc = { version = "0.121", features = ["transformer", "codegen", "semantic", "ast_visit"] }
 satteri-arena = "0.4.3"
 satteri-ast = "0.6.3"
 satteri-mdxjs = "0.3.17"
@@ -26,6 +26,7 @@ satteri-pulldown-cmark = { version = "0.6.7", features = ["mdx"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 toml = "1"
+toml_edit = "0.25"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

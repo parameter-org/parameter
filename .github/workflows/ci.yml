@@ -28,6 +28,8 @@ jobs:
       - run: npm run check
       # The example courses, checked by the command authors use.
       - run: cargo run -q -p parameter-cli -- check examples
+      # The Player API's conformance course has to stay a valid course.
+      - run: cargo run -q -p parameter-cli -- check conformance/player
 
   docs:
     runs-on: ubuntu-latest

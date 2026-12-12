@@ -1,0 +1,7 @@
+{
+  "about": "A stylesheet `@import`s another. A component imports each stylesheet instead.",
+  "course": "course",
+  "error_in": [
+    "src/01-weighing/balance.css"
+  ]
+}

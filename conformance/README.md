@@ -1,6 +1,6 @@
 # Conformance
 
-Cases that check an implementation against the specifications in `docs/src/content/docs/spec/`: the course format, the Player API, and the attempt log, as this version of Parameter has them. Every case is data, so an implementation in any language can run them. `cargo test --workspace` runs them all: `parameter-course` the course and grading cases, `parameter-log` the log cases, and `parameter-compiler` the compile cases.
+Cases that check an implementation against the specifications in `docs/src/content/docs/spec/`: the course format, the Player API, and the attempt log, as this version of Parameter has them. Every case is data, so an implementation in any language can run them. `cargo test --workspace` runs them all: `parameter-course` the course and grading cases, `parameter-log` the log cases, and `parameter-compiler` the compile and build cases.
 
 ```
 course/valid/<case>/      a course that is valid
@@ -8,6 +8,7 @@ course/invalid/<case>/    a course with one mistake
 grading.json              checks, answers, and the result each answer earns
 log/<case>/               a course and a log, and the log once read and joined
 compile/<case>/           a body, and whether it compiles
+build/<case>/             a course whose components import files, and whether it builds
 ```
 
 ## `course/valid/<case>/`
@@ -56,8 +57,14 @@ A list. Each entry has `about`, a `check` in the shape a question has in `expect
 
 An implementation passes when it compiles each body marked `true` and refuses each marked `false`. What a body renders to is defined by MDX 3 and GitHub's Markdown, whose own tests cover it.
 
+## `build/<case>/`
+
+`case.json` has `about`, `course`, and `error_in`: a list of course paths, empty for a course that builds. An implementation passes when it loads and builds the course, every lesson, prompt, and component and every file they import, with no error when `error_in` is empty, and otherwise reports an error in one of the paths.
+
+The cases cover what a component can import: another component or script, a type, a stylesheet, JSON, media, `parameter` and `react`, a snippet, and a component loaded later with `import()`, and the ways each can fail. An import that nothing uses is removed when a component is compiled, as TypeScript removes it, so a case uses what it imports.
+
 ## Adding a case
 
 A change to a specification comes with the cases that show it. Write the case by hand. For a valid course, `PARAMETER_BLESS=1 cargo test -p parameter-course --test conformance` writes its `expected.json`. Read what it wrote against the specification before committing it: a case written by the implementation only shows the implementation agrees with itself.
 
-Not covered yet: components imported from a course's files, which the compile cases leave out so that a case is one file. `parameter check`'s own tests cover those.
+Not covered yet: the Player API at run time, which needs a player to test. `player/` is a course for that: open it in a player, and every card says whether the player passed.

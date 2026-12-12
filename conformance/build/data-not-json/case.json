@@ -1,0 +1,7 @@
+{
+  "about": "An imported `.json` file that is not JSON.",
+  "course": "course",
+  "error_in": [
+    "src/01-weighing/weights.json"
+  ]
+}

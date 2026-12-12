@@ -1,0 +1,5 @@
+{
+  "about": "A lesson imports a component, a snippet, and an image. The component imports a script from another folder, a type from it, a stylesheet, JSON, an image, `parameter`, `react`, and a component it loads later with `import()`. Everything builds.",
+  "course": "course",
+  "error_in": []
+}

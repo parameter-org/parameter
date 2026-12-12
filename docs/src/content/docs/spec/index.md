@@ -28,12 +28,13 @@ Nor is how a player looks, beyond the [styling it promises a course](/spec/playe
 | `conformance/grading.json` | a check, an answer, and the result | it grades the answer the same way |
 | `conformance/log/` | a course, an `attempts.jsonl`, and the attempts once read and joined | it reads and joins the log the same way |
 | `conformance/compile/` | a body, and whether it compiles | it compiles the body, or refuses it, as the case says |
+| `conformance/build/` | a course whose components import other files, and where it fails, if it does | it builds the course, every import followed, or reports an error in that file |
 
 Each case says what it shows in its `case.json`. `conformance/README.md` gives the exact layout of a case.
 
-`parameter-course`, `parameter-compiler`, and `parameter-log` run the suite in their tests, and `parameter-compiler` runs the compile cases. A change to a specification comes with the cases that show it.
+`parameter-course`, `parameter-compiler`, and `parameter-log` run the suite in their tests, and `parameter-compiler` runs the compile and build cases. A change to a specification comes with the cases that show it.
 
-The suite does not yet cover components imported from a course's files, or the Player API, which needs a player to test.
+The Player API needs a player to test, so its cases are a course, `conformance/player/`: open it in the player, and every check on every card says whether the player passed. [The Player API](/spec/player-api/#conformance) says how.
 
 ## Versions
 

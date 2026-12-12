@@ -1,0 +1,7 @@
+{
+  "about": "A stylesheet names a file of the course with `url()`. It is on the page, not at its own address, so it cannot.",
+  "course": "course",
+  "error_in": [
+    "src/01-weighing/balance.css"
+  ]
+}

@@ -159,31 +159,25 @@ pub fn load_topic(id: &str, text: &str) -> Result<Topic, Error> {
 /// change, or its header cannot be read.
 pub fn with_requires(text: &str, requires: &[String]) -> Option<String> {
     let (header, _) = split_header(text).ok()?;
-    let start = text.find(header)?;
-    // The key at the start of a line, and its array up to the closing bracket.
-    let mut offset = 0;
-    let mut span = None;
-    for line in header.split_inclusive('\n') {
-        let trimmed = line.trim_start();
-        if let Some(rest) = trimmed.strip_prefix("requires")
-            && rest.trim_start().starts_with('=')
-        {
-            let open = offset + header[offset..].find('[')?;
-            let close = open + header[open..].find(']')?;
-            let end = header[close..].find('\n').map_or(header.len(), |at| close + at + 1);
-            span = Some((offset, end));
-            break;
-        }
-        offset += line.len();
-    }
-    let (from, to) = span?;
-    let line = if requires.is_empty() {
-        String::new()
+    // `header` is a slice of `text`, so where it starts is a difference of
+    // addresses, and nothing is searched for.
+    let start = header.as_ptr() as usize - text.as_ptr() as usize;
+    let mut document: toml_edit::DocumentMut = header.parse().ok()?;
+    let old = document.get("requires")?.as_value()?.clone();
+    if requires.is_empty() {
+        document.remove("requires");
     } else {
-        let names: Vec<String> = requires.iter().map(|name| format!("\"{name}\"")).collect();
-        format!("requires = [{}]\n", names.join(", "))
-    };
-    Some(format!("{}{line}{}", &text[..start + from], &text[start + to..]))
+        let mut names: toml_edit::Array = requires.iter().map(String::as_str).collect();
+        // A comment after the list stays after it.
+        *names.decor_mut() = old.decor().clone();
+        document["requires"] = toml_edit::value(names);
+    }
+    let rewritten = document.to_string();
+    Some(format!(
+        "{}{rewritten}{}",
+        &text[..start],
+        &text[start + header.len()..]
+    ))
 }
 
 /// A question record and every problem in it.
@@ -591,6 +585,33 @@ mod tests {
         let gone = with_requires(text, &[]).unwrap();
         assert_eq!(gone, "+++\n# Why it waits.\ntitle = \"Frame\"\n+++\n\nThe lesson.\n");
         assert_eq!(with_requires("+++\ntitle = \"A\"\n+++\nBody\n", &["b".into()]), None);
+    }
+
+    #[test]
+    fn requires_written_any_way_toml_allows_is_rewritten() {
+        let cases = [
+            // Spacing, a comment after it, and one between the items.
+            "+++\ntitle = \"F\"\nrequires=[\"a\" ,# why\n \"b\"] # both\n+++\nBody\n",
+            // A literal string, and a `]` inside a string.
+            "+++\ntitle = \"F\"\nrequires = ['a', \"b]\"]\n+++\nBody\n",
+            // Another key after it, on the same line as the closing bracket's line.
+            "+++\nrequires = [\"a\"]\ntitle = \"F\"\n+++\nBody\n",
+            // Windows line endings.
+            "+++\r\ntitle = \"F\"\r\nrequires = [\"a\"]\r\n+++\r\nBody\r\n",
+        ];
+        for text in cases {
+            let moved = with_requires(text, &["c".into()]).unwrap();
+            let topic = load_topic("f", &moved).unwrap_or_else(|error| panic!("{moved:?}: {error}"));
+            assert_eq!(topic.requires, vec!["c"], "{moved:?}");
+            assert!(moved.ends_with("Body\n") || moved.ends_with("Body\r\n"), "{moved:?}");
+        }
+        let commented = with_requires(cases[0], &["c".into()]).unwrap();
+        assert!(commented.contains("# both"), "{commented:?}");
+        // A key named like it is not it.
+        assert_eq!(
+            with_requires("+++\ntitle = \"F\"\nrequires_note = \"x\"\n+++\n", &["c".into()]),
+            None
+        );
     }
 
     #[test]

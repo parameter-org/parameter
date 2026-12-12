@@ -70,3 +70,7 @@ npm run check:courses           `parameter check` from this repository, on the f
 ```
 
 `npm run docs` serves the docs site in `docs/`. [AGENTS.md](AGENTS.md) maps the repository and says which page holds which rule, for anyone changing it.
+
+## Licence
+
+Licensed under either of the [Apache License, Version 2.0](LICENSE-APACHE) or the [MIT licence](LICENSE-MIT), at your option. A contribution you submit for inclusion is licensed the same way, with no other terms.

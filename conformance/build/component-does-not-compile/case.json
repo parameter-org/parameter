@@ -1,0 +1,7 @@
+{
+  "about": "A component that is not valid TypeScript.",
+  "course": "course",
+  "error_in": [
+    "src/01-weighing/Balance.tsx"
+  ]
+}

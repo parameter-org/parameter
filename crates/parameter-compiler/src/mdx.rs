@@ -5,6 +5,11 @@
 //! oxc. Parameter adds one rule the dialect does not have: a Markdown link
 //! leads to the web, or to a place on the same page, and never to a file.
 
+use oxc::allocator::Allocator;
+use oxc::ast::ast::{Argument, CallExpression, Expression, ObjectPropertyKind, PropertyKey};
+use oxc::ast_visit::{Visit, walk};
+use oxc::parser::Parser;
+use oxc::span::{SourceType, Span};
 use satteri_ast::mdast::{DefinitionData, LinkData, MdastNodeType};
 use satteri_pulldown_cmark::Options;
 
@@ -25,7 +30,87 @@ pub fn compile_mdx(source: &str) -> Result<String, String> {
     check_links(source)?;
     let code = satteri_mdxjs::compile(source, &Default::default(), DIALECT).map_err(|error| error.to_string())?;
     check_names(source, &code)?;
-    Ok(code)
+    images_to_imports(&code)
+}
+
+/// A Markdown image names a file of the course, from the file it is written
+/// in, as `![A scale](scale.svg)`. The compiler leaves that path as a string,
+/// which a page could not load. Here each one becomes an import of the file,
+/// so the builder links it as it links any media a component imports, and a
+/// player gives it an address like any other: a player never resolves a path.
+fn images_to_imports(code: &str) -> Result<String, String> {
+    let allocator = Allocator::default();
+    let parsed = Parser::new(&allocator, code, SourceType::mjs()).parse();
+    if let Some(problem) = parsed.errors.first() {
+        return Err(problem.to_string());
+    }
+    let mut images = Images::default();
+    images.visit_program(&parsed.program);
+    if images.found.is_empty() {
+        return Ok(code.to_string());
+    }
+    let mut names: Vec<&str> = Vec::new();
+    let mut linked = code.to_string();
+    for (_, path) in &images.found {
+        if !names.contains(&path.as_str()) {
+            names.push(path);
+        }
+    }
+    // From the end, so the earlier positions stay where they were.
+    for (span, path) in images.found.iter().rev() {
+        let index = names.iter().position(|name| name == path).unwrap_or(0);
+        linked.replace_range(
+            span.start as usize..span.end as usize,
+            &format!("_parameterImage{index}"),
+        );
+    }
+    let imports: String = names
+        .iter()
+        .enumerate()
+        .map(|(index, path)| {
+            let specifier = if path.starts_with("./") || path.starts_with("../") || path.starts_with("@course/") {
+                path.to_string()
+            } else {
+                format!("./{path}")
+            };
+            format!("import _parameterImage{index} from {specifier:?};\n")
+        })
+        .collect();
+    Ok(imports + &linked)
+}
+
+/// Every `src` written as a string in a call that makes an image of the body:
+/// `_jsx(_components.img, { src: "scale.svg", alt: "A scale" })`.
+#[derive(Default)]
+struct Images {
+    found: Vec<(Span, String)>,
+}
+
+impl<'a> Visit<'a> for Images {
+    fn visit_call_expression(&mut self, call: &CallExpression<'a>) {
+        let makes_image = matches!(
+            call.arguments.first(),
+            Some(Argument::StaticMemberExpression(member)) if member.property.name == "img"
+                && matches!(&member.object, Expression::Identifier(object) if object.name == "_components")
+        );
+        if makes_image && let Some(Argument::ObjectExpression(props)) = call.arguments.get(1) {
+            for property in &props.properties {
+                if let ObjectPropertyKind::ObjectProperty(property) = property
+                    && matches!(&property.key, PropertyKey::StaticIdentifier(key) if key.name == "src")
+                    && let Expression::StringLiteral(value) = &property.value
+                    && is_course_path(&value.value)
+                {
+                    self.found.push((value.span, value.value.to_string()));
+                }
+            }
+        }
+        walk::walk_call_expression(self, call);
+    }
+}
+
+/// Whether an image's address is a file of the course, and not on the web.
+fn is_course_path(address: &str) -> bool {
+    !address.is_empty() && !address.contains("://") && !address.starts_with("data:") && !address.starts_with("//")
 }
 
 /// The compiler knows every name a body defines or imports. A component it
@@ -111,6 +196,20 @@ mod tests {
         );
         // An image is not a link.
         assert!(compile_mdx("![A scale](scale.svg)\n").is_ok());
+    }
+
+    #[test]
+    fn an_image_of_the_course_is_imported() {
+        let code = compile_mdx("![A scale](scale.svg)\n\n![Again](./scale.svg) ![Shared](@course/media/a.png)\n\n![Web](https://example.com/a.png)\n").unwrap();
+        assert!(code.contains("import _parameterImage0 from \"./scale.svg\";"), "{code}");
+        assert!(
+            code.contains("import _parameterImage2 from \"@course/media/a.png\";"),
+            "{code}"
+        );
+        assert!(code.contains("src: _parameterImage0"), "{code}");
+        assert!(code.contains("\"https://example.com/a.png\""), "{code}");
+        // The same file written two ways is two imports of one module, which the builder links once.
+        assert!(code.contains("import _parameterImage1 from \"./scale.svg\";"), "{code}");
     }
 
     #[test]

@@ -1,0 +1,7 @@
+{
+  "about": "A component imports a package. A course cannot: it carries the code it needs as its own files.",
+  "course": "course",
+  "error_in": [
+    "src/01-weighing/Balance.tsx"
+  ]
+}
