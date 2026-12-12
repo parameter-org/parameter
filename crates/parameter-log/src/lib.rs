@@ -1,19 +1,32 @@
-//! The attempt log: one JSON object per line, one line per
-//! answered question, with its result. It is the learner's record, kept
-//! apart from the course, and it is what lets a learner move between players.
+//! The log: every answer a learner has given, in every course, kept by the
+//! learner and shared by every player on their devices.
 //!
-//! This crate reads and appends a log, and joins its lines to a course as it
-//! is now, following the course's `parameter.lock` when topics have moved.
-//! What a player does with the joined attempts, such as scheduling reviews,
-//! is the player's own.
+//! The log is a folder of JSONL files. Each writer, one player running on
+//! one device, adds to a file of its own that it named when it started, so
+//! no two writers ever share a file and nothing is locked, as Maildir keeps
+//! mail. A sync tool that copies the folder between devices only ever copies
+//! whole files. A reader reads every file and merges them, as `journalctl`
+//! merges journal files: an answer is a fact with an id of its own, so
+//! merging is keeping every answer once.
+//!
+//! [`Home`] finds the folder. [`Writer`] adds answers. [`Log`] reads and
+//! merges, and reads only what is new when it is refreshed. [`join`] joins a
+//! course's answers to the course as it is now, following its
+//! `parameter.lock` when topics have moved.
 
-use std::collections::BTreeSet;
-use std::fs::{self, OpenOptions};
-use std::io::Write;
-use std::path::Path;
+use std::collections::{BTreeMap, BTreeSet};
+use std::fs::{self, File, OpenOptions};
+use std::io::{Read, Seek, SeekFrom, Write};
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use parameter_course::{Course, Error};
 use serde::{Deserialize, Serialize};
+
+fn err(message: impl Into<String>) -> Error {
+    Error::new(message)
+}
 
 /// How hard an answer felt, when the player asked the learner. A question
 /// never says.
@@ -24,10 +37,20 @@ pub enum Effort {
     Easy,
 }
 
-/// One answered question: when, which question, and the result.
+/// One answer: which question of which course, when, and the result.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct Attempt {
+pub struct Answer {
+    /// Unique to this answer. A writer gives each a UUIDv7; a reader takes
+    /// any string, and keeps one answer for each id.
+    pub id: String,
+    /// When it was answered: Unix time in whole seconds.
     pub at: u64,
+    /// The course, by its source, which is what identifies a course.
+    pub course: String,
+    /// The version of the course it was answered in, when the player knows
+    /// it: a tag or a commit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub version: Option<String>,
     /// The question's name when it was answered.
     pub question: String,
     /// From 0 to 1.
@@ -42,76 +65,429 @@ pub struct Attempt {
     pub duration: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub effort: Option<Effort>,
+    /// The player that wrote it, by a short name of its own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub player: Option<String>,
 }
 
-fn err(message: impl Into<String>) -> Error {
-    Error::new(message)
+/// A line that takes back an earlier answer, such as one given by mistake.
+/// The answer stays in its file; every reader leaves it out.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+struct Retraction {
+    id: String,
+    at: u64,
+    retracts: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    player: Option<String>,
 }
 
-/// Every attempt in the log, in file order. A missing file is an empty log,
-/// and a last line with no newline is a write that did not finish.
-pub fn read(path: &Path) -> Result<Vec<Attempt>, Error> {
-    if !path.exists() {
-        return Ok(Vec::new());
-    }
-    let text = fs::read_to_string(path).map_err(|error| err(error.to_string()))?;
-    let complete = text.ends_with('\n') || text.is_empty();
-    let mut lines = text.lines().collect::<Vec<_>>();
-    if !complete {
-        lines.pop();
-    }
-    let mut attempts = Vec::new();
-    for (index, line) in lines.iter().enumerate() {
-        let line = line.trim();
-        if line.is_empty() {
-            continue;
+impl Answer {
+    fn check(&self) -> Result<(), String> {
+        if self.id.is_empty() {
+            return Err("`id` is empty".into());
         }
-        let attempt = serde_json::from_str::<Attempt>(line)
-            .map_err(|error| err(format!("attempt log line {} is not an attempt: {error}", index + 1)))?;
-        if !(0.0..=1.0).contains(&attempt.score) {
+        if self.course.is_empty() {
+            return Err("`course` is empty".into());
+        }
+        if !(0.0..=1.0).contains(&self.score) {
+            return Err(format!("`score` is {}, and a score is from 0 to 1", self.score));
+        }
+        if self.duration.is_some_and(|seconds| seconds.is_nan() || seconds < 0.0) {
+            return Err("`duration` is negative".into());
+        }
+        Ok(())
+    }
+}
+
+/// The folder where a person's Parameter files are: the log, the config
+/// file, and this device's id.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Home {
+    dir: PathBuf,
+}
+
+/// The config file in [`Home`]. Its `log` key moves the log elsewhere, such
+/// as into a folder a sync tool keeps.
+pub const CONFIG: &str = "config.toml";
+
+#[derive(Deserialize, Default)]
+struct Config {
+    log: Option<String>,
+}
+
+impl Home {
+    /// `PARAMETER_HOME` when it is set, and otherwise the system's place for
+    /// an app's data: `~/Library/Application Support/Parameter` on macOS,
+    /// `$XDG_DATA_HOME/parameter` (`~/.local/share/parameter`) on Linux, and
+    /// `%APPDATA%\Parameter` on Windows.
+    pub fn find() -> Result<Self, Error> {
+        if let Some(dir) = std::env::var_os("PARAMETER_HOME").filter(|dir| !dir.is_empty()) {
+            return Ok(Self::at(dir));
+        }
+        let home = || {
+            std::env::var_os("HOME")
+                .filter(|dir| !dir.is_empty())
+                .map(PathBuf::from)
+        };
+        let dir = if cfg!(target_os = "macos") {
+            home().map(|home| home.join("Library/Application Support/Parameter"))
+        } else if cfg!(windows) {
+            std::env::var_os("APPDATA").map(|dir| PathBuf::from(dir).join("Parameter"))
+        } else {
+            std::env::var_os("XDG_DATA_HOME")
+                .filter(|dir| !dir.is_empty())
+                .map(PathBuf::from)
+                .or_else(|| home().map(|home| home.join(".local/share")))
+                .map(|dir| dir.join("parameter"))
+        };
+        dir.map(Self::at)
+            .ok_or_else(|| err("there is no home folder to keep the log in. Set PARAMETER_HOME"))
+    }
+
+    /// A home in `dir`, as a test or a self-check uses.
+    pub fn at(dir: impl Into<PathBuf>) -> Self {
+        Self { dir: dir.into() }
+    }
+
+    pub fn dir(&self) -> &Path {
+        &self.dir
+    }
+
+    /// The log's folder: `PARAMETER_LOG` when it is set, then the config
+    /// file's `log`, and otherwise `log/` in this home. A leading `~/` in the
+    /// config file is the user's home folder.
+    pub fn log_dir(&self) -> Result<PathBuf, Error> {
+        if let Some(dir) = std::env::var_os("PARAMETER_LOG").filter(|dir| !dir.is_empty()) {
+            return Ok(PathBuf::from(dir));
+        }
+        let path = self.dir.join(CONFIG);
+        if path.is_file() {
+            let text = fs::read_to_string(&path).map_err(|error| err(format!("{}: {error}", path.display())))?;
+            let config: Config =
+                toml::from_str(&text).map_err(|error| err(format!("{}: {}", path.display(), error.message())))?;
+            if let Some(log) = config.log {
+                return Ok(match (log.strip_prefix("~/"), std::env::var_os("HOME")) {
+                    (Some(rest), Some(home)) => PathBuf::from(home).join(rest),
+                    _ => PathBuf::from(log),
+                });
+            }
+        }
+        Ok(self.dir.join("log"))
+    }
+
+    /// This device's id: random, made the first time it is asked for, and
+    /// kept in this home, which is not synced, so each device keeps its own.
+    pub fn device(&self) -> Result<String, Error> {
+        let path = self.dir.join("device");
+        if let Ok(text) = fs::read_to_string(&path) {
+            let id = text.trim();
+            if valid_name(id) {
+                return Ok(id.to_string());
+            }
+        }
+        let id = uuid::Uuid::new_v4().simple().to_string()[..12].to_string();
+        fs::create_dir_all(&self.dir).map_err(|error| err(format!("{}: {error}", self.dir.display())))?;
+        fs::write(&path, format!("{id}\n")).map_err(|error| err(format!("{}: {error}", path.display())))?;
+        Ok(id)
+    }
+}
+
+/// A device id or a session id: 4 to 32 lowercase letters and digits, so it
+/// is safe in a file name everywhere.
+fn valid_name(id: &str) -> bool {
+    (4..=32).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
+}
+
+/// Adds answers to the log, in a file of its own.
+///
+/// A writer is one session of one player: it names its file when it starts,
+/// `<device>-<year>-<month>-<session>.jsonl`, and no other writer ever adds
+/// to it. When the month changes it starts another, so a file from a past
+/// month never changes again. Nothing is locked.
+#[derive(Debug)]
+pub struct Writer {
+    dir: PathBuf,
+    device: String,
+    session: String,
+    player: String,
+    /// The file being added to, and the month it is for.
+    file: Mutex<Option<((i64, u32), File)>>,
+}
+
+impl Writer {
+    /// A writer for `player`, a short name such as `para`, on `device`.
+    pub fn new(dir: impl Into<PathBuf>, device: &str, player: &str) -> Result<Self, Error> {
+        if !valid_name(device) {
             return Err(err(format!(
-                "attempt log line {} has a score of {}, and a score is from 0 to 1",
-                index + 1,
-                attempt.score
+                "`{device}` is not a device id: 4 to 32 lowercase letters and digits"
             )));
         }
-        if attempt
-            .duration
-            .is_some_and(|seconds| seconds.is_nan() || seconds < 0.0)
-        {
-            return Err(err(format!("attempt log line {} has a negative duration", index + 1)));
+        Ok(Self {
+            dir: dir.into(),
+            device: device.to_string(),
+            // Random, and long enough that two sessions never meet.
+            session: uuid::Uuid::new_v4().simple().to_string()[..16].to_string(),
+            player: player.to_string(),
+            file: Mutex::new(None),
+        })
+    }
+
+    /// Add an answer. Its `id` and `player` are filled in here when they are
+    /// empty. Returns the answer as it was written.
+    pub fn answer(&self, mut answer: Answer) -> Result<Answer, Error> {
+        if answer.id.is_empty() {
+            answer.id = new_id();
         }
-        attempts.push(attempt);
+        if answer.player.is_none() {
+            answer.player = Some(self.player.clone());
+        }
+        answer.check().map_err(err)?;
+        self.append(&serde_json::to_string(&answer).map_err(|error| err(error.to_string()))?)?;
+        Ok(answer)
     }
-    Ok(attempts)
+
+    /// Take back the answer with id `answer`.
+    pub fn retract(&self, answer: &str, at: u64) -> Result<(), Error> {
+        let line = Retraction {
+            id: new_id(),
+            at,
+            retracts: answer.to_string(),
+            player: Some(self.player.clone()),
+        };
+        self.append(&serde_json::to_string(&line).map_err(|error| err(error.to_string()))?)
+    }
+
+    /// The file this writer adds to this month.
+    pub fn path(&self) -> PathBuf {
+        self.path_for(year_month(now()))
+    }
+
+    fn path_for(&self, (year, month): (i64, u32)) -> PathBuf {
+        self.dir
+            .join(format!("{}-{year:04}-{month:02}-{}.jsonl", self.device, self.session))
+    }
+
+    /// Add one line, whole, and wait until it is on disk.
+    fn append(&self, line: &str) -> Result<(), Error> {
+        let month = year_month(now());
+        let mut open = self.file.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        if open.as_ref().is_none_or(|(at, _)| *at != month) {
+            fs::create_dir_all(&self.dir).map_err(|error| err(format!("{}: {error}", self.dir.display())))?;
+            let path = self.path_for(month);
+            let file = OpenOptions::new()
+                .append(true)
+                .create(true)
+                .open(&path)
+                .map_err(|error| err(format!("{}: {error}", path.display())))?;
+            *open = Some((month, file));
+        }
+        let Some((_, file)) = open.as_mut() else {
+            return Err(err("the log file is not open"));
+        };
+        let mut text = String::with_capacity(line.len() + 1);
+        text.push_str(line);
+        text.push('\n');
+        file.write_all(text.as_bytes())
+            .and_then(|()| file.sync_data())
+            .map_err(|error| err(format!("{}: {error}", self.path_for(month).display())))
+    }
 }
 
-/// Add one line to the log, and wait until it is on disk.
-pub fn append(path: &Path, attempt: &Attempt) -> Result<(), Error> {
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(|error| err(error.to_string()))?;
-    }
-    let mut file = OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(path)
-        .map_err(|error| err(error.to_string()))?;
-    let encoded = serde_json::to_string(attempt).map_err(|error| err(error.to_string()))?;
-    writeln!(file, "{encoded}").map_err(|error| err(error.to_string()))?;
-    file.sync_all().map_err(|error| err(error.to_string()))?;
-    Ok(())
+/// A new answer's id: a UUIDv7, which sorts by time.
+pub fn new_id() -> String {
+    uuid::Uuid::now_v7().to_string()
 }
 
-/// The log's attempts, each joined to the questions it is about in the course
-/// as it is now. A line can join several questions, when its topic was
-/// split, and none, when its topic is gone; it stays in the file either way.
-pub fn join(course: &Course, attempts: Vec<Attempt>) -> Vec<Attempt> {
+fn now() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs())
+}
+
+/// The UTC year and month of a Unix time.
+fn year_month(secs: u64) -> (i64, u32) {
+    // Howard Hinnant's days-to-civil.
+    let days = (secs / 86_400) as i64 + 719_468;
+    let era = days.div_euclid(146_097);
+    let day = days.rem_euclid(146_097);
+    let year_of_era = (day - day / 1_460 + day / 36_524 - day / 146_096) / 365;
+    let day_of_year = day - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
+    let mp = (5 * day_of_year + 2) / 153;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
+    let year = year_of_era + era * 400 + i64::from(month <= 2);
+    (year, month)
+}
+
+/// A line of the log that was not read, and why. It stays in its file.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Problem {
+    pub file: String,
+    pub line: usize,
+    pub message: String,
+}
+
+/// The log, read and merged. Refreshing it reads only what was added since.
+#[derive(Debug, Default)]
+pub struct Log {
+    dir: PathBuf,
+    /// For each file, how far it has been read, and how many lines.
+    read: BTreeMap<String, (u64, usize)>,
+    answers: BTreeMap<String, Answer>,
+    retracted: BTreeSet<String>,
+    problems: Vec<Problem>,
+}
+
+impl Log {
+    /// Read the log in `dir`. A folder that is not there is an empty log.
+    pub fn open(dir: impl Into<PathBuf>) -> Result<Self, Error> {
+        let mut log = Self {
+            dir: dir.into(),
+            ..Self::default()
+        };
+        log.refresh()?;
+        Ok(log)
+    }
+
+    /// Read what was added since the log was last read, by this player or
+    /// any other. Returns whether an answer came or went. A file that got
+    /// shorter, or went away, was rewritten, so the whole log is read again.
+    pub fn refresh(&mut self) -> Result<bool, Error> {
+        let mut files: Vec<(String, PathBuf)> = match fs::read_dir(&self.dir) {
+            Ok(entries) => entries
+                .flatten()
+                .map(|entry| entry.path())
+                .filter(|path| path.is_file() && path.extension().is_some_and(|ext| ext == "jsonl"))
+                .filter_map(|path| Some((path.file_name()?.to_str()?.to_string(), path)))
+                .collect(),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Vec::new(),
+            Err(error) => return Err(err(format!("{}: {error}", self.dir.display()))),
+        };
+        files.sort();
+        let names: BTreeSet<&String> = files.iter().map(|(name, _)| name).collect();
+        let rewritten = self.read.keys().any(|name| !names.contains(name))
+            || files.iter().any(|(name, path)| {
+                let length = fs::metadata(path).map_or(0, |meta| meta.len());
+                self.read.get(name).is_some_and(|(offset, _)| length < *offset)
+            });
+        let before = (self.answers.len(), self.retracted.len());
+        if rewritten {
+            self.read.clear();
+            self.answers.clear();
+            self.retracted.clear();
+            self.problems.clear();
+        }
+        for (name, path) in files {
+            self.read_file(&name, &path)?;
+        }
+        Ok(rewritten || before != (self.answers.len(), self.retracted.len()))
+    }
+
+    fn read_file(&mut self, name: &str, path: &Path) -> Result<(), Error> {
+        let fail = |error: std::io::Error| err(format!("{}: {error}", path.display()));
+        let (offset, mut line_number) = self.read.get(name).copied().unwrap_or((0, 0));
+        let mut file = File::open(path).map_err(fail)?;
+        file.seek(SeekFrom::Start(offset)).map_err(fail)?;
+        let mut bytes = Vec::new();
+        file.read_to_end(&mut bytes).map_err(fail)?;
+        // Only whole lines. A last line with no newline is still being
+        // written, or was cut short by a crash; it is read once it is ended,
+        // and a file a crash cut short is never added to again.
+        let Some(end) = bytes.iter().rposition(|b| *b == b'\n') else {
+            self.read.insert(name.to_string(), (offset, line_number));
+            return Ok(());
+        };
+        let text = String::from_utf8_lossy(&bytes[..=end]);
+        for line in text.lines() {
+            line_number += 1;
+            let line = line.trim();
+            if line.is_empty() {
+                continue;
+            }
+            match read_line(line) {
+                Ok(Parsed::Answer(answer)) => {
+                    // Merging: the same answer in two files, from a sync
+                    // tool's copy, counts once.
+                    self.answers.entry(answer.id.clone()).or_insert(answer);
+                }
+                Ok(Parsed::Retraction(retraction)) => {
+                    self.retracted.insert(retraction.retracts);
+                }
+                Err(message) => self.problems.push(Problem {
+                    file: name.to_string(),
+                    line: line_number,
+                    message,
+                }),
+            }
+        }
+        self.read
+            .insert(name.to_string(), (offset + end as u64 + 1, line_number));
+        Ok(())
+    }
+
+    /// Every answer, once, leaving out the ones taken back, by time and then
+    /// by id.
+    pub fn answers(&self) -> Vec<&Answer> {
+        let mut answers: Vec<&Answer> = self
+            .answers
+            .values()
+            .filter(|answer| !self.retracted.contains(&answer.id))
+            .collect();
+        answers.sort_by(|left, right| left.at.cmp(&right.at).then_with(|| left.id.cmp(&right.id)));
+        answers
+    }
+
+    /// The answers to one course, identified by its source.
+    pub fn course(&self, source: &str) -> Vec<Answer> {
+        self.answers()
+            .into_iter()
+            .filter(|answer| answer.course == source)
+            .cloned()
+            .collect()
+    }
+
+    /// Add an answer this player has just written, so that refreshing does
+    /// not count it as news.
+    pub fn insert(&mut self, answer: Answer) {
+        self.answers.entry(answer.id.clone()).or_insert(answer);
+    }
+
+    /// The lines that were not read.
+    pub fn problems(&self) -> &[Problem] {
+        &self.problems
+    }
+
+    pub fn dir(&self) -> &Path {
+        &self.dir
+    }
+}
+
+enum Parsed {
+    Answer(Answer),
+    Retraction(Retraction),
+}
+
+/// A line as an answer or a retraction, or why it is neither. A field a
+/// reader does not know is left alone, so that a later version can add one.
+fn read_line(line: &str) -> Result<Parsed, String> {
+    let value: serde_json::Value = serde_json::from_str(line).map_err(|_| "it is not JSON".to_string())?;
+    if value.get("retracts").is_some() {
+        let retraction: Retraction =
+            serde_json::from_value(value).map_err(|error| format!("it is not a retraction: {error}"))?;
+        return Ok(Parsed::Retraction(retraction));
+    }
+    let answer: Answer = serde_json::from_value(value).map_err(|error| format!("it is not an answer: {error}"))?;
+    answer.check()?;
+    Ok(Parsed::Answer(answer))
+}
+
+/// A course's answers, each joined to the questions it is about in the course
+/// as it is now. An answer can join several questions, when its topic was
+/// split, and none, when its topic is gone; it stays in the log either way.
+pub fn join(course: &Course, answers: Vec<Answer>) -> Vec<Answer> {
     let mut joined = Vec::new();
-    for attempt in attempts {
-        for question in resolve(course, &attempt.question) {
-            joined.push(Attempt {
+    for answer in answers {
+        for question in resolve(course, &answer.question) {
+            joined.push(Answer {
                 question,
-                ..attempt.clone()
+                ..answer.clone()
             });
         }
     }
@@ -155,36 +531,185 @@ pub fn resolve(course: &Course, logged: &str) -> Vec<String> {
 mod tests {
     use super::*;
 
-    #[test]
-    fn a_line_reads_back_as_it_was_written() {
-        let path = std::env::temp_dir().join(format!("parameter-log-{}.jsonl", std::process::id()));
-        let _ = fs::remove_file(&path);
-        let attempt = Attempt {
-            at: 1,
-            question: "a/q".into(),
-            score: 0.7,
+    fn scratch(tag: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("parameter-log-{tag}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        dir
+    }
+
+    fn answer(question: &str, at: u64) -> Answer {
+        Answer {
+            id: String::new(),
+            at,
+            course: "example.com/sums".into(),
+            version: None,
+            question: question.into(),
+            score: 1.0,
             passed: true,
-            response: Some("-5".into()),
-            duration: Some(4.5),
-            effort: Some(Effort::Hard),
-        };
-        append(&path, &attempt).unwrap();
-        assert_eq!(read(&path).unwrap(), vec![attempt]);
-        let _ = fs::remove_file(&path);
+            response: None,
+            duration: Some(2.5),
+            effort: None,
+            player: None,
+        }
     }
 
     #[test]
-    fn a_line_outside_the_rules_is_refused() {
-        let path = std::env::temp_dir().join(format!("parameter-log-bad-{}.jsonl", std::process::id()));
-        for line in [
-            r#"{"at":1,"question":"a/q","score":1.5,"passed":true}"#,
-            r#"{"at":1,"question":"a/q","score":1,"passed":true,"duration":-1}"#,
-            r#"{"at":1,"question":"a/q","score":1,"passed":true,"effort":"medium"}"#,
-            r#"{"at":1,"question":"a/q","score":1}"#,
-        ] {
-            fs::write(&path, format!("{line}\n")).unwrap();
-            assert!(read(&path).is_err(), "{line}");
+    fn an_answer_reads_back_as_it_was_written() {
+        let dir = scratch("roundtrip");
+        let writer = Writer::new(&dir, "laptop1", "test").unwrap();
+        let written = writer.answer(answer("a/q", 1)).unwrap();
+        assert_eq!(written.id.len(), 36);
+        assert_eq!(written.player.as_deref(), Some("test"));
+        assert_eq!(Log::open(&dir).unwrap().answers(), vec![&written]);
+        assert!(
+            writer
+                .path()
+                .file_name()
+                .unwrap()
+                .to_str()
+                .unwrap()
+                .starts_with("laptop1-")
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn two_sessions_on_one_device_never_share_a_file() {
+        let dir = scratch("sessions");
+        let one = Writer::new(&dir, "laptop1", "para").unwrap();
+        let two = Writer::new(&dir, "laptop1", "para").unwrap();
+        assert_ne!(one.path(), two.path());
+        one.answer(answer("a/q", 1)).unwrap();
+        two.answer(answer("a/q", 2)).unwrap();
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), 2);
+        assert_eq!(Log::open(&dir).unwrap().answers().len(), 2);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn devices_merge_and_a_copy_counts_once() {
+        let dir = scratch("merge");
+        let laptop = Writer::new(&dir, "laptop1", "test").unwrap();
+        let phone = Writer::new(&dir, "phone1", "test").unwrap();
+        let first = laptop.answer(answer("a/q", 10)).unwrap();
+        let second = phone.answer(answer("a/q", 5)).unwrap();
+        // A sync tool's conflicted copy of the laptop's file.
+        fs::copy(laptop.path(), dir.join("laptop1 (conflicted copy).jsonl")).unwrap();
+        let log = Log::open(&dir).unwrap();
+        assert_eq!(log.answers(), vec![&second, &first]);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_retraction_takes_an_answer_back_wherever_it_is() {
+        let dir = scratch("retract");
+        let laptop = Writer::new(&dir, "laptop1", "test").unwrap();
+        let phone = Writer::new(&dir, "phone1", "test").unwrap();
+        let wrong = laptop.answer(answer("a/q", 10)).unwrap();
+        phone.retract(&wrong.id, 11).unwrap();
+        assert!(Log::open(&dir).unwrap().answers().is_empty());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn refreshing_reads_only_what_another_player_added() {
+        let dir = scratch("refresh");
+        let one = Writer::new(&dir, "laptop1", "one").unwrap();
+        let two = Writer::new(&dir, "laptop1", "two").unwrap();
+        let mut log = Log::open(&dir).unwrap();
+        let mine = one.answer(answer("a/q", 1)).unwrap();
+        log.insert(mine.clone());
+        assert!(!log.refresh().unwrap(), "its own answer is not news");
+        let theirs = two.answer(answer("a/r", 2)).unwrap();
+        assert!(log.refresh().unwrap());
+        assert_eq!(log.answers(), vec![&mine, &theirs]);
+        assert!(!log.refresh().unwrap());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_line_cut_short_is_left_until_it_is_ended() {
+        let dir = scratch("torn");
+        let writer = Writer::new(&dir, "laptop1", "test").unwrap();
+        let first = writer.answer(answer("a/q", 1)).unwrap();
+        let mut file = OpenOptions::new().append(true).open(writer.path()).unwrap();
+        file.write_all(br#"{"id":"cut","at":2,"cou"#).unwrap();
+        let log = Log::open(&dir).unwrap();
+        assert_eq!(log.answers(), vec![&first]);
+        assert!(log.problems().is_empty());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn many_writers_at_once_lose_no_line() {
+        let dir = scratch("many");
+        let threads: Vec<_> = (0..8)
+            .map(|n| {
+                let dir = dir.clone();
+                std::thread::spawn(move || {
+                    let writer = Writer::new(&dir, "laptop1", &format!("p{n}")).unwrap();
+                    for at in 0..50 {
+                        writer.answer(answer("a/q", at)).unwrap();
+                    }
+                })
+            })
+            .collect();
+        for thread in threads {
+            thread.join().unwrap();
         }
-        let _ = fs::remove_file(&path);
+        let log = Log::open(&dir).unwrap();
+        assert_eq!(log.answers().len(), 400);
+        assert!(log.problems().is_empty(), "{:?}", log.problems());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_bad_line_is_skipped_and_reported_and_an_unknown_field_is_not_bad() {
+        let dir = scratch("bad");
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(
+            dir.join("x1234-2026-01-abcd.jsonl"),
+            [
+                r#"{"id":"a","at":1,"course":"c","question":"a/q","score":1.5,"passed":true}"#,
+                r#"{"id":"b","at":1,"course":"c","question":"a/q","score":1,"passed":true,"effort":"medium"}"#,
+                r#"{"id":"c","at":1,"question":"a/q","score":1,"passed":true}"#,
+                "not json",
+                r#"{"id":"d","at":1,"course":"c","question":"a/q","score":1,"passed":true,"later":"field"}"#,
+                "",
+            ]
+            .join("\n"),
+        )
+        .unwrap();
+        let log = Log::open(&dir).unwrap();
+        assert_eq!(log.answers().len(), 1);
+        assert_eq!(
+            log.problems().iter().map(|p| p.line).collect::<Vec<_>>(),
+            vec![1, 2, 3, 4]
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_month_is_utc() {
+        assert_eq!(year_month(0), (1970, 1));
+        assert_eq!(year_month(1_765_400_000), (2025, 12));
+        assert_eq!(year_month(1_709_251_199), (2024, 2));
+        assert_eq!(year_month(1_709_251_200), (2024, 3));
+    }
+
+    #[test]
+    fn home_finds_the_log_and_keeps_a_device_id() {
+        let dir = scratch("home");
+        let home = Home::at(&dir);
+        if std::env::var_os("PARAMETER_LOG").is_none() {
+            assert_eq!(home.log_dir().unwrap(), dir.join("log"));
+            fs::create_dir_all(&dir).unwrap();
+            fs::write(dir.join(CONFIG), "log = \"/elsewhere/log\"\n").unwrap();
+            assert_eq!(home.log_dir().unwrap(), PathBuf::from("/elsewhere/log"));
+        }
+        let device = home.device().unwrap();
+        assert!(valid_name(&device));
+        assert_eq!(home.device().unwrap(), device);
+        let _ = fs::remove_dir_all(&dir);
     }
 }

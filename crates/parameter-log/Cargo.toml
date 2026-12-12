@@ -1,6 +1,6 @@
 [package]
 name = "parameter-log"
-description = "The attempt log: a learner's record of answers, read and joined to a course"
+description = "The log: every answer a learner has given, shared by every player, read, merged, and joined to a course"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,6 +9,8 @@ license.workspace = true
 parameter-course.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+toml.workspace = true
+uuid.workspace = true
 
 [lints]
 workspace = true

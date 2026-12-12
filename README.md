@@ -8,7 +8,7 @@ This repository is the standard and its reference tools. [Para](https://github.c
 
 - [The course format](docs/src/content/docs/spec/course-format.md): the folder, the manifest, topics and questions, `requires`, what a check observes, the body's dialect, links, the lock file, and what is an error.
 - [The Player API](docs/src/content/docs/spec/player-api.md): the `parameter` module a course imports, and what every player provides.
-- [The attempt log](docs/src/content/docs/spec/attempt-log.md): a learner's record, and how it joins a course as it is now.
+- [The log](docs/src/content/docs/spec/log.md): every answer a learner has given, in every course, shared by every player, and how it joins a course as it is now.
 - [The conformance suite](conformance/README.md): cases any implementation can run.
 
 How a player chooses the next question, and everything else about how it looks and behaves, is its own.
@@ -57,7 +57,7 @@ Rendering lessons needs Node 20 or later; the command builds everything else its
 | --- | --- |
 | `parameter-course` | Reads and checks a course. Light: no JavaScript compiler. |
 | `parameter-compiler` | The builder: compiles a course's lessons with Sätteri and its components with oxc, and links them into modules a page can load. |
-| `parameter-log` | Reads a learner's attempt log and joins it to a course as it is now. |
+| `parameter-log` | Finds a learner's log, writes answers to it, merges its files, and joins a course's answers to the course as it is now. |
 | `parameter-cli` | The `parameter` command. |
 
 ## Checks

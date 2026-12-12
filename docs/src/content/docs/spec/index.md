@@ -9,7 +9,7 @@ Parameter is a set of formats first and a set of programs second. Courses and le
 | --- | --- | --- |
 | [Course format](/spec/course-format/) | The folder, `parameter.toml`, topics and questions, `requires`, the result each check gives an answer, links, and what is an error. | An author and every tool that reads a course |
 | [Player API](/spec/player-api/) | What a player gives a course: the `parameter` module, React, how a body is shown and styled. A player loads a course from its source. | A course's components and every player |
-| [Attempt log](/spec/attempt-log/) | The record of a learner's answers, how it is read, and how a line is joined to a course that has changed. | Every study tool |
+| [Log](/spec/log/) | The record of a learner's answers, how it is read, and how a line is joined to a course that has changed. | Every study tool |
 
 ## What is not specified
 
@@ -26,7 +26,7 @@ Nor is how a player looks, beyond the [styling it promises a course](/spec/playe
 | `conformance/course/valid/` | a course, and an `expected.json` of what it holds | it loads the course with no error, and finds the same topics, questions, order, and history |
 | `conformance/course/invalid/` | a course with one mistake, and the file the error is in | it refuses the course, with an error in that file |
 | `conformance/grading.json` | a check, an answer, and the result | it grades the answer the same way |
-| `conformance/log/` | a course, an `attempts.jsonl`, and the attempts once read and joined | it reads and joins the log the same way |
+| `conformance/log/` | a course, a log folder, and the course's answers once read, merged, and joined | it reads, merges, and joins the log the same way, and skips the same lines |
 | `conformance/compile/` | a body, and whether it compiles | it compiles the body, or refuses it, as the case says |
 | `conformance/build/` | a course whose components import other files, and where it fails, if it does | it builds the course, every import followed, or reports an error in that file |
 
@@ -38,7 +38,7 @@ The Player API needs a player to test, so its cases are a course, `conformance/p
 
 ## Versions
 
-Parameter has one version, for the standard and for its tools together: the course format, the Player API, the attempt log, the `parameter` command, the Rust crates, and `@parameter-org/types` are all released as one, with one tag, such as `v0.1.0`. This is Parameter 0.1.
+Parameter has one version, for the standard and for its tools together: the course format, the Player API, the log, the `parameter` command, the Rust crates, and `@parameter-org/types` are all released as one, with one tag, such as `v0.1.0`. This is Parameter 0.1.
 
 A course says which version it is written for in `parameter.toml`, as a major and a minor version: `parameter = "0.1"`. That is the oldest version that reads it, as `go 1.22` is in a Go module. A tool reads a course for its own major version and its own minor version or an older one.
 

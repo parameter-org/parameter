@@ -1,31 +1,41 @@
 {
   "about": "A question inside a group is joined by its whole name, a question that is gone counts for its topic's first question, and a line whose topic is not in the course, under an old name or no name, is left out.",
-  "course": "course",
-  "log": "attempts.jsonl",
-  "attempts": [
+  "answers": [
     {
       "at": 1,
+      "course": "example.com/sums",
+      "id": "j01",
+      "passed": true,
       "question": "sums/one",
-      "score": 1,
-      "passed": true
+      "score": 1.0
     },
     {
       "at": 3,
+      "course": "example.com/sums",
+      "id": "j03",
+      "passed": false,
       "question": "sums/harder/carry",
-      "score": 0.5,
-      "passed": false
+      "score": 0.5
     },
     {
       "at": 4,
+      "course": "example.com/sums",
+      "id": "j04",
+      "passed": false,
       "question": "sums/one",
-      "score": 0,
-      "passed": false
+      "score": 0.0
     },
     {
       "at": 6,
+      "course": "example.com/sums",
+      "id": "j06",
+      "passed": true,
       "question": "late/q",
-      "score": 1,
-      "passed": true
+      "score": 1.0
     }
-  ]
+  ],
+  "course": "course",
+  "log": "log",
+  "skipped": 0,
+  "source": "example.com/sums"
 }

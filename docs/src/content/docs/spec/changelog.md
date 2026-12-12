@@ -1,12 +1,12 @@
 ---
 title: Changelog
-description: What each version of Parameter changed - the course format, the Player API, the attempt log, and the tools - and how to move a course to it.
+description: What each version of Parameter changed - the course format, the Player API, the log, and the tools - and how to move a course to it.
 ---
 
 Parameter has [one version](/spec/#versions) for the standard and its tools. Each release is a tag, `v<version>`, on the [repository](https://github.com/parameter-org/parameter). While Parameter is in development, changes go into 0.1.0, and its release is cut again.
 
 ## 0.1.0
 
-The first release, in development. It holds the [course format](/spec/course-format/), the [Player API](/spec/player-api/), the [attempt log](/spec/attempt-log/), the `parameter` command, the Rust crates, and `@parameter-org/types`, under the MIT and Apache 2.0 licences. The `parameter` command is all Rust and runs no course code. A Markdown image of a course file is an import of the file. The conformance suite has course, grading, log, compile, and build cases, and a course that checks a player against the Player API.
+The first release, in development. It holds the [course format](/spec/course-format/), the [Player API](/spec/player-api/), the [log](/spec/log/), the `parameter` command, the Rust crates, and `@parameter-org/types`, under the MIT and Apache 2.0 licences. The [log](/spec/log/) is one per person, a folder of JSONL files every player shares: each player session writes a file of its own, and readers merge them. The `parameter` command is all Rust and runs no course code. A Markdown image of a course file is an import of the file. The conformance suite has course, grading, log, compile, and build cases, and a course that checks a player against the Player API.
 
 A course says `parameter = "0.1"` in `parameter.toml`. Before this release, drafts of the specifications had numbers of their own, and a course said `format = 7`. To move such a course, replace that line with `parameter = "0.1"`; nothing else changed.

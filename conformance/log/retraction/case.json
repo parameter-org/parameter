@@ -1,0 +1,17 @@
+{
+  "about": "A retraction takes back an earlier answer, in any file, written before or after it. The retracted answer stays in its file.",
+  "answers": [
+    {
+      "at": 10,
+      "course": "example.com/sums",
+      "id": "t01",
+      "passed": true,
+      "question": "sums/one",
+      "score": 1.0
+    }
+  ],
+  "course": "course",
+  "log": "log",
+  "skipped": 0,
+  "source": "example.com/sums"
+}

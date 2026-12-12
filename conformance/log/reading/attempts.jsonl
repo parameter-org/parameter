@@ -1,5 +1,0 @@
-{"at": 20, "question": "sums/one", "score": 1, "passed": true, "player": "another"}
-
-{"at": 10, "question": "late/q", "score": 0, "passed": false, "response": "7", "duration": 4.5}
-{"at": 20, "question": "late/q", "score": 0.7, "passed": true, "effort": "hard"}
-{"at": 30, "question": "sums/one", "score": 1, "passed": true}

@@ -1,12 +1,12 @@
 # Parameter
 
-The Parameter standard, and the tools for it: the course format, the attempt log, and the player API, with the `parameter` command, the Rust crates that implement them, and a conformance suite. This file is the map for anyone, person or agent, about to change the repository.
+The Parameter standard, and the tools for it: the course format, the log, and the player API, with the `parameter` command, the Rust crates that implement them, and a conformance suite. This file is the map for anyone, person or agent, about to change the repository.
 
 ## The standard and its players
 
 This repository is the standard and its reference tools. A player, the program that shows a course to a learner, is built on it in a repository of its own. [Para](https://github.com/parameter-org/para), a desktop app, is one. It depends on the crates here, pinned to a version, and nothing here depends on it.
 
-- **What belongs here** is what has to be the same in every player: the course format, the attempt log and how it joins a course, the player API, and the tools for authors. `parameter-course` reads and checks a course, `parameter-compiler` builds it, `parameter-log` reads and joins a log, and `parameter-cli` is the command.
+- **What belongs here** is what has to be the same in every player: the course format, the log and how it joins a course, the player API, and the tools for authors. `parameter-course` reads and checks a course, `parameter-compiler` builds it, `parameter-log` reads and joins a log, and `parameter-cli` is the command.
 - **What does not** is a player's own choice: a scheduler, a window, keys, layout, or settings. If a change seems to need one, it belongs in a player.
 
 `parameter-course` has no dependency on `parameter-compiler`, so reading a course never compiles oxc. Keep it that way. None of the crates knows about a page or TypeScript: a player keeps its own copies of the values it sends its page.
@@ -24,7 +24,7 @@ This repository is the standard and its reference tools. A player, the program t
 | `crates/parameter-course/src/sources.rs` | Every MDX file a course has to compile. |
 | `crates/parameter-course/src/validate.rs`, `graph.rs` | The one pass over a folder, and the check of the edges between topics. |
 | `crates/parameter-course/src/course.rs` | `Course::load`: the loaded course a player takes. |
-| `crates/parameter-log` | The attempt log: a line, reading and appending, and joining a line to the course as it is now, through `parameter.lock`. |
+| `crates/parameter-log` | The log: finding its folder (`Home`), writing a session's file (`Writer`), reading and merging every file (`Log`), and joining a course's answers to the course as it is now, through `parameter.lock`. |
 | `crates/parameter-course/src/check.rs` | What each check observes: the result of an answer, a score and whether it passed the question's `pass` mark, and the learner's `Effort`. |
 | `crates/parameter-compiler` | The builder: compiling lessons and prompts with Sätteri's MDX compiler (`mdx.rs`, with Parameter's link rule), compiling components with oxc, and linking every import. The only crate that depends on oxc or Sätteri. There is no built form of a course: a player loads the source. |
 | `crates/parameter-cli` | The `parameter` binary: `init`, `check`, `lock`, `list`, one file each, with `select.rs` for which courses a command works on, and `types.rs` for `tsc`. `lock.rs` records moved topics and fixes the `requires` that named them. The package is `parameter-cli` and the binary is `parameter`. Install it with `cargo install --path crates/parameter-cli`, or run it as `cargo run -p parameter-cli -- <command>`. |
@@ -48,7 +48,7 @@ The rules that other programs depend on are in three specifications, under `docs
 | --- | --- | --- |
 | The folder, `parameter.toml`, where a course comes from, names, order, headers, `requires`, results and grading, links, `parameter.lock`, every error and warning | `spec/course-format.md` | `manifest.rs`, `source.rs`, `parse.rs`, `files.rs`, `validate.rs`, `graph.rs`, `history.rs`, `check.rs`, `parameter-compiler/src/mdx.rs` |
 | The `parameter` module, what a player provides, loading a course from its source, showing and styling a body | `spec/player-api.md` | `packages/types/index.d.ts` |
-| The attempt log: a line, reading, joining a line to the course | `spec/attempt-log.md` | `parameter-log` |
+| The log: where it is, its files, an answer, retractions, reading and merging, joining an answer to the course | `spec/log.md` | `parameter-log` |
 | Every command and flag of `parameter`, its output, and its exit status | `course/cli.md` | `parameter-cli` |
 | How a course is built | `course/builder.md` | `parameter-compiler` |
 | Anything that is not built | `limits.md` | |
@@ -76,9 +76,9 @@ A change that a player has to follow, such as a new field or a new rule, is chec
 ## Decisions already made
 
 - **The standard and its players are separate repositories, one direction.** Decided on 2026-12-11: players such as Para depend on the crates here, pinned to a version, and nothing here depends on a player. `parameter-course` does not depend on `fsrs`.
-- **Four crates.** `parameter-course` is the model and stays light. `parameter-compiler` holds everything that needs oxc. `parameter-log` is the attempt log. `parameter-cli` is the binary, so command-line dependencies never reach a library. None of them generates TypeScript or knows of a page: a player owns its own types.
+- **Four crates.** `parameter-course` is the model and stays light. `parameter-compiler` holds everything that needs oxc. `parameter-log` is the log. `parameter-cli` is the binary, so command-line dependencies never reach a library. None of them generates TypeScript or knows of a page: a player owns its own types.
 - **The workspace sets the version, edition, licence, shared dependencies, and lints** in the root `Cargo.toml`. A crate takes them with `.workspace = true`. A crate's folder has the crate's name.
-- **The formats are the product, and the programs are one implementation of them.** The course format, the player API, and the attempt log are specified and versioned. The scheduler is not part of the standard. A question reports a **result**, a score from 0 to 1 and whether it reached the question's `pass` mark, and never a memory model's grade: a player's scheduler, such as Para's, turns a result into a grade itself. `requires` is a fact about content: a player does not teach a topic before what it requires, and anything else it does with the graph is its own.
+- **The formats are the product, and the programs are one implementation of them.** The course format, the player API, and the log are specified and versioned. The scheduler is not part of the standard. A question reports a **result**, a score from 0 to 1 and whether it reached the question's `pass` mark, and never a memory model's grade: a player's scheduler, such as Para's, turns a result into a grade itself. `requires` is a fact about content: a player does not teach a topic before what it requires, and anything else it does with the graph is its own.
 - **No backward compatibility for old courses.** The format is `7`. Change it without a migration.
 - **Course code is fully trusted.** There is no sandbox, on purpose.
 - **Headers are TOML.**
@@ -96,6 +96,7 @@ A change that a player has to follow, such as a new field or a new rule, is chec
 - **Conformance has three kinds of case beyond courses, grading, and logs.** `compile/` (a body compiles or not), `build/` (a course with components builds, or fails in a named file), and `player/`, a course a player opens, whose cards check the Player API and say pass or fail. All but `player/` run in `cargo test`; CI checks `player/` stays a valid course.
 - **Licence: MIT OR Apache-2.0**, for code and specifications. Courses are their authors' to license.
 - **While in development, everything stays at 0.1.0.** Changes go into the 0.1.0 changelog entry and the `v0.1.0` release is cut again (delete the release and tag, tag the new commit). Decided on 2026-12-11; nobody depends on it yet. Move to 0.2.0 once someone does.
+- **One log per person, a folder of JSONL files, shared by every player.** Decided on 2026-12-11. Each writer (one player session on one device) appends to a file it named itself, `<device>-<yyyy>-<mm>-<session>.jsonl`, so nothing is locked (Maildir's lesson) and sync tools only copy files; readers merge every file, keep each `id` once, apply retractions, and skip bad lines instead of refusing the log (journalctl's lesson). It holds answers only, no course content. A player may keep a database as a cache, never as the truth. Do not add file locking or a required server.
 - **The newest stable Rust is fine.**
 - **A course relies on the `--parameter-*` variables and on how plain elements look, and on no class name of any player.** Keep the variables. Do not use a player's class in an example course.
 - **The course folder is only source.** No tool and no player writes into it, except `parameter init` and `parameter lock`, which an author runs.

@@ -1,6 +1,8 @@
 {
   "about": "A log with no lines is empty.",
+  "answers": [],
   "course": "course",
-  "log": "attempts.jsonl",
-  "attempts": []
+  "log": "log",
+  "skipped": 0,
+  "source": "example.com/sums"
 }

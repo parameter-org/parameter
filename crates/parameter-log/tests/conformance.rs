@@ -1,40 +1,57 @@
-//! The conformance suite in `conformance/log`: a log is read and joined to
-//! its course as the attempt log says.
+//! The conformance suite in `conformance/log`: a log folder is read, merged,
+//! and joined to its course as the log's specification says.
+//!
+//! `PARAMETER_BLESS=1 cargo test -p parameter-log --test conformance` writes
+//! each case's `answers` and `skipped`. Read what it wrote against the
+//! specification before committing it.
 
 use std::fs;
 use std::path::PathBuf;
 
 use parameter_course::Course;
+use parameter_log::Log;
 use serde_json::{Value, json};
 
 #[test]
-fn a_log_is_read_and_joined_as_the_specification_says() {
+fn a_log_is_read_merged_and_joined_as_the_specification_says() {
     let folder = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../conformance/log");
+    let bless = std::env::var_os("PARAMETER_BLESS").is_some();
     let mut seen = 0;
-    for entry in fs::read_dir(&folder).unwrap().flatten() {
-        let dir = entry.path();
+    let mut names: Vec<_> = fs::read_dir(&folder)
+        .unwrap()
+        .flatten()
+        .map(|entry| entry.path())
+        .collect();
+    names.sort();
+    for dir in names {
         let Ok(text) = fs::read_to_string(dir.join("case.json")) else {
             continue;
         };
-        let case: Value = serde_json::from_str(&text).unwrap();
+        let mut case: Value = serde_json::from_str(&text).unwrap();
         let course = Course::load(&dir.join(case["course"].as_str().unwrap()))
             .0
             .unwrap_or_else(|| panic!("{} does not load", dir.display()));
-        let read = parameter_log::read(&dir.join(case["log"].as_str().unwrap()));
-        if case["error"] == json!(true) {
-            assert!(read.is_err(), "{}: the log was read", dir.display());
+        let log = Log::open(dir.join(case["log"].as_str().unwrap()))
+            .unwrap_or_else(|error| panic!("{}: {error}", dir.display()));
+        let answers = parameter_log::join(&course, log.course(case["source"].as_str().unwrap()));
+        let got: Vec<Value> = answers.iter().map(|a| serde_json::to_value(a).unwrap()).collect();
+        let skipped = log.problems().len();
+        if bless {
+            case["answers"] = Value::Array(got);
+            case["skipped"] = json!(skipped);
+            fs::write(
+                dir.join("case.json"),
+                serde_json::to_string_pretty(&case).unwrap() + "\n",
+            )
+            .unwrap();
         } else {
-            let attempts = read.unwrap_or_else(|error| panic!("{}: {error}", dir.display()));
-            // In the order the specification gives: by time, then by place in the file.
-            let mut attempts = parameter_log::join(&course, attempts);
-            attempts.sort_by_key(|attempt| attempt.at);
-            let got: Vec<Value> = attempts.iter().map(|a| serde_json::to_value(a).unwrap()).collect();
             assert_eq!(
                 as_floats(Value::Array(got)),
-                as_floats(case["attempts"].clone()),
+                as_floats(case["answers"].clone()),
                 "{}",
                 dir.display()
             );
+            assert_eq!(json!(skipped), case["skipped"], "{}: lines skipped", dir.display());
         }
         seen += 1;
     }

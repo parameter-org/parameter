@@ -1,0 +1,17 @@
+{
+  "about": "One log holds every course. A course's answers are the ones whose `course` is its source; the rest are another course's.",
+  "answers": [
+    {
+      "at": 10,
+      "course": "example.com/sums",
+      "id": "o01",
+      "passed": true,
+      "question": "sums/one",
+      "score": 1.0
+    }
+  ],
+  "course": "course",
+  "log": "log",
+  "skipped": 0,
+  "source": "example.com/sums"
+}

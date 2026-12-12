@@ -1,0 +1,17 @@
+{
+  "about": "Only `.jsonl` files directly in the log folder are read. Other files, and folders, are left alone.",
+  "answers": [
+    {
+      "at": 10,
+      "course": "example.com/sums",
+      "id": "f01",
+      "passed": true,
+      "question": "sums/one",
+      "score": 1.0
+    }
+  ],
+  "course": "course",
+  "log": "log",
+  "skipped": 0,
+  "source": "example.com/sums"
+}

@@ -5,7 +5,7 @@ description: The specification of a course - its folder, its manifest, its topic
 
 This is the specification of a Parameter course, in Parameter 0.1. A course that follows it can be read by any tool for Parameter 0.1, and graded the same way by any player. The guides, [Your first course](/course/first-course/) and the pages beside it, teach the same things by example. Where they differ, this page is right.
 
-What a course's components can import from a player is the [Player API](/spec/player-api/). What a learner's answers leave behind is the [attempt log](/spec/attempt-log/). The [conformance suite](/spec/#conformance) checks an implementation against all three.
+What a course's components can import from a player is the [Player API](/spec/player-api/). What a learner's answers leave behind is the [log](/spec/log/). The [conformance suite](/spec/#conformance) checks an implementation against all three.
 
 ## 1. A course
 
@@ -157,7 +157,7 @@ Every answer to a question ends in a **result**: what the question observed, and
 
 An answer **passed** when its score reached the question's pass mark, `pass`. The author decides how good is good enough, in the question's header, and a tool works out whether an answer passed from the two.
 
-Anything else about an answer is the player's to record, not the question's: how long it took, which a question cannot see, or how hard it felt, which a player can ask the learner. [The attempt log](/spec/attempt-log/#an-attempt) has a place for both.
+Anything else about an answer is the player's to record, not the question's: how long it took, which a question cannot see, or how hard it felt, which a player can ask the learner. [The log](/spec/log/#an-answer) has a place for both.
 
 Each kind of check gives its score this way:
 

@@ -1,28 +1,36 @@
 {
-  "about": "Unknown fields are ignored, optional fields are kept, empty lines are skipped, the last line without a newline is dropped, and attempts are in time order.",
-  "course": "course",
-  "log": "attempts.jsonl",
-  "attempts": [
+  "about": "Unknown fields are ignored, optional fields are kept, empty lines are skipped, a last line without a newline is not read, and answers are in time order, then by id.",
+  "answers": [
     {
       "at": 10,
-      "question": "late/q",
-      "score": 0,
+      "course": "example.com/sums",
+      "duration": 4.5,
+      "id": "r02",
       "passed": false,
-      "response": "7",
-      "duration": 4.5
-    },
-    {
-      "at": 20,
-      "question": "sums/one",
-      "score": 1,
-      "passed": true
-    },
-    {
-      "at": 20,
       "question": "late/q",
-      "score": 0.7,
+      "response": "7",
+      "score": 0.0
+    },
+    {
+      "at": 20,
+      "course": "example.com/sums",
+      "id": "r01",
       "passed": true,
-      "effort": "hard"
+      "question": "sums/one",
+      "score": 1.0
+    },
+    {
+      "at": 20,
+      "course": "example.com/sums",
+      "effort": "hard",
+      "id": "r03",
+      "passed": true,
+      "question": "late/q",
+      "score": 0.7
     }
-  ]
+  ],
+  "course": "course",
+  "log": "log",
+  "skipped": 0,
+  "source": "example.com/sums"
 }

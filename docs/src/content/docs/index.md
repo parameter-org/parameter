@@ -9,7 +9,7 @@ This repository is the standard and its tools. Players are separate programs bui
 
 | | |
 | --- | --- |
-| Specifications | [The course format](/spec/course-format/), [the Player API](/spec/player-api/), [the attempt log](/spec/attempt-log/), and a [conformance suite](/spec/#conformance) |
+| Specifications | [The course format](/spec/course-format/), [the Player API](/spec/player-api/), [the log](/spec/log/), and a [conformance suite](/spec/#conformance) |
 | The command | `parameter`: `init`, `check`, `lock`, `list` |
 | Rust crates | `parameter-course` reads and checks a course. `parameter-compiler` builds it into modules. `parameter-log` reads a learner's log and joins it to a course. `parameter-cli` is the command. |
 | Other code | `packages/types`: `@parameter-org/types`, the Player API in TypeScript. |
@@ -20,13 +20,13 @@ This repository is the standard and its tools. Players are separate programs bui
 The standard is what has to be the same everywhere, so that a course written once works in any player and a learner's history is never trapped in one:
 
 - **The course format:** the folder, the manifest, topics and questions, `requires`, what a check observes, the body's dialect, links, the lock file, and what is an error.
-- **The attempt log:** one line per answered question, and how a line joins a course as it is now.
+- **The log:** every answer a learner has given, in every course, as a folder every player shares, and how an answer joins a course as it is now.
 - **The player API:** the `parameter` module a component imports, and the `--parameter-*` variables a course may style with.
 
 Everything else is a player's to choose: how it chooses the next question, its keys, its layout, and its settings. `requires` is a fact about content, so every player honours it, and what else it does with the graph is its own.
 
 ```
-course folder ──▶ parameter-course ──▶ Course ──▶ a player ◀── parameter-log ◀── attempt log
+course folder ──▶ parameter-course ──▶ Course ──▶ a player ◀── parameter-log ◀── log
                   read, check            │
                                          └──▶ parameter-compiler ──▶ modules a page loads
 ```
@@ -44,6 +44,6 @@ The crates know nothing of a player. `parameter-course` does not depend on `para
 | Draw or ask something Markdown cannot | [Components and media](/course/components/) |
 | Find out why a course will not open | [Checking a course](/course/checking/) |
 | Know how a course becomes modules a page can load | [Builder](/course/builder/) |
-| Read or write a learner's log | [The attempt log](/spec/attempt-log/) |
+| Read or write a learner's log | [The log](/spec/log/) |
 | Write a player of your own | [The Player API](/spec/player-api/) |
 | See what is not built | [Limits and what is next](/limits/) |

@@ -1,0 +1,49 @@
+{
+  "about": "Each device's sessions write files of their own, and a reader merges them all: every answer once, by time and then by id. The same answer in two files, as a sync tool's copy leaves it, counts once.",
+  "answers": [
+    {
+      "at": 5,
+      "course": "example.com/sums",
+      "id": "m05",
+      "passed": true,
+      "question": "sums/one",
+      "score": 1.0
+    },
+    {
+      "at": 10,
+      "course": "example.com/sums",
+      "id": "m01",
+      "passed": true,
+      "question": "sums/one",
+      "score": 1.0
+    },
+    {
+      "at": 20,
+      "course": "example.com/sums",
+      "id": "m02",
+      "passed": true,
+      "question": "late/q",
+      "score": 1.0
+    },
+    {
+      "at": 20,
+      "course": "example.com/sums",
+      "id": "m04",
+      "passed": true,
+      "question": "sums/one",
+      "score": 1.0
+    },
+    {
+      "at": 30,
+      "course": "example.com/sums",
+      "id": "m03",
+      "passed": false,
+      "question": "late/q",
+      "score": 0.0
+    }
+  ],
+  "course": "course",
+  "log": "log",
+  "skipped": 0,
+  "source": "example.com/sums"
+}
