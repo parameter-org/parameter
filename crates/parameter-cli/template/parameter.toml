@@ -1,4 +1,4 @@
 [course]
-title = "{{title}}"
+title = {{title_toml}}
 description = ""
 parameter = "{{parameter}}"

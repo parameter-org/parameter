@@ -283,8 +283,9 @@ impl Pass<'_> {
                 format!("this folder is topic `{name}`. A question is a folder of its own inside the topic"),
             );
         }
-        match fs::read_to_string(self.root.join(&record)) {
-            Ok(text) => match load_topic(name, &text) {
+        let mdx = fs::read_to_string(self.root.join(&record)).map(|text| crate::mdx::Mdx::parse(&text));
+        match mdx {
+            Ok(mdx) => match load_topic(name, &mdx) {
                 Ok(mut topic) => {
                     topic.dir = dir.to_string();
                     if let Some(outline) = self.files.outline.get_mut(name) {
@@ -299,7 +300,6 @@ impl Pass<'_> {
                             format!("topic `{name}` has no lesson below its header"),
                         );
                     }
-                    let mdx = crate::mdx::Mdx::parse(&text);
                     self.check_references(dir, mdx.references(), &record);
                     // A lesson asks nothing, so it has no question of its own.
                     if let Some(element) = mdx.imported_elements().into_iter().next() {

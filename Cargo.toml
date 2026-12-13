@@ -15,6 +15,7 @@ license = "MIT OR Apache-2.0"
 parameter-course = { path = "crates/parameter-course" }
 parameter-compiler = { path = "crates/parameter-compiler" }
 
+lightningcss = { version = "1.0.0-alpha.72", default-features = false, features = ["visitor"] }
 mime_guess = "2.0.5"
 # oxc is at the version Sätteri's MDX compiler uses, so the builder and it
 # share one copy. Move them together.

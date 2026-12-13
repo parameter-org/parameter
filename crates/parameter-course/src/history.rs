@@ -298,8 +298,9 @@ impl History {
     }
 }
 
+/// `text` as a TOML string, escaped by `toml_edit`.
 fn quote(text: &str) -> String {
-    format!("\"{}\"", text.replace('\\', "\\\\").replace('"', "\\\""))
+    toml_edit::Value::from(text).to_string()
 }
 
 fn list(items: &[String]) -> String {

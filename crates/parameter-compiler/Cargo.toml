@@ -7,8 +7,10 @@ license.workspace = true
 
 [dependencies]
 parameter-course.workspace = true
+lightningcss.workspace = true
 oxc.workspace = true
 satteri-mdxjs.workspace = true
+satteri-ast.workspace = true
 serde_json.workspace = true
 
 [lints]

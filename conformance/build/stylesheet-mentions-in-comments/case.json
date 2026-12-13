@@ -1,0 +1,5 @@
+{
+  "about": "A stylesheet whose comment and string mention @import and url(). They name nothing, and it builds.",
+  "course": "course",
+  "error_in": []
+}

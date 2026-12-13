@@ -240,7 +240,7 @@ A path leads to the file at that path, so a link names the file with its extensi
 | A snippet: any `.mdx` file that is not a topic's or a question's | `import`, with the extension written | A component that shows it. |
 | An image | a Markdown image, `![description](path)`, or `import` | In an image, the picture. Imported, its address. A Markdown image with no description is a warning. |
 | A sound or a video | `import` | Its address. |
-| A stylesheet: `.css` | `import "./file.css"` | Its rules, put on the page once. It may not `@import` or use `url()` to name a course file. |
+| A stylesheet: `.css` | `import "./file.css"` | Its rules, put on the page once. It is CSS, or it is an error. It may not `@import`, or use `url()` to name a course file; a comment or a string that mentions either names nothing. |
 | Data: `.json` | `import` | Its value. |
 
 Media is any file whose type is `image/*`, `audio/*`, or `video/*`. A sound or a video in a Markdown image is an error. A `src="…"` attribute with a plain path in a body is an error: a file a body uses is imported, or shown as a Markdown image.

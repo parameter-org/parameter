@@ -42,17 +42,13 @@ pub fn files(title: &str) -> Vec<(&'static str, String)> {
         .iter()
         .map(|(path, text)| {
             let text = text
-                .replace("{{title}}", &escape(title))
+                .replace("{{title_toml}}", &toml_edit::Value::from(title).to_string())
+                .replace("{{title}}", title)
                 .replace("{{parameter}}", &parameter_course::VERSION.to_string())
                 .replace("{{version}}", env!("CARGO_PKG_VERSION"));
             (*path, text)
         })
         .collect()
-}
-
-/// A title as it can sit between the quotes of a TOML string.
-fn escape(title: &str) -> String {
-    title.replace('\\', "\\\\").replace('"', "\\\"")
 }
 
 /// The title a folder gives a course: its words, the first one capitalised.
@@ -72,7 +68,17 @@ mod tests {
     #[test]
     fn a_folder_names_and_titles_a_course() {
         assert_eq!(title_from("music-theory"), "Music theory");
-        assert_eq!(escape("A \"quoted\" title"), "A \\\"quoted\\\" title");
+    }
+
+    #[test]
+    fn a_title_is_written_as_each_file_needs_it() {
+        let title = "A \"quoted\" \\ title";
+        let files = files(title);
+        let file = |name: &str| &files.iter().find(|(path, _)| *path == name).unwrap().1;
+        // TOML reads back the title as it was given, and the README shows it as it is.
+        let manifest: toml::Table = toml::from_str(file("parameter.toml")).unwrap();
+        assert_eq!(manifest["course"]["title"].as_str(), Some(title));
+        assert!(file("README.md").starts_with(&format!("# {title}\n")));
     }
 
     #[test]

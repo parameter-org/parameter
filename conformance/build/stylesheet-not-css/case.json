@@ -1,0 +1,7 @@
+{
+  "about": "A stylesheet that is not CSS: a brace closes a block that is not open. It is an error, with its line, rather than rules the page half applies.",
+  "course": "course",
+  "error_in": [
+    "src/01-weighing/balance.css"
+  ]
+}

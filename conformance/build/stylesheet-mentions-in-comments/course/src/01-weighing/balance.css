@@ -1,0 +1,4 @@
+/* Not @import "other.css"; and not url(pan.svg): a comment names nothing. */
+.balance::before {
+  content: "url(pan.svg)";
+}

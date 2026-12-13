@@ -193,25 +193,73 @@ fn build(source: Source<'_>, compiled: Vec<CompiledMdx>, addresses: &dyn Address
 /// another file: a `url()` to a course file or an `@import` would lead
 /// nowhere.
 fn style_module(path: &str, css: &str) -> Result<String, Error> {
-    if css.contains("@import") {
-        return Err(err(
-            "`@import` cannot be followed. Import the other stylesheet from the component instead",
-        ));
+    use lightningcss::stylesheet::{ParserOptions, StyleSheet};
+    use lightningcss::visitor::Visit;
+    let mut sheet = StyleSheet::parse(
+        css,
+        ParserOptions {
+            filename: path.to_string(),
+            ..ParserOptions::default()
+        },
+    )
+    .map_err(|error| {
+        let line = error
+            .loc
+            .map(|loc| format!(" (line {}, column {})", loc.line + 1, loc.column))
+            .unwrap_or_default();
+        err(format!("this is not CSS: {}{line}", error.kind))
+    })?;
+    let mut names = Names::default();
+    let _ = sheet.visit(&mut names);
+    if let Some(line) = names.imports.first() {
+        return Err(err(format!(
+            "`@import` cannot be followed. Import the other stylesheet from the component instead (line {line})"
+        )));
     }
-    for (at, _) in css.match_indices("url(") {
-        let inside = css[at + 4..].split(')').next().unwrap_or("");
-        let address = inside.trim().trim_matches(|c| c == '"' || c == '\'');
+    for (address, line) in &names.urls {
         let elsewhere = address.starts_with("data:") || address.starts_with('#') || address.contains("://");
         if !elsewhere {
             return Err(err(format!(
-                "`url({inside})` cannot be followed. A stylesheet cannot name a file of the course. Import the file in the component and set it with the `style` prop"
+                "`url({address})` cannot be followed. A stylesheet cannot name a file of the course. Import the file in the component and set it with the `style` prop (line {line})"
             )));
         }
     }
-    let text = serde_json::to_string(css).map_err(|error| err(error.to_string()))?;
+    let text = js_string(css);
+    let path = js_string(path);
     Ok(format!(
-        "const css = {text};\nif (typeof document !== \"undefined\") {{\n  const style = document.createElement(\"style\");\n  style.dataset.course = {path:?};\n  style.textContent = css;\n  document.head.append(style);\n}}\nexport default css;\n"
+        "const css = {text};\nif (typeof document !== \"undefined\") {{\n  const style = document.createElement(\"style\");\n  style.dataset.course = {path};\n  style.textContent = css;\n  document.head.append(style);\n}}\nexport default css;\n"
     ))
+}
+
+/// What a stylesheet names outside itself: each `@import`, and each `url()`,
+/// with the line it is on, as Lightning CSS reads the sheet. A comment or a
+/// string that mentions one names nothing.
+#[derive(Default)]
+struct Names {
+    imports: Vec<u32>,
+    urls: Vec<(String, u32)>,
+}
+
+impl<'i> lightningcss::visitor::Visitor<'i> for Names {
+    type Error = std::convert::Infallible;
+
+    fn visit_types(&self) -> lightningcss::visitor::VisitTypes {
+        lightningcss::visit_types!(RULES | URLS)
+    }
+
+    fn visit_rule(&mut self, rule: &mut lightningcss::rules::CssRule<'i>) -> Result<(), Self::Error> {
+        use lightningcss::visitor::Visit;
+        if let lightningcss::rules::CssRule::Import(import) = rule {
+            // A rule's line counts from 0, and a `url()`'s from 1.
+            self.imports.push(import.loc.line + 1);
+        }
+        rule.visit_children(self)
+    }
+
+    fn visit_url(&mut self, url: &mut lightningcss::values::url::Url<'i>) -> Result<(), Self::Error> {
+        self.urls.push((url.url.to_string(), url.loc.line));
+        Ok(())
+    }
 }
 
 /// A JSON file as a module whose default export is the value.
@@ -316,10 +364,17 @@ fn link(source: Source<'_>, path: &str, script: &str, addresses: &dyn Addresses)
                 address
             }
         };
-        linked.replace_range(span.start as usize..span.end as usize, &format!("{address:?}"));
+        linked.replace_range(span.start as usize..span.end as usize, &js_string(&address));
     }
     imports.reverse();
     Ok(Module { code: linked, imports })
+}
+
+/// `text` as a JavaScript string literal, quotes included. A JSON string is
+/// one, with every quote, backslash, and control character escaped as
+/// JavaScript reads it, which Rust's own `{:?}` does not promise.
+pub(crate) fn js_string(text: &str) -> String {
+    serde_json::Value::from(text).to_string()
 }
 
 /// Whether the course file at `path` is a question's own file.
@@ -350,6 +405,52 @@ fn describe(problem: &oxc::diagnostics::OxcDiagnostic, source: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_stylesheet_is_read_as_css_and_not_searched_as_text() {
+        // A comment or a string that mentions `@import` or `url(` names nothing.
+        let fine = "/* not @import \"x.css\"; and not url(pan.svg) */\n.a::before { content: \"url(pan.svg)\"; }\n.b { background: url(https://example.com/a.png) }\n.c { mask: url(#shape); background: url(\"data:image/png;base64,AA==\") }\n";
+        assert!(
+            style_module("src/a.css", fine).is_ok(),
+            "{:?}",
+            style_module("src/a.css", fine).err()
+        );
+        let named = style_module(
+            "src/a.css",
+            ".a { color: red }\n.b { background: url( \"pan.svg\" ) }\n",
+        )
+        .unwrap_err();
+        assert!(
+            named.message.contains("url(pan.svg)") && named.message.contains("line 2"),
+            "{}",
+            named.message
+        );
+        let imported = style_module("src/a.css", "\n@import \"other.css\";\n").unwrap_err();
+        assert!(
+            imported.message.contains("@import") && imported.message.contains("line 2"),
+            "{}",
+            imported.message
+        );
+        let broken = style_module("src/a.css", ".a {\n  color: red;\n}\n}\n.b { color: blue }\n").unwrap_err();
+        assert!(
+            broken.message.contains("not CSS") && broken.message.contains("line 4"),
+            "{}",
+            broken.message
+        );
+        // What a module of it says the path is, as JavaScript reads a string.
+        let module = style_module("src/\"odd\".css", ".a {}").unwrap();
+        assert!(
+            module.contains(r#"style.dataset.course = "src/\"odd\".css";"#),
+            "{module}"
+        );
+    }
+
+    #[test]
+    fn a_javascript_string_is_written_as_javascript_reads_it() {
+        assert_eq!(js_string("a\"b\\c"), r#""a\"b\\c""#);
+        // `\0` then a digit is an error in JavaScript, which Rust's `{:?}` would write.
+        assert_eq!(js_string("\u{0}1"), r#""\u00001""#);
+    }
     use std::path::PathBuf;
 
     struct Marked;

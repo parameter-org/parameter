@@ -71,7 +71,13 @@ struct Statements {
 /// An MDX file, parsed.
 pub struct Mdx {
     arena: Arena<Mdast>,
-    source: String,
+    /// The file as it was given.
+    text: String,
+    /// The file as it was parsed, with its indentation's tabs made spaces.
+    /// It has the same lines as `text`.
+    parsed: String,
+    /// What the parser could not read: a byte offset in `parsed`, and why.
+    errors: Vec<(usize, String)>,
     /// The tree in document order, from the root. A parser can leave behind
     /// nodes it replaced, which are in the arena and not in the tree.
     order: Vec<u32>,
@@ -82,8 +88,10 @@ pub struct Mdx {
 
 impl Mdx {
     /// Parse a whole file, header and all, so that a line is a line of the file.
-    pub fn parse(source: &str) -> Self {
-        let (arena, _) = satteri_pulldown_cmark::parse(source, DIALECT);
+    pub fn parse(original: &str) -> Self {
+        let source = expand_tabs(original);
+        let (arena, errors) = satteri_pulldown_cmark::parse(&source, DIALECT);
+        let source_text = source.as_str();
         let mut parents = vec![u32::MAX; arena.len()];
         let mut order = Vec::new();
         let mut stack = vec![0u32];
@@ -101,21 +109,71 @@ impl Mdx {
                 if MdastNodeType::from_u8(node.node_type) != Some(MdastNodeType::MdxjsEsm) {
                     return None;
                 }
-                let code = source.get(node.start_offset as usize..node.end_offset as usize)?;
+                let code = source_text.get(node.start_offset as usize..node.end_offset as usize)?;
                 Some(read_statements(code, node.start_line))
             })
             .collect();
         Mdx {
             arena,
-            source: source.to_string(),
+            text: original.to_string(),
+            parsed: source,
+            errors,
             order,
             parents,
             statements,
         }
     }
 
-    pub(crate) fn arena(&self) -> &Arena<Mdast> {
+    /// The tree, as Sätteri's arena, for compiling it.
+    pub fn arena(&self) -> &Arena<Mdast> {
         &self.arena
+    }
+
+    /// What the parser could not read, such as an unclosed tag or brace: each
+    /// message, and the line of the file it is on.
+    pub fn syntax_errors(&self) -> Vec<Element> {
+        let text = satteri_pulldown_cmark::strip_leading_bom(&self.parsed);
+        self.errors
+            .iter()
+            .map(|(offset, reason)| Element {
+                name: reason.clone(),
+                line: text
+                    .get(..*offset)
+                    .map_or(1, |before| before.matches('\n').count() as u32 + 1),
+            })
+            .collect()
+    }
+
+    /// The file's TOML header, between its first `+++` line and the next, and
+    /// the body after it, both as written. A file whose first line is not
+    /// `+++` has an empty header, and is all body.
+    pub fn header(&self) -> Result<Header<'_>, String> {
+        let original = self.text.strip_prefix('\u{feff}').unwrap_or(&self.text);
+        let header = self.nodes().find(|&id| {
+            matches!(
+                MdastNodeType::from_u8(self.arena.get_node(id).node_type),
+                Some(MdastNodeType::Toml | MdastNodeType::Yaml)
+            )
+        });
+        let Some(id) = header else {
+            if original.lines().next().is_some_and(|line| line.trim_end() == "+++") {
+                return Err("the header opens with `+++` and never closes".to_string());
+            }
+            return Ok(Header {
+                toml: "",
+                body: original,
+            });
+        };
+        let node = self.arena.get_node(id);
+        // The parser's lines are the file's, so the header is the lines
+        // between the two it starts and ends on, in the file as written.
+        let start = line_start(original, node.start_line + 1);
+        let end = line_start(original, node.end_line);
+        let after = line_start(original, node.end_line + 1);
+        Ok(Header {
+            toml: &original[start..end.max(start)],
+            body: &original[after..],
+        })
     }
 
     /// The nodes in document order.
@@ -281,8 +339,61 @@ impl Mdx {
 
     /// The file as it was given.
     pub fn source(&self) -> &str {
-        &self.source
+        &self.text
     }
+}
+
+/// A file's header and body, as [`Mdx::header`] finds them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Header<'a> {
+    /// The TOML between the `+++` lines, each line with its ending.
+    pub toml: &'a str,
+    /// Everything after the closing `+++` line.
+    pub body: &'a str,
+}
+
+/// The byte offset at which a line of `text` starts, from 1. A line past the
+/// end starts at the end.
+fn line_start(text: &str, line: u32) -> usize {
+    if line <= 1 {
+        return 0;
+    }
+    text.match_indices('\n')
+        .nth(line as usize - 2)
+        .map_or(text.len(), |(at, _)| at + 1)
+}
+
+/// Each tab in a line's indentation made spaces, to the next multiple of four,
+/// as Sätteri's own compile does before it parses (`expand_tabs` in
+/// satteri-mdxjs, MIT): `markdown-rs` and micromark read a tab in a list
+/// item differently, and spaces read the same in both. Lines stay as they are.
+fn expand_tabs(value: &str) -> String {
+    if !value.contains('\t') {
+        return value.to_string();
+    }
+    let mut out = String::with_capacity(value.len());
+    for line in value.split('\n') {
+        let mut column = 0usize;
+        let mut indent = true;
+        for ch in line.chars() {
+            if indent && ch == '\t' {
+                let spaces = 4 - (column % 4);
+                out.extend(std::iter::repeat_n(' ', spaces));
+                column += spaces;
+            } else {
+                if ch != ' ' {
+                    indent = false;
+                }
+                out.push(ch);
+                column += 1;
+            }
+        }
+        out.push('\n');
+    }
+    if !value.ends_with('\n') {
+        out.pop();
+    }
+    out
 }
 
 /// One attribute as written: `correct`, `answer="5"`, or `answer={[…]}`.
@@ -407,6 +518,43 @@ mod tests {
                 }
             ]
         );
+    }
+
+    #[test]
+    fn the_header_is_the_parsers_and_its_lines_are_as_written() {
+        let header = |text: &str| {
+            Mdx::parse(text)
+                .header()
+                .map(|h| (h.toml.to_string(), h.body.to_string()))
+        };
+        assert_eq!(
+            header("+++\na = 1\n+++\nBody\n").unwrap(),
+            ("a = 1\n".into(), "Body\n".into())
+        );
+        assert_eq!(header("Body only\n").unwrap(), ("".into(), "Body only\n".into()));
+        assert_eq!(header("+++\n+++\n").unwrap(), ("".into(), "".into()));
+        assert_eq!(
+            header("+++\r\n\ta = 1\r\n+++\r\nBody\r\n").unwrap(),
+            ("\ta = 1\r\n".into(), "Body\r\n".into())
+        );
+        assert_eq!(
+            header("\u{feff}+++\na = 1\n+++\nBody\n").unwrap(),
+            ("a = 1\n".into(), "Body\n".into())
+        );
+        assert!(header("+++\na = 1\nBody\n").unwrap_err().contains("never closes"));
+        // A `+++` block after the first line is not a header.
+        assert_eq!(header("Text\n\n+++\na = 1\n+++\n").unwrap().0, "");
+    }
+
+    #[test]
+    fn what_the_parser_cannot_read_is_reported_with_its_line() {
+        let errors = Mdx::parse("+++\n+++\n\nText {oops\n").syntax_errors();
+        assert_eq!(errors.len(), 1);
+        assert!(
+            errors[0].name.contains("closing brace") && errors[0].line == 4,
+            "{errors:?}"
+        );
+        assert!(Mdx::parse("Fine.\n").syntax_errors().is_empty());
     }
 
     #[test]

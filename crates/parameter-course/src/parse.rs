@@ -8,6 +8,7 @@
 use serde::Deserialize;
 
 use crate::error::{Error, err};
+use crate::mdx::Mdx;
 
 /// The file that makes a directory a topic, and holds its lesson.
 pub const TOPIC_FILE: &str = "topic.mdx";
@@ -96,28 +97,13 @@ struct QuestionToml {
 /// The keys a question's header had when the answer was written there.
 const HEADER_CHECKS: [&str; 5] = ["kind", "accept", "choices", "answer", "criterion"];
 
-/// Split a file into its TOML header and its body.
-///
-/// The header is the lines between a first line of `+++` and the next line of
-/// `+++`. A file that does not start with `+++` has an empty header.
-pub fn split_header(text: &str) -> Result<(&str, &str), Error> {
-    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
-    let Some(rest) = text.strip_prefix("+++\n").or_else(|| text.strip_prefix("+++\r\n")) else {
-        return Ok(("", text));
-    };
-    let mut offset = 0;
-    for line in rest.split_inclusive('\n') {
-        if line.trim_end() == "+++" {
-            return Ok((&rest[..offset], &rest[offset + line.len()..]));
-        }
-        offset += line.len();
+/// Read a topic file, parsed. `id` is the topic's name.
+pub fn load_topic(id: &str, mdx: &Mdx) -> Result<Topic, Error> {
+    if let Some(problem) = mdx.syntax_errors().into_iter().next() {
+        return Err(err(format!("topic `{id}`: {} (line {})", problem.name, problem.line)));
     }
-    Err(err("the header opens with `+++` and never closes"))
-}
-
-/// Read a topic file. `id` is the topic's name.
-pub fn load_topic(id: &str, text: &str) -> Result<Topic, Error> {
-    let (header, body) = split_header(text).map_err(|error| err(format!("topic `{id}`: {error}")))?;
+    let header = mdx.header().map_err(|error| err(format!("topic `{id}`: {error}")))?;
+    let (header, body) = (header.toml, header.body);
     let parsed: TopicToml = toml::from_str(header)
         .map_err(|error| err(format!("topic `{id}` has a header that is not a topic record: {error}")))?;
     let mut requires = Vec::new();
@@ -151,10 +137,11 @@ pub fn load_topic(id: &str, text: &str) -> Result<Topic, Error> {
 /// empty list takes the key out. `None` when the file has no `requires` to
 /// change, or its header cannot be read.
 pub fn with_requires(text: &str, requires: &[String]) -> Option<String> {
-    let (header, _) = split_header(text).ok()?;
-    // `header` is a slice of `text`, so where it starts is a difference of
-    // addresses, and nothing is searched for.
-    let start = header.as_ptr() as usize - text.as_ptr() as usize;
+    let mdx = Mdx::parse(text);
+    let header = mdx.header().ok()?.toml;
+    // `header` is a slice of the parsed copy of `text`, so where it starts is
+    // a difference of addresses, and nothing is searched for.
+    let start = header.as_ptr() as usize - mdx.source().as_ptr() as usize;
     let mut document: toml_edit::DocumentMut = header.parse().ok()?;
     let old = document.get("requires")?.as_value()?.clone();
     if requires.is_empty() {
@@ -196,8 +183,12 @@ pub fn read_question(id: &str, text: &str) -> QuestionRead {
         references: Vec::new(),
         components: Vec::new(),
     };
-    let (header, body) = match split_header(text) {
-        Ok(parts) => parts,
+    let mdx = Mdx::parse(text);
+    if let Some(problem) = mdx.syntax_errors().into_iter().next() {
+        return failed(format!("question `{id}`: {} (line {})", problem.name, problem.line));
+    }
+    let (header, body) = match mdx.header() {
+        Ok(header) => (header.toml, header.body),
         Err(error) => return failed(format!("question `{id}`: {error}")),
     };
     let table: toml::Table = match toml::from_str(header) {
@@ -225,7 +216,6 @@ pub fn read_question(id: &str, text: &str) -> QuestionRead {
             .filter(|pass| *pass > 0.0 && *pass <= 1.0)
             .ok_or_else(|| format!("question `{id}` has a `pass` that is not a number above 0 and at most 1")),
     };
-    let mdx = crate::mdx::Mdx::parse(text);
     let (check, mut problems) = crate::body::read_check(id, &mdx);
     let pass = match pass {
         Ok(pass) => pass,
@@ -322,17 +312,13 @@ fn normalize_answer(value: &str) -> String {
 mod tests {
     use super::*;
 
-    #[test]
-    fn a_header_is_split_from_its_body() {
-        assert_eq!(split_header("+++\na = 1\n+++\nBody\n").unwrap(), ("a = 1\n", "Body\n"));
-        assert_eq!(split_header("Body only\n").unwrap(), ("", "Body only\n"));
-        assert_eq!(split_header("+++\n+++\n").unwrap(), ("", ""));
-        assert!(split_header("+++\na = 1\nBody\n").is_err());
+    fn load_topic_text(id: &str, text: &str) -> Result<Topic, Error> {
+        load_topic(id, &Mdx::parse(text))
     }
 
     #[test]
     fn a_topic_keeps_its_edges_and_its_lesson() {
-        let parsed = load_topic(
+        let parsed = load_topic_text(
             "one-step",
             "+++\ntitle = \" One step \"\nrequires = [\"equality\", \"integers\"]\n+++\n\nUndo it.\n",
         )
@@ -341,7 +327,7 @@ mod tests {
         assert_eq!(parsed.requires, vec!["equality", "integers"]);
         assert_eq!(parsed.lesson, "Undo it.");
 
-        let bare = load_topic("integers", "Add them.\n").unwrap();
+        let bare = load_topic_text("integers", "Add them.\n").unwrap();
         assert_eq!(bare.title, "integers");
         assert!(bare.requires.is_empty());
 
@@ -354,7 +340,7 @@ mod tests {
             "lesson = \"lesson.md\"",
         ] {
             let text = format!("+++\n{refused}\n+++\nUndo it.\n");
-            assert!(load_topic("one-step", &text).is_err(), "{refused}");
+            assert!(load_topic_text("one-step", &text).is_err(), "{refused}");
         }
     }
 
@@ -428,7 +414,7 @@ mod tests {
             "+++\n# Why it waits.\ntitle = \"Frame\"\nrequires = [\"fifths/perfect\", \"octave\"]\n+++\n\nThe lesson.\n"
         );
         assert_eq!(
-            load_topic("frame", &moved).unwrap().requires,
+            load_topic_text("frame", &moved).unwrap().requires,
             vec!["fifths/perfect", "octave"]
         );
         let gone = with_requires(text, &[]).unwrap();
@@ -450,7 +436,7 @@ mod tests {
         ];
         for text in cases {
             let moved = with_requires(text, &["c".into()]).unwrap();
-            let topic = load_topic("f", &moved).unwrap_or_else(|error| panic!("{moved:?}: {error}"));
+            let topic = load_topic_text("f", &moved).unwrap_or_else(|error| panic!("{moved:?}: {error}"));
             assert_eq!(topic.requires, vec!["c"], "{moved:?}");
             assert!(moved.ends_with("Body\n") || moved.ends_with("Body\r\n"), "{moved:?}");
         }

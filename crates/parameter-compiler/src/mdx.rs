@@ -10,15 +10,23 @@ use oxc::ast::ast::{Argument, CallExpression, Expression, ObjectPropertyKind, Pr
 use oxc::ast_visit::{Visit, walk};
 use oxc::parser::Parser;
 use oxc::span::{SourceType, Span};
-use parameter_course::{DIALECT, ELEMENTS, Mdx};
+use parameter_course::{ELEMENTS, Mdx};
 
 /// Compile one MDX file of a course, header and all, to a JavaScript module.
 /// A line number in an error is a line of the file.
 pub fn compile_mdx(source: &str) -> Result<String, String> {
+    // The file is parsed once: the checks read the tree, and the same tree is
+    // compiled, as `satteri_mdxjs::compile` would compile the text.
     let mdx = Mdx::parse(source);
+    if let Some(problem) = mdx.syntax_errors().into_iter().next() {
+        return Err(format!("{} (line {})", problem.name, problem.line));
+    }
     check_links(&mdx)?;
-    let code = satteri_mdxjs::compile(source, &Default::default(), DIALECT).map_err(|error| error.to_string())?;
     check_names(&mdx)?;
+    let mut hast = satteri_ast::hast::mdast_arena_to_hast_arena_with_options(mdx.arena(), &Default::default());
+    // The conversion does not carry over that the tree is MDX.
+    hast.mdx = true;
+    let code = satteri_mdxjs::compile_hast_arena(&hast, &Default::default()).map_err(|error| error.to_string())?;
     images_to_imports(&code)
 }
 
@@ -62,7 +70,7 @@ fn images_to_imports(code: &str) -> Result<String, String> {
             } else {
                 format!("./{path}")
             };
-            format!("import _parameterImage{index} from {specifier:?};\n")
+            format!("import _parameterImage{index} from {};\n", crate::js_string(&specifier))
         })
         .collect();
     Ok(imports + &linked)
