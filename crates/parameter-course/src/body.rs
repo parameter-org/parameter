@@ -183,10 +183,7 @@ fn choice(id: &str, arena: &Arena<Mdast>, node: u32, line: u32, problems: &mut V
                 )),
             }
         }
-        let text = text_content(arena, child)
-            .split_whitespace()
-            .collect::<Vec<_>>()
-            .join(" ");
+        let text = plain_text(arena, child);
         if text.is_empty() && arena.get_children(child).is_empty() {
             problems.push(format!("question `{id}` has an empty `<Option>` (line {child_line})"));
         } else if !text.is_empty() && options.contains(&text) {
@@ -194,7 +191,13 @@ fn choice(id: &str, arena: &Arena<Mdast>, node: u32, line: u32, problems: &mut V
                 "question `{id}` has the option `{text}` twice (line {child_line})"
             ));
         }
-        options.push(text);
+        // An option that is only a component, or an image with no
+        // description, is named by its place.
+        options.push(if text.is_empty() {
+            format!("option {}", options.len() + 1)
+        } else {
+            text
+        });
     }
     if options.len() < 2 {
         problems.push(format!(
@@ -217,6 +220,44 @@ fn choice(id: &str, arena: &Arena<Mdast>, node: u32, line: u32, problems: &mut V
             None
         }
     }
+}
+
+/// What an option says, as plain text: its words, an image by its
+/// description, and a space between blocks, such as two paragraphs, with
+/// every run of whitespace made one space.
+fn plain_text(arena: &Arena<Mdast>, node: u32) -> String {
+    fn collect(arena: &Arena<Mdast>, node: u32, out: &mut String) {
+        let kind = MdastNodeType::from_u8(arena.get_node(node).node_type);
+        match kind {
+            Some(MdastNodeType::Text | MdastNodeType::InlineCode | MdastNodeType::Image) => {
+                out.push_str(&text_content(arena, node));
+            }
+            _ => {
+                for &child in arena.get_children(node) {
+                    collect(arena, child, out);
+                }
+            }
+        }
+        if matches!(
+            kind,
+            Some(
+                MdastNodeType::Paragraph
+                    | MdastNodeType::Heading
+                    | MdastNodeType::ListItem
+                    | MdastNodeType::Code
+                    | MdastNodeType::Blockquote
+                    | MdastNodeType::TableCell
+                    | MdastNodeType::MdxJsxFlowElement
+            )
+        ) {
+            out.push(' ');
+        }
+    }
+    let mut out = String::new();
+    for &child in arena.get_children(node) {
+        collect(arena, child, &mut out);
+    }
+    out.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 fn input(id: &str, arena: &Arena<Mdast>, node: u32, line: u32, problems: &mut Vec<String>) -> Option<Check> {
@@ -303,6 +344,20 @@ mod tests {
             }
         );
         let inline = read("Pick <Choice><Option>a</Option><Option correct>b</Option></Choice>.\n").unwrap();
+        // An option holds anything a body can: images, paragraphs, and components.
+        let rich = read("import Note from './Note.tsx'\n\n<Choice>\n  <Option correct>\n    ![A balance, level](level.svg)\n\n    Both pans **level**.\n  </Option>\n  <Option>![A balance, tipped](tipped.svg)</Option>\n  <Option><Note pitch={660} /></Option>\n  {/* a comment among the options */}\n  <Option><Note pitch={880} /> An *octave*</Option>\n</Choice>\n").unwrap();
+        assert_eq!(
+            rich,
+            Check::Choice {
+                options: vec![
+                    "A balance, level Both pans level.".into(),
+                    "A balance, tipped".into(),
+                    "option 3".into(),
+                    "An octave".into()
+                ],
+                correct: 0
+            }
+        );
         assert!(matches!(inline, Check::Choice { correct: 1, .. }));
         for (body, said) in [
             (
@@ -361,6 +416,23 @@ mod tests {
         ] {
             let error = read(body).unwrap_err();
             assert!(error.contains(said), "{body}: {error}");
+        }
+    }
+
+    #[test]
+    fn an_input_can_stand_anywhere_text_can() {
+        for body in [
+            "- 2 + 3 = <Input answer=\"5\" />\n",
+            "| sum | is |\n| - | - |\n| 2 + 3 | <Input answer=\"5\" /> |\n",
+            "import Box from './Box.tsx'\n\n<Box>\n  Write it: <Input answer=\"5\" />\n</Box>\n",
+        ] {
+            assert_eq!(
+                read(body).unwrap(),
+                Check::Input {
+                    accept: vec!["5".into()]
+                },
+                "{body}"
+            );
         }
     }
 

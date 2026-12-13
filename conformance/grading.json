@@ -171,6 +171,42 @@
     }
   },
   {
+    "about": "an option that is an image is answered with its description",
+    "question": "Which balance is level?\n\n<Choice>\n  <Option correct>![A balance, level](level.svg)</Option>\n  <Option>![A balance, tipped](tipped.svg)</Option>\n</Choice>\n",
+    "answer": {
+      "choice": 0
+    },
+    "result": {
+      "score": 1,
+      "passed": true,
+      "response": "A balance, level"
+    }
+  },
+  {
+    "about": "an option of several paragraphs has a space between them",
+    "question": "Which is right?\n\n<Choice>\n  <Option>\n    Tipped.\n\n    The left pan is lower.\n  </Option>\n  <Option correct>\n    Level.\n\n    Both pans are the same.\n  </Option>\n</Choice>\n",
+    "answer": {
+      "choice": 0
+    },
+    "result": {
+      "score": 0,
+      "passed": false,
+      "response": "Tipped. The left pan is lower."
+    }
+  },
+  {
+    "about": "an option that is only a component is answered with its place",
+    "question": "export function Note() {\n  return null\n}\n\nWhich is higher?\n\n<Choice>\n  <Option><Note /></Option>\n  <Option correct><Note /></Option>\n</Choice>\n",
+    "answer": {
+      "choice": 1
+    },
+    "result": {
+      "score": 1,
+      "passed": true,
+      "response": "option 2"
+    }
+  },
+  {
     "about": "an option outside the choices is not an answer",
     "question": "A question?\n\n<Choice>\n  <Option>5</Option>\n  <Option correct>-5</Option>\n</Choice>\n",
     "answer": {

@@ -156,11 +156,24 @@ Water boils at <Input answer={["100", "100 °C"]} /> at sea level.
 
 A player gives `Choice`, `Option`, and `Input` to a question's own file, and to nothing else: a course does not import them, and in a lesson or a snippet they are components neither imported nor defined. A question does not import or define a component of its own by one of those names. Their attributes are written out as literals, so a tool reads the answer from the file without running it.
 
-**`<Choice>`** holds only `<Option>`s: two or more, and no two with the same text. Exactly one is marked `correct`, written alone: `<Option correct>`. An option holds Markdown, such as `**x** = 4` or `` `x` ``, and its **text** is that Markdown as plain text, `x = 4`, with every run of whitespace made one space. `<Choice>` takes no attributes, and `<Option>` takes only `correct`. A player shows the options in the order they are written.
+**`<Choice>`** holds only `<Option>`s: two or more, and no two with the same text. Exactly one is marked `correct`, written alone: `<Option correct>`. An option holds what a body holds: Markdown, such as `**x** = 4`, an image of the course, several paragraphs, and components.
+
+```mdx
+<Choice>
+  <Option correct>
+    ![A balance with both pans level](level.svg)
+
+    Both pans hold the same.
+  </Option>
+  <Option>![A balance tipped to the left](tipped.svg)</Option>
+</Choice>
+```
+
+An option's **text** is what it says as plain text: its words, each image by its description, and a space between blocks, such as two paragraphs, with every run of whitespace made one space. `**x** = 4` is `x = 4`. An option with no text, such as one that is only a component, is named by its place, from 1: `option 2`. Two options with the same text, other than none, are an error. `<Choice>` takes no attributes, and `<Option>` takes only `correct`. A player shows the options in the order they are written.
 
 **`<Input>`** closes itself, and takes one attribute, `answer`: a string, `answer="6"`, or a list of strings in braces, `answer={["6", "six"]}`, each one a way to write the answer. It has at least one that is not blank. An answer listed twice is a warning. It can stand in a sentence or on its own line, and the player draws a field there.
 
-A question has at most one `<Choice>` or `<Input>`. With neither, it is answered by a component of its own, so its prompt must import or define a component, or it is an error. An `<Option>` outside a `<Choice>` is an error.
+Either element can stand anywhere in the body, inside other Markdown or inside a component of the course's: an `<Input>` in a sentence, a list, or a table cell, and a `<Choice>` in a layout component. A question has at most one `<Choice>` or `<Input>`. With neither, it is answered by a component of its own, so its prompt must import or define a component, or it is an error. An `<Option>` outside a `<Choice>` is an error.
 
 ## 5. Requires
 

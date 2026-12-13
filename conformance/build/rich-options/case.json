@@ -1,0 +1,5 @@
+{
+  "about": "Options that hold images of the course, several paragraphs, and a component with a control of its own. The images are imports like any other, and build.",
+  "course": "course",
+  "error_in": []
+}
