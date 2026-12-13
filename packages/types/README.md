@@ -1,6 +1,6 @@
 # @parameter-org/types
 
-The types of [Parameter](https://github.com/parameter-org/parameter)'s `parameter` module, which every player gives a course: the module a lesson or a question imports, and what importing a stylesheet or a media file gives. This file is the one description of the API.
+The types of [Parameter](https://github.com/parameter-org/parameter)'s `parameter` module, which every player gives a course: `useQuestion` and `useKeys`, the question elements `Choice`, `Option`, and `Input`, and what importing a stylesheet or a media file gives. The player implements the module, and this package only describes it, for an editor and for TypeScript. This file is the one description of the API.
 
 It is versioned with the rest of Parameter: 0.1.0 is the module as Parameter 0.1 has it. A course written for `parameter = "0.1"` uses `@parameter-org/types` 0.1.
 

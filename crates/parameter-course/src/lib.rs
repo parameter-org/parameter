@@ -20,7 +20,7 @@ mod source;
 mod sources;
 mod validate;
 
-pub use body::{DIALECT, ELEMENTS, Element, components};
+pub use body::{DIALECT, ELEMENTS, Element, components, imported_elements, imports_of_elements};
 pub use check::{Answer, Graded};
 pub use course::Course;
 pub use error::Error;

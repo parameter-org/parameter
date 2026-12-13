@@ -435,8 +435,14 @@ mod tests {
 
     #[test]
     fn a_question_is_answered_in_its_body_and_its_header_holds_the_pass_mark() {
-        let input = question("What is −3 + 8? <Input answer={[\"5\", \"x = 5\"]} />\n").unwrap();
-        assert_eq!(input.prompt, "What is −3 + 8? <Input answer={[\"5\", \"x = 5\"]} />");
+        let input =
+            question("import { Input } from \"parameter\"\n\nWhat is −3 + 8? <Input answer={[\"5\", \"x = 5\"]} />\n")
+                .unwrap();
+        assert!(
+            input
+                .prompt
+                .ends_with("What is −3 + 8? <Input answer={[\"5\", \"x = 5\"]} />")
+        );
         assert_eq!(input.pass, 1.0);
         match input.check {
             Check::Input { accept } => {
@@ -450,7 +456,7 @@ mod tests {
         }
 
         let choice =
-            question("What is 4 + −9?\n\n<Choice>\n  <Option>5</Option>\n  <Option correct>-5</Option>\n</Choice>\n")
+            question("import { Choice, Option } from \"parameter\"\n\nWhat is 4 + −9?\n\n<Choice>\n  <Option>5</Option>\n  <Option correct>-5</Option>\n</Choice>\n")
                 .unwrap();
         assert!(matches!(choice.check, Check::Choice { correct: 1, .. }));
 

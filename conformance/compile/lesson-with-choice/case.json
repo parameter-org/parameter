@@ -1,5 +1,5 @@
 {
-  "about": "Only a question's own file is given the player's elements: in a lesson, Choice is a component neither imported nor defined.",
+  "about": "A lesson that uses Choice without importing it: like any component, it is neither imported nor defined.",
   "body": "topic.mdx",
   "compiles": false
 }

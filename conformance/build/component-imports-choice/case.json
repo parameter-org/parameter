@@ -1,0 +1,7 @@
+{
+  "about": "A component that imports Choice from parameter: only a question's own file uses the question elements, so that the answer can be read from it.",
+  "course": "course",
+  "error_in": [
+    "src/01-a/Quiz.tsx"
+  ]
+}

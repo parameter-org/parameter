@@ -30,6 +30,8 @@ src/
 ```
 
 ```mdx
+import { Input } from "parameter"
+
 A note is 440 Hz. What frequency is a perfect fifth higher?
 
 <Input answer={["660", "660 Hz"]} />

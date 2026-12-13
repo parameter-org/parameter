@@ -1,5 +1,5 @@
-// What a player provides to a course: the module a lesson or a question imports as
-// "parameter". This is the one description of it, from the player specification,
+// What a player provides to a course: the module a lesson, a question, or a component
+// imports as "parameter". The player implements it; this package only describes it. This is the one description of it, from the player specification,
 // published as @parameter-org/types at the version of Parameter it belongs to. A player's module is checked against it, and a course lists the
 // package in its tsconfig.json's `types` so an editor knows the types.
 declare module "parameter" {
@@ -29,6 +29,27 @@ declare module "parameter" {
    */
   // biome-ignore lint/suspicious/noConfusingVoidType: a handler that returns nothing leaves the key to the app
   export function useKeys(handler: (event: KeyboardEvent) => boolean | void): void;
+
+  // The question elements. A question's own file, `question.mdx`, imports them and writes
+  // their attributes out as literals, so the answer is read from the file and graded the
+  // same way in every player. Nothing else uses them: a component that wants to answer
+  // calls `useQuestion().answer` instead.
+
+  /** The learner picks one of the `<Option>`s inside it. It takes no props. */
+  export function Choice(props: { children: import("react").ReactNode }): import("react").ReactElement;
+
+  /**
+   * One option of a `<Choice>`. It holds what a body holds: Markdown, images,
+   * paragraphs, and components. Exactly one option of a choice is `correct`.
+   */
+  export function Option(props: { correct?: true; children?: import("react").ReactNode }): import("react").ReactElement;
+
+  /**
+   * A text field, in a sentence or on its own line. `answer` is each way the answer may be
+   * written: a typed answer matches one when it is equal once both are trimmed, have their
+   * runs of whitespace made one space, and are made lowercase.
+   */
+  export function Input(props: { answer: string | readonly string[] }): import("react").ReactElement;
 }
 
 // What a component gets when it imports a file of the course that is not code.

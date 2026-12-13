@@ -132,7 +132,7 @@ The body is the question's **prompt**, and is required. It says how the question
 
 ### Answering a question
 
-A question is answered with one of the player's two **elements**, written in its body, or with a component of the course's own:
+A question is answered with one of the two **question elements** of the [`parameter` module](/spec/player/#the-parameter-module), which its own file imports and writes in its body, or with a component of the course's own:
 
 | Written | The learner |
 | --- | --- |
@@ -141,6 +141,8 @@ A question is answered with one of the player's two **elements**, written in its
 | neither | uses the course's component, which [answers the question](/spec/player/#usequestion) |
 
 ```mdx
+import { Choice, Option } from "parameter"
+
 Which is a perfect fifth above C?
 
 <Choice>
@@ -151,10 +153,12 @@ Which is a perfect fifth above C?
 ```
 
 ```mdx
+import { Input } from "parameter"
+
 Water boils at <Input answer={["100", "100 °C"]} /> at sea level.
 ```
 
-A player gives `Choice`, `Option`, and `Input` to a question's own file, and to nothing else: a course does not import them, and in a lesson or a snippet they are components neither imported nor defined. A question does not import or define a component of its own by one of those names. Their attributes are written out as literals, so a tool reads the answer from the file without running it.
+They are imported like any component, by name or under another name: `import { Input as Blank } from "parameter"` makes `<Blank>` the element. A `<Choice>` that is not imported from `parameter` is not the element: it is a component of the course's own, or, if it is neither imported nor defined, an error. Only a question's own file imports them. A lesson, a snippet, or a component that imports `Choice`, `Option`, or `Input` from `parameter` is an error. A component that answers a question calls [`useQuestion()`](/spec/player/#usequestion) instead. Their attributes are written out as literals, so a tool reads the answer from the file without running it.
 
 **`<Choice>`** holds only `<Option>`s: two or more, and no two with the same text. Exactly one is marked `correct`, written alone: `<Option correct>`. An option holds what a body holds: Markdown, such as `**x** = 4`, an image of the course, several paragraphs, and components.
 

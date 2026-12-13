@@ -1,7 +1,7 @@
 [
   {
     "about": "an accepted answer as written",
-    "question": "A question?\n\n<Input answer=\"x = 4\" />\n",
+    "question": "import { Input } from \"parameter\"\n\nA question?\n\n<Input answer=\"x = 4\" />\n",
     "answer": {
       "text": "x = 4"
     },
@@ -13,7 +13,7 @@
   },
   {
     "about": "case and spaces around and between words do not matter",
-    "question": "A question?\n\n<Input answer=\"x = 4\" />\n",
+    "question": "import { Input } from \"parameter\"\n\nA question?\n\n<Input answer=\"x = 4\" />\n",
     "answer": {
       "text": "  X  =   4 "
     },
@@ -25,7 +25,7 @@
   },
   {
     "about": "a space that is missing does matter",
-    "question": "A question?\n\n<Input answer=\"x = 4\" />\n",
+    "question": "import { Input } from \"parameter\"\n\nA question?\n\n<Input answer=\"x = 4\" />\n",
     "answer": {
       "text": "x=4"
     },
@@ -37,7 +37,7 @@
   },
   {
     "about": "a trailing full stop is part of the answer",
-    "question": "A question?\n\n<Input answer=\"x = 4\" />\n",
+    "question": "import { Input } from \"parameter\"\n\nA question?\n\n<Input answer=\"x = 4\" />\n",
     "answer": {
       "text": "x = 4."
     },
@@ -49,7 +49,7 @@
   },
   {
     "about": "the part after = is a different answer",
-    "question": "A question?\n\n<Input answer=\"x = 4\" />\n",
+    "question": "import { Input } from \"parameter\"\n\nA question?\n\n<Input answer=\"x = 4\" />\n",
     "answer": {
       "text": "4"
     },
@@ -61,7 +61,7 @@
   },
   {
     "about": "a different number is a miss",
-    "question": "A question?\n\n<Input answer=\"x = 4\" />\n",
+    "question": "import { Input } from \"parameter\"\n\nA question?\n\n<Input answer=\"x = 4\" />\n",
     "answer": {
       "text": "x = 5"
     },
@@ -73,7 +73,7 @@
   },
   {
     "about": "a score sent with a typed answer is ignored",
-    "question": "A question?\n\n<Input answer=\"x = 4\" />\n",
+    "question": "import { Input } from \"parameter\"\n\nA question?\n\n<Input answer=\"x = 4\" />\n",
     "answer": {
       "text": "x = 4",
       "score": 0
@@ -86,7 +86,7 @@
   },
   {
     "about": "an empty answer is not an answer",
-    "question": "A question?\n\n<Input answer=\"x = 4\" />\n",
+    "question": "import { Input } from \"parameter\"\n\nA question?\n\n<Input answer=\"x = 4\" />\n",
     "answer": {
       "text": "   "
     },
@@ -94,13 +94,13 @@
   },
   {
     "about": "no answer is not an answer",
-    "question": "A question?\n\n<Input answer=\"x = 4\" />\n",
+    "question": "import { Input } from \"parameter\"\n\nA question?\n\n<Input answer=\"x = 4\" />\n",
     "answer": {},
     "result": "error"
   },
   {
     "about": "a minus sign is not a hyphen",
-    "question": "A question?\n\n<Input answer=\"-3\" />\n",
+    "question": "import { Input } from \"parameter\"\n\nA question?\n\n<Input answer=\"-3\" />\n",
     "answer": {
       "text": "−3"
     },
@@ -112,7 +112,7 @@
   },
   {
     "about": "any of several accepted answers",
-    "question": "A question?\n\n<Input answer={[\"660\", \"660 Hz\"]} />\n",
+    "question": "import { Input } from \"parameter\"\n\nA question?\n\n<Input answer={[\"660\", \"660 Hz\"]} />\n",
     "answer": {
       "text": "660 hz"
     },
@@ -124,7 +124,7 @@
   },
   {
     "about": "an input in the middle of a sentence",
-    "question": "Water boils at <Input answer={[\"100\", \"100 °C\"]} /> at sea level.\n",
+    "question": "import { Input } from \"parameter\"\n\nWater boils at <Input answer={[\"100\", \"100 °C\"]} /> at sea level.\n",
     "answer": {
       "text": "100 °c"
     },
@@ -136,7 +136,7 @@
   },
   {
     "about": "the right choice",
-    "question": "A question?\n\n<Choice>\n  <Option>5</Option>\n  <Option correct>-5</Option>\n</Choice>\n",
+    "question": "import { Choice, Option } from \"parameter\"\n\nA question?\n\n<Choice>\n  <Option>5</Option>\n  <Option correct>-5</Option>\n</Choice>\n",
     "answer": {
       "choice": 1
     },
@@ -148,7 +148,7 @@
   },
   {
     "about": "a wrong choice",
-    "question": "A question?\n\n<Choice>\n  <Option>5</Option>\n  <Option correct>-5</Option>\n</Choice>\n",
+    "question": "import { Choice, Option } from \"parameter\"\n\nA question?\n\n<Choice>\n  <Option>5</Option>\n  <Option correct>-5</Option>\n</Choice>\n",
     "answer": {
       "choice": 0
     },
@@ -160,7 +160,7 @@
   },
   {
     "about": "an option written in Markdown is answered with its text",
-    "question": "A question?\n\n<Choice>\n  <Option>**x** = 5</Option>\n  <Option correct>**x** = `4`</Option>\n</Choice>\n",
+    "question": "import { Choice, Option } from \"parameter\"\n\nA question?\n\n<Choice>\n  <Option>**x** = 5</Option>\n  <Option correct>**x** = `4`</Option>\n</Choice>\n",
     "answer": {
       "choice": 1
     },
@@ -172,7 +172,7 @@
   },
   {
     "about": "an option that is an image is answered with its description",
-    "question": "Which balance is level?\n\n<Choice>\n  <Option correct>![A balance, level](level.svg)</Option>\n  <Option>![A balance, tipped](tipped.svg)</Option>\n</Choice>\n",
+    "question": "import { Choice, Option } from \"parameter\"\n\nWhich balance is level?\n\n<Choice>\n  <Option correct>![A balance, level](level.svg)</Option>\n  <Option>![A balance, tipped](tipped.svg)</Option>\n</Choice>\n",
     "answer": {
       "choice": 0
     },
@@ -184,7 +184,7 @@
   },
   {
     "about": "an option of several paragraphs has a space between them",
-    "question": "Which is right?\n\n<Choice>\n  <Option>\n    Tipped.\n\n    The left pan is lower.\n  </Option>\n  <Option correct>\n    Level.\n\n    Both pans are the same.\n  </Option>\n</Choice>\n",
+    "question": "import { Choice, Option } from \"parameter\"\n\nWhich is right?\n\n<Choice>\n  <Option>\n    Tipped.\n\n    The left pan is lower.\n  </Option>\n  <Option correct>\n    Level.\n\n    Both pans are the same.\n  </Option>\n</Choice>\n",
     "answer": {
       "choice": 0
     },
@@ -196,7 +196,7 @@
   },
   {
     "about": "an option that is only a component is answered with its place",
-    "question": "export function Note() {\n  return null\n}\n\nWhich is higher?\n\n<Choice>\n  <Option><Note /></Option>\n  <Option correct><Note /></Option>\n</Choice>\n",
+    "question": "import { Choice, Option } from \"parameter\"\n\nexport function Note() {\n  return null\n}\n\nWhich is higher?\n\n<Choice>\n  <Option><Note /></Option>\n  <Option correct><Note /></Option>\n</Choice>\n",
     "answer": {
       "choice": 1
     },
@@ -208,7 +208,7 @@
   },
   {
     "about": "an option outside the choices is not an answer",
-    "question": "A question?\n\n<Choice>\n  <Option>5</Option>\n  <Option correct>-5</Option>\n</Choice>\n",
+    "question": "import { Choice, Option } from \"parameter\"\n\nA question?\n\n<Choice>\n  <Option>5</Option>\n  <Option correct>-5</Option>\n</Choice>\n",
     "answer": {
       "choice": 2
     },
@@ -216,7 +216,7 @@
   },
   {
     "about": "no choice is not an answer",
-    "question": "A question?\n\n<Choice>\n  <Option>5</Option>\n  <Option correct>-5</Option>\n</Choice>\n",
+    "question": "import { Choice, Option } from \"parameter\"\n\nA question?\n\n<Choice>\n  <Option>5</Option>\n  <Option correct>-5</Option>\n</Choice>\n",
     "answer": {},
     "result": "error"
   },

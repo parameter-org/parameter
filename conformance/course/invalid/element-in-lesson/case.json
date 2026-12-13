@@ -1,5 +1,5 @@
 {
-  "about": "A lesson with a choice in it: a lesson asks nothing.",
+  "about": "A lesson that imports Choice from parameter: only a question's own file answers a question.",
   "course": "course",
   "error_in": [
     "src/a/topic.mdx"

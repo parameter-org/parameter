@@ -1,16 +1,19 @@
 //! What a question's body says about how it is answered: the course format,
 //! section 4, "Answering a question".
 //!
-//! A question is answered with one of the player's elements, written in its
-//! body as MDX: `<Choice>` and its `<Option>`s, or `<Input>`. Their
-//! attributes are literals, so the answer is read here from the body's syntax
-//! tree, with nothing run. A question with none of them is answered by a
-//! component of the course's own.
+//! A question is answered with one of the player's elements, which it imports
+//! from `parameter` and writes in its body: `<Choice>` and its `<Option>`s, or
+//! `<Input>`. Their attributes are literals, so the answer is read here from
+//! the body's syntax tree, with nothing run. A question with none of them is
+//! answered by a component of the course's own.
+
+use std::collections::BTreeMap;
 
 use oxc::allocator::Allocator;
 use oxc::ast::ast::{ArrayExpressionElement, Expression};
 use oxc::parser::Parser;
 use oxc::span::SourceType;
+use oxc::syntax::module_record::ImportImportName;
 use satteri_arena::{Arena, Mdast};
 use satteri_ast::mdast::{
     MDX_ATTR_BOOLEAN_PROP, MDX_ATTR_EXPRESSION_PROP, MDX_ATTR_LITERAL_PROP, MdastNodeType, decode_mdx_jsx_attr,
@@ -31,9 +34,85 @@ pub const DIALECT: Options = Options::ENABLE_GFM
     .union(Options::ENABLE_PLUSES_DELIMITED_METADATA_BLOCKS)
     .union(Options::ENABLE_MDX);
 
-/// The elements a player gives a question's body. A course does not import
-/// them, and does not name a component of its own after one.
+/// The elements of the `parameter` module that answer a question. Only a
+/// question's own file uses them.
 pub const ELEMENTS: [&str; 3] = ["Choice", "Option", "Input"];
+
+/// The question elements a module imports from `parameter`: each name it is
+/// known by in the module, and the element it is. `import { Choice as Pick }`
+/// is `("Pick", "Choice")`. `code` is JavaScript or TypeScript, as `source_type` says.
+pub fn imported_elements(code: &str, source_type: SourceType) -> Vec<(String, &'static str)> {
+    let allocator = Allocator::default();
+    let parsed = Parser::new(&allocator, code, source_type).parse();
+    parsed
+        .module_record
+        .import_entries
+        .iter()
+        .filter(|entry| entry.module_request.name == "parameter" && !entry.is_type)
+        .filter_map(|entry| match &entry.import_name {
+            ImportImportName::Name(name) => ELEMENTS
+                .iter()
+                .find(|element| **element == name.name.as_str())
+                .map(|element| (entry.local_name.name.to_string(), *element)),
+            _ => None,
+        })
+        .collect()
+}
+
+/// The `import` and `export` statements of an MDX file, as one module.
+fn statements(arena: &Arena<Mdast>, source: &str) -> String {
+    let mut code = String::new();
+    for id in 0..arena.len() as u32 {
+        let node = arena.get_node(id);
+        if MdastNodeType::from_u8(node.node_type) == Some(MdastNodeType::MdxjsEsm)
+            && let Some(text) = source.get(node.start_offset as usize..node.end_offset as usize)
+        {
+            code.push_str(text);
+            code.push('\n');
+        }
+    }
+    code
+}
+
+/// The question elements an MDX file imports from `parameter`, by the name
+/// each is written with in it, and the line of the file the import is on.
+pub fn imports_of_elements(source: &str) -> Vec<Element> {
+    let (arena, _) = satteri_pulldown_cmark::parse(source, DIALECT);
+    let mut found = Vec::new();
+    for id in 0..arena.len() as u32 {
+        let node = arena.get_node(id);
+        if MdastNodeType::from_u8(node.node_type) == Some(MdastNodeType::MdxjsEsm)
+            && let Some(text) = source.get(node.start_offset as usize..node.end_offset as usize)
+        {
+            for (_, element) in imported_elements(text, SourceType::mjs()) {
+                found.push(Element {
+                    name: element.to_string(),
+                    line: node.start_line,
+                });
+            }
+        }
+    }
+    found
+}
+
+/// Each element of the body, by the name it is written with, and the
+/// question element it is when it is one of those the file imports.
+struct Names(BTreeMap<String, &'static str>);
+
+impl Names {
+    fn of(arena: &Arena<Mdast>, source: &str) -> Self {
+        Names(
+            imported_elements(&statements(arena, source), SourceType::mjs())
+                .into_iter()
+                .collect(),
+        )
+    }
+
+    /// The question element the node is, if it is one.
+    fn element(&self, arena: &Arena<Mdast>, id: u32) -> Option<&'static str> {
+        element_name(arena, id).and_then(|name| self.0.get(name).copied())
+    }
+}
 
 /// One JSX element of a body, by its name, and the line of the file it starts on.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -111,10 +190,11 @@ pub fn read_check(id: &str, source: &str) -> (Option<Check>, Vec<String>) {
             stack.push(child);
         }
     }
+    let names = Names::of(&arena, source);
     let mut problems = Vec::new();
     let mut asked: Vec<(u32, &str)> = Vec::new();
     for node in order {
-        let Some(name) = element_name(&arena, node) else {
+        let Some(name) = names.element(&arena, node) else {
             continue;
         };
         let line = arena.get_node(node).start_line;
@@ -122,7 +202,7 @@ pub fn read_check(id: &str, source: &str) -> (Option<Check>, Vec<String>) {
             "Choice" | "Input" => asked.push((node, name)),
             "Option" => {
                 let parent = parents[node as usize];
-                if parent == u32::MAX || element_name(&arena, parent) != Some("Choice") {
+                if parent == u32::MAX || names.element(&arena, parent) != Some("Choice") {
                     problems.push(format!(
                         "question `{id}` has an `<Option>` outside a `<Choice>` (line {line})"
                     ));
@@ -144,7 +224,7 @@ pub fn read_check(id: &str, source: &str) -> (Option<Check>, Vec<String>) {
     }
     let line = arena.get_node(node).start_line;
     let check = match name {
-        "Choice" => choice(id, &arena, node, line, &mut problems),
+        "Choice" => choice(id, &arena, &names, node, line, &mut problems),
         _ => input(id, &arena, node, line, &mut problems),
     };
     (check, problems)
@@ -158,13 +238,20 @@ fn no_attributes(id: &str, arena: &Arena<Mdast>, node: u32, name: &str, line: u3
     }
 }
 
-fn choice(id: &str, arena: &Arena<Mdast>, node: u32, line: u32, problems: &mut Vec<String>) -> Option<Check> {
+fn choice(
+    id: &str,
+    arena: &Arena<Mdast>,
+    names: &Names,
+    node: u32,
+    line: u32,
+    problems: &mut Vec<String>,
+) -> Option<Check> {
     no_attributes(id, arena, node, "Choice", line, problems);
     let mut options = Vec::new();
     let mut correct = Vec::new();
     for &child in arena.get_children(node) {
         let child_line = arena.get_node(child).start_line;
-        if element_name(arena, child) != Some("Option") {
+        if names.element(arena, child) != Some("Option") {
             if !text_content(arena, child).trim().is_empty() || element_name(arena, child).is_some() {
                 problems.push(format!(
                     "question `{id}` has something other than an `<Option>` in its `<Choice>` (line {child_line})"
@@ -324,7 +411,14 @@ fn string_list(code: &str) -> Option<Vec<String>> {
 mod tests {
     use super::*;
 
+    /// Read a question whose file imports the elements, on its first two lines.
     fn read(body: &str) -> Result<Check, String> {
+        read_as_written(&format!(
+            "import {{ Choice, Option, Input }} from \"parameter\"\n\n{body}"
+        ))
+    }
+
+    fn read_as_written(body: &str) -> Result<Check, String> {
         match read_check("q", body) {
             (Some(check), problems) if problems.is_empty() => Ok(check),
             (_, problems) => Err(problems.join("; ")),
@@ -441,7 +535,35 @@ mod tests {
         assert_eq!(read("import Ear from './Ear.tsx'\n\n<Ear />\n").unwrap(), Check::Custom);
         let error = read("<Input answer=\"a\" />\n\n<Choice><Option correct>a</Option><Option>b</Option></Choice>\n")
             .unwrap_err();
-        assert!(error.contains("more than once") && error.contains("line 3"), "{error}");
+        assert!(error.contains("more than once") && error.contains("line 5"), "{error}");
+        // The elements are the ones imported from `parameter`, by whatever name.
+        assert_eq!(
+            read_as_written("import { Input as Blank } from \"parameter\"\n\nIt is <Blank answer=\"5\" />.\n").unwrap(),
+            Check::Input {
+                accept: vec!["5".into()]
+            }
+        );
+        // A `<Choice>` that is not imported from `parameter` is a component of the
+        // course's own, and the question is answered by it.
+        assert_eq!(
+            read_as_written("import Choice from './Choice.tsx'\n\n<Choice><Option>a</Option></Choice>\n").unwrap(),
+            Check::Custom
+        );
+        assert_eq!(
+            imports_of_elements(
+                "+++\n+++\nimport { Choice, Option as O } from 'parameter'\nimport { useKeys } from 'parameter'\n\nText.\n"
+            ),
+            vec![
+                Element {
+                    name: "Choice".into(),
+                    line: 3
+                },
+                Element {
+                    name: "Option".into(),
+                    line: 3
+                }
+            ]
+        );
         // In a code block, an element is only being shown.
         assert_eq!(read("```mdx\n<Input answer=\"a\" />\n```\n").unwrap(), Check::Custom);
     }

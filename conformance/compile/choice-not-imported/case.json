@@ -1,0 +1,5 @@
+{
+  "about": "A question that uses Choice without importing it from parameter: like any component, it is neither imported nor defined.",
+  "body": "question.mdx",
+  "compiles": false
+}

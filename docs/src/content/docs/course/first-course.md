@@ -73,17 +73,21 @@ Worked example: 10% of 80 is 8, so 30% of 80 is three of those, 24.
 
 ## 3. Two questions
 
-A question is a folder inside the topic, holding `question.mdx`. Its body is the prompt, and says how the question is answered, with one of the player's two elements. Neither needs an import.
+A question is a folder inside the topic, holding `question.mdx`. Its body is the prompt, and says how the question is answered, with one of the two question elements it imports from `parameter`, the module every player gives a course.
 
 `ten-percent/question.mdx` takes a typed answer, with `<Input>`. `answer` is what to type:
 
 ```mdx
+import { Input } from "parameter"
+
 What is 10% of 60? <Input answer="6" />
 ```
 
 `a-quarter/question.mdx` shows its options to pick from, with `<Choice>`. The right one is marked `correct`:
 
 ```mdx
+import { Choice, Option } from "parameter"
+
 What is 25% of 100?
 
 <Choice>
@@ -115,6 +119,8 @@ Worked example: 20% off 50 is 50 − 10, which is 40.
 `src/02-discount/after/question.mdx`:
 
 ```mdx
+import { Input } from "parameter"
+
 A shirt costs 50. It is 20% off. What do you pay? <Input answer="40" />
 ```
 

@@ -24,6 +24,7 @@ A course imports exactly three modules from its player, by these names:
 | `useQuestion()` | A React hook. Returns `{ answer, answered }`: the question on screen, as a component in it sees it. |
 | `Result` | A type: what `answer` takes. |
 | `useKeys(handler)` | A React hook. Gives the component the keyboard. |
+| `Choice`, `Option`, `Input` | The question elements. A question's own file imports them, and [the course format](/spec/course/#answering-a-question) says how it writes them. |
 
 ### `useQuestion()`
 
@@ -54,7 +55,7 @@ A key typed into a text field, and a key pressed with Ctrl or Cmd held, is never
 
 ## The question elements
 
-A player gives a question's own file three components, `Choice`, `Option`, and `Input`, and no other file any. It passes them the way MDX passes components to a body, as `components`: `<Body components={{ Choice, Option, Input }} />`. [The course format](/spec/course/#answering-a-question) says how a course writes them and how each is graded. What they look like is the player's, and these are what they do:
+`Choice`, `Option`, and `Input` are exports of the `parameter` module, which a question's own file imports. [The course format](/spec/course/#answering-a-question) says how a course writes them and how each is graded. What they look like is the player's, and these are what they do:
 
 - **`<Choice>`** draws its options, in the order they are written, for the learner to pick one. Each `<Option>`'s children are drawn as they are written, images, paragraphs, and components included, and the whole option is what is picked. A control inside an option, such as a component's button that plays a sound, works without picking it. Picking one answers the question with that option, by its place, from 0.
 - **`<Input>`** draws a text field where it is written: in a sentence, or on its own line. Submitting non-empty text answers the question with it.

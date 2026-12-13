@@ -21,7 +21,7 @@
 
 mod mdx;
 
-pub use mdx::{Body, compile_mdx, leads_outside};
+pub use mdx::{compile_mdx, leads_outside};
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fs;
@@ -32,6 +32,7 @@ use oxc::codegen::Codegen;
 use oxc::parser::Parser;
 use oxc::semantic::SemanticBuilder;
 use oxc::span::{SourceType, Span};
+use oxc::syntax::module_record::ImportImportName;
 use oxc::transformer::{TransformOptions, Transformer};
 use parameter_course::{Course, Diagnostic, Error, FileKind, Import, Severity, kind_of, resolve_import};
 
@@ -85,7 +86,7 @@ pub fn build_course(course: &Course, addresses: &dyn Addresses) -> Built {
     match course.mdx_sources() {
         Ok(bodies) => {
             for body in bodies {
-                match compile_mdx(&body.source, Body::of(&body.path)) {
+                match compile_mdx(&body.source) {
                     Ok(code) => compiled.push(CompiledMdx { path: body.path, code }),
                     Err(message) => failures.push(Diagnostic {
                         severity: Severity::Error,
@@ -269,6 +270,20 @@ fn link(source: Source<'_>, path: &str, script: &str, addresses: &dyn Addresses)
     if let Some(problem) = parsed.errors.first() {
         return Err(err(describe(problem, script)));
     }
+    // `Choice`, `Option`, and `Input` answer a question, which a tool reads from the
+    // question's own file. Anywhere else, their answer could not be read.
+    if !is_question(path)
+        && let Some(entry) = parsed.module_record.import_entries.iter().find(|entry| {
+            entry.module_request.name == "parameter"
+                && matches!(&entry.import_name, ImportImportName::Name(name) if parameter_course::ELEMENTS.contains(&name.name.as_str()))
+        })
+    {
+        return Err(err(format!(
+            "`{path}` imports `{}` from `parameter`. `Choice`, `Option`, and `Input` are for a question's own file, `{}`, where the answer can be read",
+            entry.local_name.name,
+            parameter_course::QUESTION_FILE
+        )));
+    }
     // The parser says where each specifier is written, quotes included.
     let text = |span: Span| &script[span.start as usize..span.end as usize];
     let mut sources: Vec<(Span, String)> = Vec::new();
@@ -305,6 +320,11 @@ fn link(source: Source<'_>, path: &str, script: &str, addresses: &dyn Addresses)
     }
     imports.reverse();
     Ok(Module { code: linked, imports })
+}
+
+/// Whether the course file at `path` is a question's own file.
+fn is_question(path: &str) -> bool {
+    path == parameter_course::QUESTION_FILE || path.ends_with(&format!("/{}", parameter_course::QUESTION_FILE))
 }
 
 /// The inside of a string written with one kind of quote and no escape.

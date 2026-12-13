@@ -302,14 +302,11 @@ impl Pass<'_> {
                     let lesson = topic.lesson.clone();
                     self.check_references(dir, &lesson, &record);
                     // A lesson asks nothing, so it has no question of its own.
-                    if let Some(element) = crate::body::components(&text)
-                        .into_iter()
-                        .find(|element| crate::body::ELEMENTS.contains(&element.name.as_str()))
-                    {
+                    if let Some(element) = crate::body::imports_of_elements(&text).into_iter().next() {
                         self.fault(
                             Some(record.clone()),
                             format!(
-                                "topic `{name}` has a `<{}>` in its lesson. `<Choice>` and `<Input>` are for a question (line {})",
+                                "topic `{name}` imports `{}` in its lesson. `Choice`, `Option`, and `Input` are for a question's own file (line {})",
                                 element.name, element.line
                             ),
                         );
@@ -510,9 +507,10 @@ impl Pass<'_> {
                 // The score has to come from a component, and a component is
                 // either imported or written in the body. A body with neither
                 // cannot report one.
-                let imports = references(&question.prompt)
-                    .iter()
-                    .any(|reference| matches!(reference, Reference::Import(_)));
+                // `parameter` and `react` are the player's, and answer nothing by themselves.
+                let imports = references(&question.prompt).iter().any(|reference| {
+                    matches!(reference, Reference::Import(specifier) if !crate::parse::APP_MODULES.contains(&specifier.as_str()))
+                });
                 if !imports && !question.prompt.contains("export ") {
                     self.fault(
                         path,
@@ -668,7 +666,16 @@ mod tests {
     fn question(root: &Path, dir: &str, answer: &str, prompt: &str) {
         let file = root.join(format!("src/{dir}/{QUESTION_FILE}"));
         fs::create_dir_all(file.parent().unwrap()).unwrap();
-        fs::write(file, format!("{prompt}\n\n{answer}\n")).unwrap();
+        // The header, when there is one, is first, and the import after it.
+        let (header, prompt) = match prompt.strip_prefix("+++\n").and_then(|rest| rest.split_once("+++\n")) {
+            Some((header, prompt)) => (format!("+++\n{header}+++\n"), prompt.trim_start()),
+            None => (String::new(), prompt),
+        };
+        fs::write(
+            file,
+            format!("{header}import {{ Choice, Option, Input }} from \"parameter\"\n\n{prompt}\n\n{answer}\n"),
+        )
+        .unwrap();
     }
 
     const EXACT: &str = "<Input answer=\"5\" />";

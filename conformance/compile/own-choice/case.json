@@ -1,0 +1,5 @@
+{
+  "about": "A course's own component named Choice: the name is the course's, since it is not imported from parameter.",
+  "body": "question.mdx",
+  "compiles": true
+}
