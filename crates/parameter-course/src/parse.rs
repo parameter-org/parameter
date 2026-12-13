@@ -181,6 +181,10 @@ pub fn with_requires(text: &str, requires: &[String]) -> Option<String> {
 pub struct QuestionRead {
     pub file: Option<Question>,
     pub problems: Vec<String>,
+    /// What the file links to, from the same parse.
+    pub references: Vec<crate::mdx::Reference>,
+    /// The components the file uses, by the name written, from the same parse.
+    pub components: Vec<crate::mdx::Element>,
 }
 
 /// Read a question file without stopping at the first problem. `id` is the
@@ -189,6 +193,8 @@ pub fn read_question(id: &str, text: &str) -> QuestionRead {
     let failed = |problem: String| QuestionRead {
         file: None,
         problems: vec![problem],
+        references: Vec::new(),
+        components: Vec::new(),
     };
     let (header, body) = match split_header(text) {
         Ok(parts) => parts,
@@ -219,7 +225,8 @@ pub fn read_question(id: &str, text: &str) -> QuestionRead {
             .filter(|pass| *pass > 0.0 && *pass <= 1.0)
             .ok_or_else(|| format!("question `{id}` has a `pass` that is not a number above 0 and at most 1")),
     };
-    let (check, mut problems) = crate::body::read_check(id, text);
+    let mdx = crate::mdx::Mdx::parse(text);
+    let (check, mut problems) = crate::body::read_check(id, &mdx);
     let pass = match pass {
         Ok(pass) => pass,
         Err(problem) => {
@@ -238,90 +245,12 @@ pub fn read_question(id: &str, text: &str) -> QuestionRead {
         check,
         pass,
     });
-    QuestionRead { file, problems }
-}
-
-/// What a body refers to outside itself.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Reference {
-    /// The specifier of an `import` line.
-    Import(String),
-    /// A Markdown image whose address is not a web address.
-    Image { address: String, described: bool },
-    /// A tag written with a plain path, `src="clip.mp3"`.
-    Source(String),
-}
-
-/// The imports and local images of an MDX body, in order. Lines inside a
-/// fenced code block are skipped. This reads lines, not MDX: it finds an
-/// `import` that starts a line, an image written as `![alt](address)`, and
-/// a tag whose `src` is a quoted path.
-pub fn references(body: &str) -> Vec<Reference> {
-    let mut found = Vec::new();
-    let mut fenced = false;
-    for line in body.lines() {
-        let trimmed = line.trim_start();
-        if trimmed.starts_with("```") || trimmed.starts_with("~~~") {
-            fenced = !fenced;
-            continue;
-        }
-        if fenced {
-            continue;
-        }
-        if line.starts_with("import ") || line.starts_with("import\"") || line.starts_with("import'") {
-            if let Some(specifier) = last_quoted(line) {
-                found.push(Reference::Import(specifier));
-            }
-            continue;
-        }
-        let mut rest = line;
-        while let Some(start) = rest.find("![") {
-            rest = &rest[start + 2..];
-            let Some(close) = rest.find("](") else {
-                break;
-            };
-            let described = !rest[..close].trim().is_empty();
-            let after = &rest[close + 2..];
-            let Some(end) = after.find(')') else {
-                break;
-            };
-            let address = after[..end].split_whitespace().next().unwrap_or("");
-            if !address.is_empty() && !address.contains("://") && !address.starts_with("data:") {
-                found.push(Reference::Image {
-                    address: address.to_string(),
-                    described,
-                });
-            }
-            rest = &after[end + 1..];
-        }
-        for (at, _) in line.match_indices("src=") {
-            // Not in a code span, where it is only being shown.
-            if line[..at].matches('`').count() % 2 == 1 {
-                continue;
-            }
-            let after = &line[at + 4..];
-            let Some(quote) = after.chars().next().filter(|c| *c == '"' || *c == '\'') else {
-                continue;
-            };
-            let Some(end) = after[1..].find(quote) else {
-                continue;
-            };
-            let address = &after[1..=end];
-            if !address.is_empty() && !address.contains("://") && !address.starts_with("data:") {
-                found.push(Reference::Source(address.to_string()));
-            }
-        }
+    QuestionRead {
+        file,
+        problems,
+        references: mdx.references(),
+        components: mdx.components(),
     }
-    found
-}
-
-/// The last quoted string on a line: the specifier of an import.
-fn last_quoted(line: &str) -> Option<String> {
-    let line = line.trim_end().trim_end_matches(';').trim_end();
-    let quote = line.chars().last().filter(|c| *c == '"' || *c == '\'')?;
-    let inner = &line[..line.len() - 1];
-    let start = inner.rfind(quote)?;
-    Some(inner[start + 1..].to_string())
 }
 
 /// A folder's name without its order number. A leading run of digits and a
@@ -373,16 +302,20 @@ pub fn valid_id(id: &str) -> bool {
     id.split('/').all(crate::manifest::valid_part)
 }
 
-/// Whether a given answer matches an expected one: equal once each is
-/// trimmed, lowercased, and has every run of whitespace made one space. An
-/// empty answer matches nothing.
+/// Whether a given answer matches an expected one: equal once each is in
+/// Unicode's composed form (NFC), trimmed, lowercased, and has every run of
+/// whitespace made one space. An empty answer matches nothing.
 pub fn equivalent(given: &str, expected: &str) -> bool {
     let given = normalize_answer(given);
     !given.is_empty() && given == normalize_answer(expected)
 }
 
 fn normalize_answer(value: &str) -> String {
-    value.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase()
+    use unicode_normalization::UnicodeNormalization;
+    // `é` is one character or `e` and an accent, as the keyboard sends it: one
+    // answer either way.
+    let composed: String = value.nfc().collect();
+    composed.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase()
 }
 
 #[cfg(test)]
@@ -451,6 +384,7 @@ mod tests {
                 assert!(!equivalent("5", "x = 5"));
                 assert!(!equivalent("x=5", "x = 5"));
                 assert!(!equivalent("", ""));
+                assert!(equivalent("caf\u{0065}\u{0301}", "caf\u{00e9}"));
             }
             other => panic!("expected an input, got {other:?}"),
         }
@@ -483,22 +417,6 @@ mod tests {
         );
         assert!(question("+++\nprompt = \"Old\"\n+++\nNew\n").is_err());
         assert!(question("+++\n[check]\npass = 1\n+++\nQ?\n").is_err());
-    }
-
-    #[test]
-    fn imports_and_images_are_found_outside_code() {
-        let body = "import Tuner from \"./Tuner\"\nimport { useQuestion } from 'parameter';\n\nA fifth.\n\n![String](./string.svg) and ![Web](https://example.com/a.png)\n\n```js\nimport nothing from \"./ignored\"\n```\n";
-        assert_eq!(
-            references(body),
-            vec![
-                Reference::Import("./Tuner".to_string()),
-                Reference::Import("parameter".to_string()),
-                Reference::Image {
-                    address: "./string.svg".to_string(),
-                    described: true,
-                },
-            ]
-        );
     }
 
     #[test]

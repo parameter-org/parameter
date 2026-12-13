@@ -7,206 +7,33 @@
 //! the body's syntax tree, with nothing run. A question with none of them is
 //! answered by a component of the course's own.
 
-use std::collections::BTreeMap;
-
 use oxc::allocator::Allocator;
 use oxc::ast::ast::{ArrayExpressionElement, Expression};
 use oxc::parser::Parser;
 use oxc::span::SourceType;
-use oxc::syntax::module_record::ImportImportName;
 use satteri_arena::{Arena, Mdast};
-use satteri_ast::mdast::{
-    MDX_ATTR_BOOLEAN_PROP, MDX_ATTR_EXPRESSION_PROP, MDX_ATTR_LITERAL_PROP, MdastNodeType, decode_mdx_jsx_attr,
-    decode_mdx_jsx_attr_count, decode_mdx_jsx_element_name, text_content,
-};
-use satteri_pulldown_cmark::Options;
+use satteri_ast::mdast::{MdastNodeType, text_content};
 
+use crate::mdx::{Mdx, Value};
 use crate::parse::Check;
 
-/// What a body may hold: GitHub's Markdown, the TOML header between `+++`
-/// lines as front matter, and MDX. Nothing else, so maths, YAML front matter,
-/// and the rest of the parser's extensions are off.
-pub const DIALECT: Options = Options::ENABLE_GFM
-    .union(Options::ENABLE_TABLES)
-    .union(Options::ENABLE_FOOTNOTES)
-    .union(Options::ENABLE_STRIKETHROUGH)
-    .union(Options::ENABLE_TASKLISTS)
-    .union(Options::ENABLE_PLUSES_DELIMITED_METADATA_BLOCKS)
-    .union(Options::ENABLE_MDX);
-
-/// The elements of the `parameter` module that answer a question. Only a
-/// question's own file uses them.
-pub const ELEMENTS: [&str; 3] = ["Choice", "Option", "Input"];
-
-/// The question elements a module imports from `parameter`: each name it is
-/// known by in the module, and the element it is. `import { Choice as Pick }`
-/// is `("Pick", "Choice")`. `code` is JavaScript or TypeScript, as `source_type` says.
-pub fn imported_elements(code: &str, source_type: SourceType) -> Vec<(String, &'static str)> {
-    let allocator = Allocator::default();
-    let parsed = Parser::new(&allocator, code, source_type).parse();
-    parsed
-        .module_record
-        .import_entries
-        .iter()
-        .filter(|entry| entry.module_request.name == "parameter" && !entry.is_type)
-        .filter_map(|entry| match &entry.import_name {
-            ImportImportName::Name(name) => ELEMENTS
-                .iter()
-                .find(|element| **element == name.name.as_str())
-                .map(|element| (entry.local_name.name.to_string(), *element)),
-            _ => None,
-        })
-        .collect()
-}
-
-/// The `import` and `export` statements of an MDX file, as one module.
-fn statements(arena: &Arena<Mdast>, source: &str) -> String {
-    let mut code = String::new();
-    for id in 0..arena.len() as u32 {
-        let node = arena.get_node(id);
-        if MdastNodeType::from_u8(node.node_type) == Some(MdastNodeType::MdxjsEsm)
-            && let Some(text) = source.get(node.start_offset as usize..node.end_offset as usize)
-        {
-            code.push_str(text);
-            code.push('\n');
-        }
-    }
-    code
-}
-
-/// The question elements an MDX file imports from `parameter`, by the name
-/// each is written with in it, and the line of the file the import is on.
-pub fn imports_of_elements(source: &str) -> Vec<Element> {
-    let (arena, _) = satteri_pulldown_cmark::parse(source, DIALECT);
-    let mut found = Vec::new();
-    for id in 0..arena.len() as u32 {
-        let node = arena.get_node(id);
-        if MdastNodeType::from_u8(node.node_type) == Some(MdastNodeType::MdxjsEsm)
-            && let Some(text) = source.get(node.start_offset as usize..node.end_offset as usize)
-        {
-            for (_, element) in imported_elements(text, SourceType::mjs()) {
-                found.push(Element {
-                    name: element.to_string(),
-                    line: node.start_line,
-                });
-            }
-        }
-    }
-    found
-}
-
-/// Each element of the body, by the name it is written with, and the
-/// question element it is when it is one of those the file imports.
-struct Names(BTreeMap<String, &'static str>);
-
-impl Names {
-    fn of(arena: &Arena<Mdast>, source: &str) -> Self {
-        Names(
-            imported_elements(&statements(arena, source), SourceType::mjs())
-                .into_iter()
-                .collect(),
-        )
-    }
-
-    /// The question element the node is, if it is one.
-    fn element(&self, arena: &Arena<Mdast>, id: u32) -> Option<&'static str> {
-        element_name(arena, id).and_then(|name| self.0.get(name).copied())
-    }
-}
-
-/// One JSX element of a body, by its name, and the line of the file it starts on.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Element {
-    pub name: String,
-    pub line: u32,
-}
-
-/// Every JSX element in an MDX file whose name starts with a capital, in order.
-pub fn components(source: &str) -> Vec<Element> {
-    let (arena, _) = satteri_pulldown_cmark::parse(source, DIALECT);
-    let mut found = Vec::new();
-    let mut stack = vec![0u32];
-    while let Some(id) = stack.pop() {
-        stack.extend(arena.get_children(id).iter().rev());
-        if let Some(name) = element_name(&arena, id)
-            && name.starts_with(|c: char| c.is_ascii_uppercase())
-        {
-            found.push(Element {
-                name: name.to_string(),
-                line: arena.get_node(id).start_line,
-            });
-        }
-    }
-    found
-}
-
-fn element_name(arena: &Arena<Mdast>, id: u32) -> Option<&str> {
-    let node = arena.get_node(id);
-    match MdastNodeType::from_u8(node.node_type) {
-        Some(MdastNodeType::MdxJsxFlowElement | MdastNodeType::MdxJsxTextElement) => {
-            Some(arena.get_str(decode_mdx_jsx_element_name(arena.get_type_data(id))))
-        }
-        _ => None,
-    }
-}
-
-/// One attribute as written: `correct`, `answer="5"`, or `answer={[…]}`.
-enum Value<'a> {
-    Bare,
-    Literal(&'a str),
-    Expression(&'a str),
-    Spread,
-}
-
-fn attributes(arena: &Arena<Mdast>, id: u32) -> Vec<(&str, Value<'_>)> {
-    let data = arena.get_type_data(id);
-    (0..decode_mdx_jsx_attr_count(data))
-        .map(|index| {
-            let (kind, name, value) = decode_mdx_jsx_attr(data, index);
-            let value = match kind {
-                MDX_ATTR_BOOLEAN_PROP => Value::Bare,
-                MDX_ATTR_LITERAL_PROP => Value::Literal(arena.get_str(value)),
-                MDX_ATTR_EXPRESSION_PROP => Value::Expression(arena.get_str(value)),
-                _ => Value::Spread,
-            };
-            (arena.get_str(name), value)
-        })
-        .collect()
-}
-
-/// How the question in `source`, the whole file, is answered, and every
+/// How the question in `mdx`, the whole file, is answered, and every
 /// problem with how it is written. `id` is the question's name.
-pub fn read_check(id: &str, source: &str) -> (Option<Check>, Vec<String>) {
-    let (arena, _) = satteri_pulldown_cmark::parse(source, DIALECT);
-    // The tree as it is from the root: a parser can leave nodes behind it
-    // replaced, which are in the arena and not in the tree.
-    let mut parents = vec![u32::MAX; arena.len()];
-    let mut order = Vec::new();
-    let mut stack = vec![0u32];
-    while let Some(id) = stack.pop() {
-        order.push(id);
-        for &child in arena.get_children(id).iter().rev() {
-            parents[child as usize] = id;
-            stack.push(child);
-        }
-    }
-    let names = Names::of(&arena, source);
+pub fn read_check(id: &str, mdx: &Mdx) -> (Option<Check>, Vec<String>) {
+    let arena = mdx.arena();
     let mut problems = Vec::new();
     let mut asked: Vec<(u32, &str)> = Vec::new();
-    for node in order {
-        let Some(name) = names.element(&arena, node) else {
+    for node in mdx.nodes() {
+        let Some(name) = mdx.question_element(node) else {
             continue;
         };
-        let line = arena.get_node(node).start_line;
+        let line = mdx.line(node);
         match name {
             "Choice" | "Input" => asked.push((node, name)),
-            "Option" => {
-                let parent = parents[node as usize];
-                if parent == u32::MAX || names.element(&arena, parent) != Some("Choice") {
-                    problems.push(format!(
-                        "question `{id}` has an `<Option>` outside a `<Choice>` (line {line})"
-                    ));
-                }
+            "Option" if mdx.parent(node).and_then(|parent| mdx.question_element(parent)) != Some("Choice") => {
+                problems.push(format!(
+                    "question `{id}` has an `<Option>` outside a `<Choice>` (line {line})"
+                ));
             }
             _ => {}
         }
@@ -224,42 +51,36 @@ pub fn read_check(id: &str, source: &str) -> (Option<Check>, Vec<String>) {
     }
     let line = arena.get_node(node).start_line;
     let check = match name {
-        "Choice" => choice(id, &arena, &names, node, line, &mut problems),
-        _ => input(id, &arena, node, line, &mut problems),
+        "Choice" => choice(id, mdx, node, line, &mut problems),
+        _ => input(id, mdx, node, line, &mut problems),
     };
     (check, problems)
 }
 
-fn no_attributes(id: &str, arena: &Arena<Mdast>, node: u32, name: &str, line: u32, problems: &mut Vec<String>) {
-    for (attribute, _) in attributes(arena, node) {
+fn no_attributes(id: &str, mdx: &Mdx, node: u32, name: &str, line: u32, problems: &mut Vec<String>) {
+    for (attribute, _) in mdx.attributes(node) {
         problems.push(format!(
             "question `{id}` gives `<{name}>` `{attribute}`, which it does not take (line {line})"
         ));
     }
 }
 
-fn choice(
-    id: &str,
-    arena: &Arena<Mdast>,
-    names: &Names,
-    node: u32,
-    line: u32,
-    problems: &mut Vec<String>,
-) -> Option<Check> {
-    no_attributes(id, arena, node, "Choice", line, problems);
+fn choice(id: &str, mdx: &Mdx, node: u32, line: u32, problems: &mut Vec<String>) -> Option<Check> {
+    let arena = mdx.arena();
+    no_attributes(id, mdx, node, "Choice", line, problems);
     let mut options = Vec::new();
     let mut correct = Vec::new();
     for &child in arena.get_children(node) {
         let child_line = arena.get_node(child).start_line;
-        if names.element(arena, child) != Some("Option") {
-            if !text_content(arena, child).trim().is_empty() || element_name(arena, child).is_some() {
+        if mdx.question_element(child) != Some("Option") {
+            if !text_content(arena, child).trim().is_empty() || mdx.element_name(child).is_some() {
                 problems.push(format!(
                     "question `{id}` has something other than an `<Option>` in its `<Choice>` (line {child_line})"
                 ));
             }
             continue;
         }
-        for (attribute, value) in attributes(arena, child) {
+        for (attribute, value) in mdx.attributes(child) {
             match (attribute, value) {
                 ("correct", Value::Bare) => correct.push(options.len()),
                 ("correct", _) => problems.push(format!(
@@ -347,14 +168,14 @@ fn plain_text(arena: &Arena<Mdast>, node: u32) -> String {
     out.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-fn input(id: &str, arena: &Arena<Mdast>, node: u32, line: u32, problems: &mut Vec<String>) -> Option<Check> {
-    if !arena.get_children(node).is_empty() {
+fn input(id: &str, mdx: &Mdx, node: u32, line: u32, problems: &mut Vec<String>) -> Option<Check> {
+    if !mdx.arena().get_children(node).is_empty() {
         problems.push(format!(
             "question `{id}` writes something inside `<Input>`. It closes itself: `<Input answer=\"…\" />` (line {line})"
         ));
     }
     let mut accept = None;
-    for (attribute, value) in attributes(arena, node) {
+    for (attribute, value) in mdx.attributes(node) {
         match (attribute, value) {
             ("answer", Value::Literal(text)) => accept = Some(vec![text.to_string()]),
             ("answer", Value::Expression(code)) => match string_list(code) {
@@ -419,7 +240,7 @@ mod tests {
     }
 
     fn read_as_written(body: &str) -> Result<Check, String> {
-        match read_check("q", body) {
+        match read_check("q", &Mdx::parse(body)) {
             (Some(check), problems) if problems.is_empty() => Ok(check),
             (_, problems) => Err(problems.join("; ")),
         }
@@ -549,30 +370,7 @@ mod tests {
             read_as_written("import Choice from './Choice.tsx'\n\n<Choice><Option>a</Option></Choice>\n").unwrap(),
             Check::Custom
         );
-        assert_eq!(
-            imports_of_elements(
-                "+++\n+++\nimport { Choice, Option as O } from 'parameter'\nimport { useKeys } from 'parameter'\n\nText.\n"
-            ),
-            vec![
-                Element {
-                    name: "Choice".into(),
-                    line: 3
-                },
-                Element {
-                    name: "Option".into(),
-                    line: 3
-                }
-            ]
-        );
         // In a code block, an element is only being shown.
         assert_eq!(read("```mdx\n<Input answer=\"a\" />\n```\n").unwrap(), Check::Custom);
-    }
-
-    #[test]
-    fn the_capitalised_elements_of_a_body_are_found_with_their_lines() {
-        let found =
-            components("+++\npass = 1\n+++\n\nText <Tap />.\n\n<Choice>\n<Option>a</Option>\n</Choice>\n\n<b>x</b>\n");
-        let names: Vec<_> = found.iter().map(|e| (e.name.as_str(), e.line)).collect();
-        assert_eq!(names, vec![("Tap", 5), ("Choice", 7), ("Option", 8)]);
     }
 }

@@ -214,7 +214,7 @@ A player may show the right option, or the first of `answer`, without the learne
 
 ### 6.1 Matching
 
-A given string matches an expected one when they are equal after each is trimmed, has every run of whitespace made one space, and is made lowercase. An empty given string matches nothing.
+A given string matches an expected one when they are equal after each is put in Unicode's composed form (NFC), trimmed, has every run of whitespace made one space, and is made lowercase by Unicode's default case mapping. So `é` typed as one character matches `é` typed as `e` and an accent, and `É` matches `é`. An empty given string matches nothing.
 
 Nothing else is done: `x=4` does not match `x = 4`, `4` does not match `x = 4`, and `0.5` does not match `1/2`. An author lists each form an answer may take in `answer`, and a check that needs more, such as comparing numbers, is a component of the course's own.
 

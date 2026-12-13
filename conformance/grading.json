@@ -111,6 +111,18 @@
     }
   },
   {
+    "about": "an accent typed as its own mark is the same letter: both are made composed (NFC)",
+    "question": "import { Input } from \"parameter\"\n\nWhat is the French for coffee?\n\n<Input answer=\"café\" />\n",
+    "answer": {
+      "text": "café"
+    },
+    "result": {
+      "score": 1,
+      "passed": true,
+      "response": "café"
+    }
+  },
+  {
     "about": "any of several accepted answers",
     "question": "import { Input } from \"parameter\"\n\nA question?\n\n<Input answer={[\"660\", \"660 Hz\"]} />\n",
     "answer": {

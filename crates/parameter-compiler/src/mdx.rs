@@ -10,15 +10,15 @@ use oxc::ast::ast::{Argument, CallExpression, Expression, ObjectPropertyKind, Pr
 use oxc::ast_visit::{Visit, walk};
 use oxc::parser::Parser;
 use oxc::span::{SourceType, Span};
-use parameter_course::{DIALECT, ELEMENTS};
-use satteri_ast::mdast::{DefinitionData, LinkData, MdastNodeType};
+use parameter_course::{DIALECT, ELEMENTS, Mdx};
 
 /// Compile one MDX file of a course, header and all, to a JavaScript module.
 /// A line number in an error is a line of the file.
 pub fn compile_mdx(source: &str) -> Result<String, String> {
-    check_links(source)?;
+    let mdx = Mdx::parse(source);
+    check_links(&mdx)?;
     let code = satteri_mdxjs::compile(source, &Default::default(), DIALECT).map_err(|error| error.to_string())?;
-    check_names(source, &code)?;
+    check_names(&mdx)?;
     images_to_imports(&code)
 }
 
@@ -102,32 +102,22 @@ fn is_course_path(address: &str) -> bool {
     !address.is_empty() && !address.contains("://") && !address.starts_with("data:") && !address.starts_with("//")
 }
 
-/// The compiler knows every name a body defines or imports. A component it
-/// does not find is looked for in components passed to the body when it is
-/// shown, and the compiled body throws if it is not there. A player passes
-/// none, so such a body can never be shown: it is an error here, where the
-/// author sees it, and not when a learner opens it.
-fn check_names(source: &str, code: &str) -> Result<(), String> {
-    const MISSING: &str = "_missingMdxReference(\"";
-    let Some(at) = code.find(MISSING) else {
+/// A component a body neither imports nor defines would be looked for in
+/// components passed to the body when it is shown, and the compiled body
+/// throws if it is not there. A player passes none, so such a body can never
+/// be shown: it is an error here, where the author sees it, and not when a
+/// learner opens it. The question elements are no different: a question
+/// imports them from `parameter`.
+fn check_names(mdx: &Mdx) -> Result<(), String> {
+    let Some(missing) = mdx.undefined_components().into_iter().next() else {
         return Ok(());
     };
-    let rest = &code[at + MISSING.len()..];
-    let name = &rest[..rest.find('"').unwrap_or(rest.len())];
-    let line = parameter_course::components(source)
-        .into_iter()
-        .find(|element| element.name == name)
-        .map(|element| format!(" (line {})", element.line))
-        .unwrap_or_default();
+    let name = missing.name.as_str();
     let import = if ELEMENTS.contains(&name) {
         let used: Vec<&str> = ELEMENTS
             .iter()
             .copied()
-            .filter(|element| {
-                parameter_course::components(source)
-                    .iter()
-                    .any(|found| found.name == *element)
-            })
+            .filter(|element| mdx.components().iter().any(|found| found.name == *element))
             .collect();
         format!(
             "It is the player's: `import {{ {} }} from \"parameter\"`",
@@ -137,7 +127,8 @@ fn check_names(source: &str, code: &str) -> Result<(), String> {
         format!("Import it, such as `import {name} from \"./{name}.tsx\"`")
     };
     Err(format!(
-        "`<{name}>` is used, and is neither imported nor defined. {import}{line}"
+        "`<{name}>` is used, and is neither imported nor defined. {import} (line {})",
+        missing.line
     ))
 }
 
@@ -153,22 +144,12 @@ pub fn leads_outside(address: &str) -> bool {
 /// A lesson links to the web, or to a place on the same page. A link to a
 /// file is an error: what a learner sees next is the player's to decide, and a
 /// file a lesson uses is imported, or shown as an image.
-fn check_links(source: &str) -> Result<(), String> {
-    let (arena, _) = satteri_pulldown_cmark::parse(source, DIALECT);
-    for id in 0..arena.len() as u32 {
-        let node = arena.get_node(id);
-        let url = if node.node_type == MdastNodeType::Link as u8 {
-            LinkData::from_bytes(arena.get_type_data(id)).url
-        } else if node.node_type == MdastNodeType::Definition as u8 {
-            DefinitionData::from_bytes(arena.get_type_data(id)).url
-        } else {
-            continue;
-        };
-        let url = arena.get_str(url);
-        if !leads_outside(url) && !url.starts_with('#') {
+fn check_links(mdx: &Mdx) -> Result<(), String> {
+    for link in mdx.links() {
+        if !leads_outside(&link.name) && !link.name.starts_with('#') {
             return Err(format!(
-                "link `{url}` does not lead to a web address. A lesson links to the web. It shows an image with `![…](file)`, and imports anything else (line {})",
-                node.start_line
+                "link `{}` does not lead to a web address. A lesson links to the web. It shows an image with `![…](file)`, and imports anything else (line {})",
+                link.name, link.line
             ));
         }
     }

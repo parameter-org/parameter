@@ -16,9 +16,9 @@ use serde::Serialize;
 use crate::files::{FileKind, import_target, kind_of, link_target, resolve};
 use crate::graph::{Edges, check_edges};
 use crate::manifest::{CourseManifest, MANIFEST, SRC, load_course};
+use crate::mdx::Reference;
 use crate::parse::{
-    Check, QUESTION_FILE, Question, Reference, TOPIC_FILE, Topic, folder_name, load_topic, natural_order,
-    read_question, references, valid_id,
+    Check, QUESTION_FILE, Question, TOPIC_FILE, Topic, folder_name, load_topic, natural_order, read_question, valid_id,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
@@ -299,10 +299,10 @@ impl Pass<'_> {
                             format!("topic `{name}` has no lesson below its header"),
                         );
                     }
-                    let lesson = topic.lesson.clone();
-                    self.check_references(dir, &lesson, &record);
+                    let mdx = crate::mdx::Mdx::parse(&text);
+                    self.check_references(dir, mdx.references(), &record);
                     // A lesson asks nothing, so it has no question of its own.
-                    if let Some(element) = crate::body::imports_of_elements(&text).into_iter().next() {
+                    if let Some(element) = mdx.imported_elements().into_iter().next() {
                         self.fault(
                             Some(record.clone()),
                             format!(
@@ -372,6 +372,8 @@ impl Pass<'_> {
                 }
             };
             let read = read_question(&id, &text);
+            let references = read.references;
+            let components = read.components;
             let before = self.diagnostics.len();
             for message in read.problems {
                 self.fault(Some(file.clone()), message);
@@ -380,9 +382,8 @@ impl Pass<'_> {
                 continue;
             };
             record.file = file.clone();
-            self.note_question(&record);
-            let prompt = record.prompt.clone();
-            self.check_references(&question.dir, &prompt, &file);
+            self.note_question(&record, &components);
+            self.check_references(&question.dir, references, &file);
             let broken = self.diagnostics[before..]
                 .iter()
                 .any(|diagnostic| diagnostic.severity == Severity::Error);
@@ -488,7 +489,7 @@ impl Pass<'_> {
         self.files.history = Some(history);
     }
 
-    fn note_question(&mut self, question: &Question) {
+    fn note_question(&mut self, question: &Question, components: &[crate::mdx::Element]) {
         let path = Some(question.file.clone());
         match &question.check {
             Check::Input { accept } => {
@@ -504,14 +505,9 @@ impl Pass<'_> {
             }
             Check::Choice { .. } => {}
             Check::Custom => {
-                // The score has to come from a component, and a component is
-                // either imported or written in the body. A body with neither
-                // cannot report one.
-                // `parameter` and `react` are the player's, and answer nothing by themselves.
-                let imports = references(&question.prompt).iter().any(|reference| {
-                    matches!(reference, Reference::Import(specifier) if !crate::parse::APP_MODULES.contains(&specifier.as_str()))
-                });
-                if !imports && !question.prompt.contains("export ") {
+                // The score has to come from a component the body draws. One
+                // it neither imports nor defines is an error the build reports.
+                if components.is_empty() {
                     self.fault(
                         path,
                         format!(
@@ -526,8 +522,8 @@ impl Pass<'_> {
 
     /// Every import and local image in a body has to lead to a file in the
     /// course. `dir` is the directory of the file the body is in.
-    fn check_references(&mut self, dir: &str, body: &str, file: &str) {
-        for reference in references(body) {
+    fn check_references(&mut self, dir: &str, references: Vec<Reference>, file: &str) {
+        for reference in references {
             match reference {
                 Reference::Import(specifier) => match import_target(dir, &specifier) {
                     Ok(None) => {}
