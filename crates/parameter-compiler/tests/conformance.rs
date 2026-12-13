@@ -4,7 +4,7 @@
 use std::fs;
 use std::path::PathBuf;
 
-use parameter_compiler::compile_mdx;
+use parameter_compiler::{Body, compile_mdx};
 use serde_json::Value;
 
 #[test]
@@ -22,7 +22,7 @@ fn each_body_compiles_or_is_refused_as_its_case_says() {
         let dir = cases.join(&name);
         let case: Value = serde_json::from_str(&fs::read_to_string(dir.join("case.json")).unwrap()).unwrap();
         let body = fs::read_to_string(dir.join(case["body"].as_str().unwrap())).unwrap();
-        let compiled = compile_mdx(&body);
+        let compiled = compile_mdx(&body, Body::of(case["body"].as_str().unwrap()));
         if case["compiles"].as_bool().unwrap() {
             assert!(compiled.is_ok(), "{name}: {}", compiled.unwrap_err());
         } else {

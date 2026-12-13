@@ -1,0 +1,7 @@
+{
+  "about": "A question header with a kind: the answer is written in the body, and the header holds only pass.",
+  "course": "course",
+  "error_in": [
+    "src/a/q/question.mdx"
+  ]
+}

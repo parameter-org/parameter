@@ -43,7 +43,7 @@ fn a_new_course_passes_every_check_and_builds() {
     assert!(checked.status.success(), "{}", text(&checked));
     assert!(text(&checked).contains("First steps"), "{}", text(&checked));
     assert!(
-        text(&checked).contains("6 lessons and questions built"),
+        text(&checked).contains("5 lessons and questions built"),
         "{}",
         text(&checked)
     );
@@ -63,7 +63,7 @@ fn a_course_with_a_mistake_fails_and_says_where() {
     let course = dir.join("broken");
     fs::write(
         course.join("src/01-getting-started/01-a-typed-answer/question.mdx"),
-        "+++\nkind = \"exact\"\n+++\n\nNo answer.\n",
+        "No answer.\n\n<Input />\n",
     )
     .unwrap();
     let checked = parameter(&course, &["check", "--format", "json"]);
@@ -168,7 +168,7 @@ fn init_fills_an_existing_folder_and_replaces_nothing() {
     fs::write(notes.join("src/01-mine/topic.mdx"), "Mine.\n").unwrap();
     fs::write(
         notes.join("src/01-mine/q/question.mdx"),
-        "+++\nkind = \"exact\"\naccept = [\"5\"]\n+++\n\nWhat is 2 + 3?\n",
+        "What is 2 + 3?\n\n<Input answer=\"5\" />\n",
     )
     .unwrap();
     let made = parameter(&dir, &["init", "notes"]);

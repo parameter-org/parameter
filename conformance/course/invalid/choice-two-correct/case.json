@@ -1,0 +1,7 @@
+{
+  "about": "A choice with two options marked correct.",
+  "course": "course",
+  "error_in": [
+    "src/a/q/question.mdx"
+  ]
+}

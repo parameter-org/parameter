@@ -1,6 +1,6 @@
 ---
 title: Player
-description: The specification of a player - what it gives a course, the parameter module and React, how it shows and styles a body, and how it loads a course.
+description: The specification of a player - what it gives a course, the parameter module, React, and the question elements, how it shows and styles a body, and how it loads a course.
 ---
 
 A **player** is a program that shows a course to a learner: [Para](https://github.com/parameter-org/para), or any other. This is the specification of what every player gives a course and does with it, in Parameter 0.1. A component written against it works in any player for the same version. What a player chooses for itself, such as which question comes next, its keys, and its look, is not here.
@@ -44,13 +44,23 @@ answer({ score: 0.75, response: "3 of 4 forces drawn" })
 A component does not say whether the answer passed. The player works that out from the score and the question's `pass` mark, which is the author's to set in the question's header.
 - `answered` is `true` once the question on screen has been answered, by any means, and is always `true` in a lesson.
 
-A [`custom`](/spec/course/#question-header) question's result is what its component answers with. A player does not offer to show the answer of a `custom` question, since the component holds it.
+A question answered by a component has the result the component answers with. A player does not offer to show the answer of such a question, since the component holds it.
 
 ### `useKeys(handler)`
 
 The player calls `handler(event)` with each `keydown` while the card that holds the component is the current one, before the player acts on the key itself. Returning `true` takes the key: the player does nothing more with it. Returning anything else leaves the key to the player.
 
 A key typed into a text field, and a key pressed with Ctrl or Cmd held, is never passed to a handler.
+
+## The question elements
+
+A player gives a question's own file three components, `Choice`, `Option`, and `Input`, and no other file any. It passes them the way MDX passes components to a body, as `components`: `<Body components={{ Choice, Option, Input }} />`. [The course format](/spec/course/#answering-a-question) says how a course writes them and how each is graded. What they look like is the player's, and these are what they do:
+
+- **`<Choice>`** draws its options, in the order they are written, for the learner to pick one. Each `<Option>`'s children are drawn as they are written, Markdown and all. Picking one answers the question with that option, by its place, from 0.
+- **`<Input>`** draws a text field where it is written: in a sentence, or on its own line. Submitting non-empty text answers the question with it.
+- **Once the question is answered,** the player shows the right answer beside the learner's, whether they passed or not: it marks the option that is `correct`, or shows the first of `answer`.
+
+`correct` and `answer` are props, so a player could read them in the page. A player grades from the file, as the course format says, and not from what the page sends it.
 
 ## Showing a body
 

@@ -1,5 +1,5 @@
 //! The course `parameter init` writes: small, and passing every check, with
-//! one question of each kind. The files are in `template/`, beside `src/`.
+//! a question of each way to answer one. The files are in `template/`, beside `src/`.
 
 /// Each file, by its path in a new course. `{{title}}` is filled in.
 const FILES: &[(&str, &str)] = &[
@@ -19,10 +19,6 @@ const FILES: &[(&str, &str)] = &[
     (
         "src/01-getting-started/02-a-choice/question.mdx",
         include_str!("../template/src/01-getting-started/02-a-choice/question.mdx"),
-    ),
-    (
-        "src/01-getting-started/03-in-your-own-words/question.mdx",
-        include_str!("../template/src/01-getting-started/03-in-your-own-words/question.mdx"),
     ),
     (
         "src/02-components/topic.mdx",

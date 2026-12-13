@@ -47,7 +47,7 @@ parameter init courses/intervals --title "Intervals"
 parameter init
 ```
 
-Makes a folder a course: the one you name, created if it does not exist, or else the folder you are in. An empty or new folder gets a small course that passes every check: two topics, one question of each kind, and a component. The title defaults to the folder's name, in words.
+Makes a folder a course: the one you name, created if it does not exist, or else the folder you are in. An empty or new folder gets a small course that passes every check: two topics, a typed answer, a choice, and a component. The title defaults to the folder's name, in words.
 
 ```
 parameter.toml        the manifest

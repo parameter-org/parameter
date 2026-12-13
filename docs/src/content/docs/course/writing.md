@@ -17,29 +17,35 @@ The questions of a topic are different ways of asking about the same idea, and a
 
 Write three or more questions for a topic. Parameter's app counts a topic learned after three right answers, and a repeat of one question counts only once every other question has been answered right. With three questions, a learner answers all three.
 
-Vary them: a typed answer, a choice, an explanation in the learner's words. A learner who has only seen one form of a question may have learned the form.
+Vary them: a typed answer, a choice, a component. A learner who has only seen one form of a question may have learned the form.
 
-## Which kind of check
+## How to ask
 
 | Use | When |
 | --- | --- |
-| `exact` | There is one answer, written a few ways. List each way in `accept`: case and extra spaces do not matter, but `x = 4`, `x=4`, and `4` are different answers, and so are `0.5` and `1/2`. |
-| `choice` | The wrong answers teach something. Make each wrong choice a mistake learners really make. |
-| `self` | The answer is an explanation, a sketch, or anything else a machine cannot mark. Make the criterion something the learner can hold their answer against. The learner judges their answer as missed, partly, or got it. |
-| `custom` | The question needs a component: listening, dragging, drawing, a simulation. A component can give partial credit: a score of 0.75 for three of four right. |
+| `<Input>` | There is one answer, written a few ways. List each way in `answer`: case and extra spaces do not matter, but `x = 4`, `x=4`, and `4` are different answers, and so are `0.5` and `1/2`. Typing an answer makes a learner recall it, which teaches more than recognising it. |
+| `<Choice>` | The wrong options teach something. Make each wrong option a mistake learners really make. |
+| a component | The question needs more: listening, dragging, drawing, a simulation. A component can give partial credit: a score of 0.75 for three of four right. |
+
+Once a question is answered, the player shows the right answer beside the learner's. Seeing it is most of what makes a wrong answer worth having.
 
 ## Where to set the pass mark
 
-Every answer gets a score from 0 to 1, and passes when it reaches the question's `pass` mark, which is full marks unless you say otherwise. Whether it passed is what decides if a learner has the idea. So set `pass` to the score that means "they have it":
+Every answer gets a score from 0 to 1, and passes when it reaches the question's `pass` mark, which is full marks unless you say otherwise. Whether it passed is what decides if a learner has the idea. A `<Choice>` or an `<Input>` is right or wrong, so its pass mark changes nothing. For a component that gives partial credit, set `pass` to the score that means "they have it", in the question's header:
 
-```toml
-kind = "custom"
+```mdx
++++
 pass = 0.75
++++
+
+import Forces from "./Forces.tsx"
+
+Draw every force on the block.
+
+<Forces />
 ```
 
-A `self` question judged "partly" scores 0.5. Leave `pass` at 1 when partly right is not good enough, as for a definition. Set it to 0.5 when the core of the answer is what matters, as for an explanation in the learner's own words.
-
-A `choice` question can be passed by guessing: one in three, with three choices. Prefer more choices, or a typed answer, when that matters.
+A choice can be passed by guessing: one in three, with three options. Prefer more options, or a typed answer, when that matters.
 
 ## Prerequisites
 

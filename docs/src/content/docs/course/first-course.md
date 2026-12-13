@@ -49,7 +49,7 @@ src/
       question.mdx
   02-discount/
     topic.mdx
-    explain/
+    after/
       question.mdx
 ```
 
@@ -73,30 +73,27 @@ Worked example: 10% of 80 is 8, so 30% of 80 is three of those, 24.
 
 ## 3. Two questions
 
-A question is a folder inside the topic, holding `question.mdx`. The header says how the answer is checked, and the body is the prompt.
+A question is a folder inside the topic, holding `question.mdx`. Its body is the prompt, and says how the question is answered, with one of the player's two elements. Neither needs an import.
 
-`ten-percent/question.mdx` takes a typed answer:
+`ten-percent/question.mdx` takes a typed answer, with `<Input>`. `answer` is what to type:
 
 ```mdx
-+++
-kind = "exact"
-accept = ["6"]
-+++
-
-What is 10% of 60?
+What is 10% of 60? <Input answer="6" />
 ```
 
-`a-quarter/question.mdx` shows one button per choice:
+`a-quarter/question.mdx` shows its options to pick from, with `<Choice>`. The right one is marked `correct`:
 
 ```mdx
-+++
-kind = "choice"
-choices = ["20", "25", "40"]
-answer = "25"
-+++
-
 What is 25% of 100?
+
+<Choice>
+  <Option>20</Option>
+  <Option correct>25</Option>
+  <Option>40</Option>
+</Choice>
 ```
+
+Case and extra spaces do not matter in a typed answer, and anything else does. When there is more than one way to write it, list them: `answer={["0.25", "1/4"]}`.
 
 ## 4. A second topic that depends on the first
 
@@ -115,15 +112,10 @@ Worked example: 20% off 50 is 50 − 10, which is 40.
 
 `requires` is the one edge between topics: `discount` is not taught until `percent-of` is learned.
 
-`src/02-discount/explain/question.mdx` asks the learner to grade themself against a criterion:
+`src/02-discount/after/question.mdx`:
 
 ```mdx
-+++
-kind = "self"
-criterion = "Take the percent of the price, then subtract it from the price."
-+++
-
-In one sentence, how do you work out a price after a discount?
+A shirt costs 50. It is 20% off. What do you pay? <Input answer="40" />
 ```
 
 ## 5. Check it
@@ -148,12 +140,12 @@ Open the folder in a player. In [Para](https://github.com/parameter-org/para), c
 
 ## 7. A question with a component
 
-A question can be anything a React component can draw. A file that only one question uses goes in that question's folder.
+A question can be anything a React component can draw. A question with no `<Choice>` and no `<Input>` is answered by a component of its own. A file that only one question uses goes in that question's folder.
 
 ```
 src/02-discount/
   topic.mdx
-  explain/
+  after/
     question.mdx
   pick-the-price/
     question.mdx
@@ -163,10 +155,6 @@ src/02-discount/
 `pick-the-price/question.mdx`:
 
 ```mdx
-+++
-kind = "custom"
-+++
-
 import Pick from "./Pick.tsx"
 
 A coat costs 80. It is 25% off. What do you pay?

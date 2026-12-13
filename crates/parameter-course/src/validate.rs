@@ -301,6 +301,19 @@ impl Pass<'_> {
                     }
                     let lesson = topic.lesson.clone();
                     self.check_references(dir, &lesson, &record);
+                    // A lesson asks nothing, so it has no question of its own.
+                    if let Some(element) = crate::body::components(&text)
+                        .into_iter()
+                        .find(|element| crate::body::ELEMENTS.contains(&element.name.as_str()))
+                    {
+                        self.fault(
+                            Some(record.clone()),
+                            format!(
+                                "topic `{name}` has a `<{}>` in its lesson. `<Choice>` and `<Input>` are for a question (line {})",
+                                element.name, element.line
+                            ),
+                        );
+                    }
                     self.files.topics.insert(name.to_string(), topic);
                 }
                 Err(error) => self.fault(Some(record), error.message),
@@ -481,7 +494,7 @@ impl Pass<'_> {
     fn note_question(&mut self, question: &Question) {
         let path = Some(question.file.clone());
         match &question.check {
-            Check::Exact { accept } => {
+            Check::Input { accept } => {
                 let mut seen = BTreeSet::new();
                 for item in accept {
                     if !seen.insert(item) {
@@ -492,17 +505,7 @@ impl Pass<'_> {
                     }
                 }
             }
-            Check::Choice { choices, .. } => {
-                let mut seen = BTreeSet::new();
-                for choice in choices {
-                    if !seen.insert(choice) {
-                        self.fault(
-                            path.clone(),
-                            format!("question `{}` repeats choice `{choice}`", question.id),
-                        );
-                    }
-                }
-            }
+            Check::Choice { .. } => {}
             Check::Custom => {
                 // The score has to come from a component, and a component is
                 // either imported or written in the body. A body with neither
@@ -514,13 +517,12 @@ impl Pass<'_> {
                     self.fault(
                         path,
                         format!(
-                            "question `{}` has a custom check and no component to report a score",
+                            "question `{}` has no way to be answered: no `<Choice>`, no `<Input>`, and no component of its own",
                             question.id
                         ),
                     );
                 }
             }
-            Check::SelfRate { .. } => {}
         }
     }
 
@@ -661,14 +663,15 @@ mod tests {
         fs::write(dir.join(TOPIC_FILE), format!("+++\n{header}+++\n\n{lesson}\n")).unwrap();
     }
 
-    /// Write a question. `dir` is its folder under `src/`, as it is on disk.
-    fn question(root: &Path, dir: &str, check: &str, prompt: &str) {
+    /// Write a question. `dir` is its folder under `src/`, as it is on disk,
+    /// and `answer` is written below the prompt.
+    fn question(root: &Path, dir: &str, answer: &str, prompt: &str) {
         let file = root.join(format!("src/{dir}/{QUESTION_FILE}"));
         fs::create_dir_all(file.parent().unwrap()).unwrap();
-        fs::write(file, format!("+++\n{check}+++\n\n{prompt}\n")).unwrap();
+        fs::write(file, format!("{prompt}\n\n{answer}\n")).unwrap();
     }
 
-    const EXACT: &str = "kind = \"exact\"\naccept = [\"5\"]\n";
+    const EXACT: &str = "<Input answer=\"5\" />";
 
     fn course(tag: &str) -> PathBuf {
         let root = std::env::temp_dir().join(format!("parameter check-{tag}-{}", std::process::id()));
@@ -750,7 +753,7 @@ mod tests {
         fs::write(root.join("src/02-algebra/notes.txt"), "Plan.\n").unwrap();
         // A name that starts with `_` is a draft, and is not read.
         topic(&root, "02-algebra/_fractions", "requires = [\"nowhere\"]\n", "Not yet.");
-        question(&root, "02-algebra/01-one-step/_draft", "kind = \"nothing\"\n", "Later.");
+        question(&root, "02-algebra/01-one-step/_draft", "<Input />", "Later.");
 
         let (files, diagnostics) = read(&root);
         assert!(diagnostics.is_empty(), "{diagnostics:?}");
@@ -826,14 +829,19 @@ mod tests {
         question(
             &root,
             "early/02",
-            "kind = \"choice\"\nchoices = [\"5\", \"5\"]\nanswer = \"5\"\naccept = [\"5\"]\n",
-            "Which?",
+            "<Choice>\n  <Option correct>5</Option>\n  <Option correct>5</Option>\n</Choice>",
+            "+++\npass = 3\n+++\n\nWhich?",
         );
         fs::create_dir_all(root.join("src/empty")).unwrap();
         fs::write(root.join("src/empty/topic.mdx"), "Nothing to ask.\n").unwrap();
         expect(
             &root,
-            &["does not use `accept`", "repeats choice", "`empty` has no questions"],
+            &[
+                "`pass`",
+                "the option `5` twice",
+                "more than one",
+                "`empty` has no questions",
+            ],
         );
         assert!(!validate(&root).ok());
         let _ = fs::remove_dir_all(&root);
@@ -868,7 +876,7 @@ mod tests {
         question(
             &root,
             "early/02",
-            "kind = \"custom\"\n",
+            "",
             "import Abacus from \"../Abacus.tsx\"\n\n<Abacus />",
         );
         assert!(
@@ -883,7 +891,7 @@ mod tests {
             "",
             "import Gone from \"./Gone\"\nimport _ from \"lodash\"\nimport Up from \"../../../Up\"\n\n![Lost](./lost.svg) ![](rods.svg)\n\n![A fifth](clip.mp3)\n\n<video controls src=\"./film.mp4\" />",
         );
-        question(&root, "early/02", "kind = \"custom\"\n", "Tap the right one.");
+        question(&root, "early/02", "", "Tap the right one.");
         expect(
             &root,
             &[
@@ -894,7 +902,7 @@ mod tests {
                 "image `rods.svg` has no description",
                 "`clip.mp3` is not an image",
                 "`src=\"./film.mp4\"` is a plain path",
-                "custom check and no component",
+                "no way to be answered",
             ],
         );
         let _ = fs::remove_dir_all(&root);
@@ -915,7 +923,7 @@ mod tests {
     fn a_problem_in_the_manifest_is_reported_and_the_pass_goes_on() {
         let root = course("record");
         fs::write(root.join(MANIFEST), "[course]\nparameter = \"0.1\"\n").unwrap();
-        question(&root, "early/02", "kind = \"nothing\"\n", "Which?");
+        question(&root, "early/02", "<Input />", "Which?");
         let report = validate(&root);
         let manifest = report
             .diagnostics
@@ -925,7 +933,7 @@ mod tests {
         assert!(manifest.message.contains("missing field `title`"), "{manifest:?}");
         // The source folder is still read, so its problems are found too.
         assert!(
-            messages(&report).iter().any(|m| m.contains("needs a kind")),
+            messages(&report).iter().any(|m| m.contains("with no answer")),
             "{report:?}"
         );
         let _ = fs::remove_dir_all(&root);

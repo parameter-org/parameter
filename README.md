@@ -30,12 +30,9 @@ src/
 ```
 
 ```mdx
-+++
-kind = "exact"
-accept = ["660", "660 Hz"]
-+++
-
 A note is 440 Hz. What frequency is a perfect fifth higher?
+
+<Input answer={["660", "660 Hz"]} />
 ```
 
 ## The `parameter` command

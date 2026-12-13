@@ -1,7 +1,7 @@
 {
   "description": "",
-  "parameter": "0.1",
   "moved": [],
+  "parameter": "0.1",
   "title": "Minimal",
   "topics": [
     {
@@ -12,7 +12,7 @@
           "accept": [
             "5"
           ],
-          "kind": "exact",
+          "kind": "input",
           "name": "a/q",
           "pass": 1.0,
           "prompt": "src/a/q/question.mdx"

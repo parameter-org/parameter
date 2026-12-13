@@ -1083,6 +1083,10 @@ name = "parameter-course"
 version = "0.1.0"
 dependencies = [
  "mime_guess",
+ "oxc",
+ "satteri-arena",
+ "satteri-ast",
+ "satteri-pulldown-cmark",
  "serde",
  "serde_json",
  "toml",

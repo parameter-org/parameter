@@ -21,7 +21,7 @@
 
 mod mdx;
 
-pub use mdx::{compile_mdx, leads_outside};
+pub use mdx::{Body, compile_mdx, leads_outside};
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fs;
@@ -85,7 +85,7 @@ pub fn build_course(course: &Course, addresses: &dyn Addresses) -> Built {
     match course.mdx_sources() {
         Ok(bodies) => {
             for body in bodies {
-                match compile_mdx(&body.source) {
+                match compile_mdx(&body.source, Body::of(&body.path)) {
                     Ok(code) => compiled.push(CompiledMdx { path: body.path, code }),
                     Err(message) => failures.push(Diagnostic {
                         severity: Severity::Error,

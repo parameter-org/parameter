@@ -8,7 +8,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use parameter_course::{Answer, Check, Course, Severity};
+use parameter_course::{Answer, Check, Course, Severity, read_question};
 use serde_json::{Value, json};
 
 fn suite() -> PathBuf {
@@ -80,11 +80,10 @@ fn describe(course: &Course) -> Value {
                         "pass": question.pass,
                     });
                     let fields = match &question.check {
-                        Check::Exact { accept } => json!({"kind": "exact", "accept": accept}),
-                        Check::Choice { choices, answer } => {
-                            json!({"kind": "choice", "choices": choices, "answer": answer})
+                        Check::Choice { options, correct } => {
+                            json!({"kind": "choice", "options": options, "correct": correct})
                         }
-                        Check::SelfRate { criterion } => json!({"kind": "self", "criterion": criterion}),
+                        Check::Input { accept } => json!({"kind": "input", "accept": accept}),
                         Check::Custom => json!({"kind": "custom"}),
                     };
                     for (key, value) in fields.as_object().unwrap() {
@@ -140,52 +139,25 @@ fn an_invalid_course_is_refused_with_an_error_in_the_file_named() {
     }
 }
 
-fn check(value: &Value) -> Check {
-    let strings = |key: &str| -> Vec<String> {
-        value[key]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|s| s.as_str().unwrap().to_string())
-            .collect()
-    };
-    match value["kind"].as_str().unwrap() {
-        "exact" => Check::Exact {
-            accept: strings("accept"),
-        },
-        "choice" => Check::Choice {
-            choices: strings("choices"),
-            answer: value["answer"].as_str().unwrap().to_string(),
-        },
-        "self" => Check::SelfRate {
-            criterion: value["criterion"].as_str().unwrap().to_string(),
-        },
-        "custom" => Check::Custom,
-        other => panic!("unknown kind {other}"),
-    }
-}
-
 #[test]
 fn every_check_grades_as_the_specification_says() {
     let cases: Vec<Value> = serde_json::from_str(&fs::read_to_string(suite().join("grading.json")).unwrap()).unwrap();
     assert!(!cases.is_empty());
     for case in cases {
         let about = case["about"].as_str().unwrap();
+        let read = read_question("a/q", case["question"].as_str().unwrap());
+        assert!(read.problems.is_empty(), "{about}: {:?}", read.problems);
+        let question = read.file.unwrap();
         let given = &case["answer"];
         let answer = Answer {
             text: given["text"].as_str().map(str::to_string),
-            choice: given["choice"].as_str().map(str::to_string),
+            choice: given["choice"].as_u64().map(|n| n as usize),
             score: given["score"].as_f64(),
             response: given["response"].as_str().map(str::to_string),
         };
-        let pass = case["check"]["pass"].as_f64().unwrap_or(1.0);
-        let graded = check(&case["check"]).grade(&answer, pass);
+        let graded = question.check.grade(&answer, question.pass);
         match &case["result"] {
             Value::String(word) if word == "error" => assert!(graded.is_err(), "{about}: {graded:?}"),
-            Value::Null => {
-                let graded = graded.unwrap();
-                assert_eq!((graded.score, graded.passed), (None, None), "{about}");
-            }
             wanted => {
                 let graded = graded.unwrap_or_else(|error| panic!("{about}: {error}"));
                 let mut got = serde_json::json!({"score": graded.score, "passed": graded.passed});

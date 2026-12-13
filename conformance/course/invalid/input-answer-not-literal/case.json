@@ -1,0 +1,7 @@
+{
+  "about": "An input whose answer is not written out as a string or a list of strings.",
+  "course": "course",
+  "error_in": [
+    "src/a/q/question.mdx"
+  ]
+}

@@ -31,7 +31,7 @@ An implementation passes when it loads the course with no error, and what it fou
 
 Each topic has `name`, `title`, and `requires`, as in the course; `lesson`, the course path of its `topic.mdx`, or `null` when the lesson is empty; and `questions`, in order.
 
-Each question has `name`; `prompt`, the course path of its `question.mdx`; `kind`, with that kind's fields beside it as in the header (`exact` with `accept`, `choice` with `choices` and `answer`, `self` with `criterion`, or `custom` alone); and `pass`, `1` when the header does not set it.
+Each question has `name`; `prompt`, the course path of its `question.mdx`; `pass`, `1` when the header does not set it; and `kind`, how it is answered, with what the body says beside it: `choice` with `options`, each option's text, and `correct`, the place of the one marked correct, from 0; `input` with `accept`, its `answer` as a list; or `custom`, for a question a component answers.
 
 ## `course/invalid/<case>/`
 
@@ -39,13 +39,14 @@ Each question has `name`; `prompt`, the course path of its `question.mdx`; `kind
 
 ## `grading.json`
 
-A list. Each entry has `about`, a `check` in the shape a question has in `expected.json`, `kind` and its fields and the `pass` mark, an `answer` with any of `text`, `choice`, `score`, and `response`, and `result`:
+A list. Each entry has `about`; `question`, a whole `question.mdx`, header and all; an `answer` with any of `text`, the typed answer, `choice`, the place of the option picked, from 0, `score`, and `response`, what a component answers with; and `result`:
 
 | `result` | Means |
 | --- | --- |
 | `{ "score", "passed", "response"? }` | The answer earns that result. Scores compare as numbers, so `1` and `1.0` are one score. A `response` is compared when the case gives one. |
-| `null` | The answer is accepted and has no result yet: a `self` answer before the learner judges it. |
-| `"error"` | The answer is not an answer, such as empty text, or a score outside 0 to 1. |
+| `"error"` | The answer is not an answer, such as empty text, an option that is not there, or a score outside 0 to 1. |
+
+An implementation passes when it reads each question with no error, and grades each answer to the result given.
 
 ## `log/<case>/`
 
@@ -55,7 +56,7 @@ The cases cover merging the files of several sessions and devices, a sync tool's
 
 ## `compile/<case>/`
 
-`case.json` has `about`, `body`, the body's file, and `compiles`: `true` for a body in the dialect the course format pins, and `false` for one an implementation refuses, such as a link to a file, an HTML comment, an unclosed tag, or a component neither imported nor defined.
+`case.json` has `about`, `body`, the body's file, and `compiles`: `true` for a body in the dialect the course format pins, and `false` for one an implementation refuses, such as a link to a file, an HTML comment, an unclosed tag, or a component neither imported nor defined. A body named `question.mdx` is a question's own file, and is given the question elements.
 
 An implementation passes when it compiles each body marked `true` and refuses each marked `false`. What a body renders to is defined by MDX 3 and GitHub's Markdown, whose own tests cover it.
 

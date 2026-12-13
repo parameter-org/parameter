@@ -1,7 +1,7 @@
 {
   "description": "",
-  "parameter": "0.1",
   "moved": [],
+  "parameter": "0.1",
   "title": "Names",
   "topics": [
     {
@@ -12,7 +12,7 @@
           "accept": [
             "5"
           ],
-          "kind": "exact",
+          "kind": "input",
           "name": "a/2",
           "pass": 1.0,
           "prompt": "src/01-a/2/question.mdx"
@@ -21,7 +21,7 @@
           "accept": [
             "5"
           ],
-          "kind": "exact",
+          "kind": "input",
           "name": "a/b",
           "pass": 1.0,
           "prompt": "src/01-a/02-b/question.mdx"
@@ -30,7 +30,7 @@
           "accept": [
             "5"
           ],
-          "kind": "exact",
+          "kind": "input",
           "name": "a/10",
           "pass": 1.0,
           "prompt": "src/01-a/10/question.mdx"
@@ -39,7 +39,7 @@
           "accept": [
             "5"
           ],
-          "kind": "exact",
+          "kind": "input",
           "name": "a/c",
           "pass": 1.0,
           "prompt": "src/01-a/c/question.mdx"
@@ -56,7 +56,7 @@
           "accept": [
             "5"
           ],
-          "kind": "exact",
+          "kind": "input",
           "name": "earlier/q",
           "pass": 1.0,
           "prompt": "src/9-earlier/q/question.mdx"
@@ -73,7 +73,7 @@
           "accept": [
             "5"
           ],
-          "kind": "exact",
+          "kind": "input",
           "name": "later/q",
           "pass": 1.0,
           "prompt": "src/10-later/q/question.mdx"

@@ -76,7 +76,7 @@ A writer adds a whole line, ending in a newline, and makes sure it is on disk be
 
 A writer leaves out an optional field it has no value for. A reader ignores any field it does not know, so a later version can add fields without breaking an older reader.
 
-Showing a question without answering it is not an answer, and writes nothing. A `self` answer is written once the learner has judged it.
+Showing a question without answering it is not an answer, and writes nothing.
 
 ## A lesson
 

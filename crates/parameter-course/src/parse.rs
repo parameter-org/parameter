@@ -2,9 +2,8 @@
 //! manifest, `parameter.toml`, is [`crate::manifest`].
 //!
 //! A topic and a question are each one `.mdx` file. The file starts with a
-//! TOML header between two `+++` lines, and the rest is the body. The header
-//! is everything this library needs. The body is MDX, which the app renders
-//! and this library does not parse.
+//! TOML header between two `+++` lines, and the rest is the body. The body is
+//! MDX. A question's answer is written in its body, and [`crate::body`] reads it.
 
 use serde::Deserialize;
 
@@ -63,17 +62,17 @@ pub struct Question {
     pub pass: f64,
 }
 
-/// How a question is graded. [`crate::check`] says what each kind means.
+/// How a question is answered, as its body says. [`crate::check`] says how
+/// each is graded.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Check {
-    /// A typed answer, compared with each string in `accept`.
-    Exact { accept: Vec<String> },
-    /// One of `choices`, compared with `answer`.
-    Choice { choices: Vec<String>, answer: String },
-    /// The learner writes an answer, sees the criterion, and judges how much
-    /// of it their answer meets.
-    SelfRate { criterion: String },
-    /// A component in the prompt reports the score.
+    /// `<Choice>`: the learner picks one of `options`, each as plain text, and
+    /// the one at `correct` is right.
+    Choice { options: Vec<String>, correct: usize },
+    /// `<Input>`: the learner types an answer, compared with each string in
+    /// `accept`.
+    Input { accept: Vec<String> },
+    /// Neither: a component of the course's own answers with a score.
     Custom,
 }
 
@@ -86,22 +85,16 @@ struct TopicToml {
     requires: Vec<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct QuestionToml {
-    kind: String,
-    #[serde(default)]
-    accept: Option<Vec<String>>,
-    #[serde(default)]
-    choices: Option<Vec<String>>,
-    #[serde(default)]
-    answer: Option<String>,
-    #[serde(default)]
-    criterion: Option<String>,
     /// A number: TOML may write it as an integer or a float.
     #[serde(default)]
     pass: Option<toml::Value>,
 }
+
+/// The keys a question's header had when the answer was written there.
+const HEADER_CHECKS: [&str; 5] = ["kind", "accept", "choices", "answer", "criterion"];
 
 /// Split a file into its TOML header and its body.
 ///
@@ -201,9 +194,13 @@ pub fn read_question(id: &str, text: &str) -> QuestionRead {
         Ok(parts) => parts,
         Err(error) => return failed(format!("question `{id}`: {error}")),
     };
-    if header.trim().is_empty() {
+    let table: toml::Table = match toml::from_str(header) {
+        Ok(table) => table,
+        Err(error) => return failed(format!("question `{id}` has a header that is not TOML: {error}")),
+    };
+    if let Some(key) = HEADER_CHECKS.iter().find(|key| table.contains_key(**key)) {
         return failed(format!(
-            "question `{id}` has no header. A question starts with `+++`, a `kind`, and `+++`"
+            "question `{id}` has `{key}` in its header. The answer is written in the body, with `<Choice>` or `<Input>`, and the header holds only `pass`"
         ));
     }
     let parsed: QuestionToml = match toml::from_str(header) {
@@ -222,7 +219,7 @@ pub fn read_question(id: &str, text: &str) -> QuestionRead {
             .filter(|pass| *pass > 0.0 && *pass <= 1.0)
             .ok_or_else(|| format!("question `{id}` has a `pass` that is not a number above 0 and at most 1")),
     };
-    let (check, mut problems) = read_check(id, parsed);
+    let (check, mut problems) = crate::body::read_check(id, text);
     let pass = match pass {
         Ok(pass) => pass,
         Err(problem) => {
@@ -232,7 +229,7 @@ pub fn read_question(id: &str, text: &str) -> QuestionRead {
     };
     let prompt = body.trim().to_string();
     if prompt.is_empty() {
-        problems.push(format!("question `{id}` has no prompt below its header"));
+        problems.push(format!("question `{id}` has no prompt"));
     }
     let file = check.map(|check| Question {
         id: id.to_string(),
@@ -242,62 +239,6 @@ pub fn read_question(id: &str, text: &str) -> QuestionRead {
         pass,
     });
     QuestionRead { file, problems }
-}
-
-fn read_check(id: &str, check: QuestionToml) -> (Option<Check>, Vec<String>) {
-    let kind = check.kind.as_str();
-    match kind {
-        "exact" => {
-            let mut problems = stray_check_fields(id, kind, &check, &["accept"]);
-            let accept = check.accept.unwrap_or_default();
-            if accept.is_empty() {
-                problems.push(format!("question `{id}` has no accepted answer"));
-                return (None, problems);
-            }
-            (Some(Check::Exact { accept }), problems)
-        }
-        "choice" => {
-            let mut problems = stray_check_fields(id, kind, &check, &["choices", "answer"]);
-            let choices = check.choices.unwrap_or_default();
-            let answer = check.answer.unwrap_or_default();
-            if choices.len() < 2 || answer.is_empty() || !choices.iter().any(|choice| choice == &answer) {
-                problems.push(format!(
-                    "question `{id}` needs at least two choices and an answer that is one of them"
-                ));
-                return (None, problems);
-            }
-            (Some(Check::Choice { choices, answer }), problems)
-        }
-        "self" => {
-            let mut problems = stray_check_fields(id, kind, &check, &["criterion"]);
-            let criterion = check.criterion.unwrap_or_default().trim().to_string();
-            if criterion.is_empty() {
-                problems.push(format!("question `{id}` has no criterion"));
-                return (None, problems);
-            }
-            (Some(Check::SelfRate { criterion }), problems)
-        }
-        "custom" => (Some(Check::Custom), stray_check_fields(id, kind, &check, &[])),
-        _ => (
-            None,
-            vec![format!("question `{id}` needs a kind: exact, choice, self, or custom")],
-        ),
-    }
-}
-
-fn stray_check_fields(id: &str, kind: &str, check: &QuestionToml, allowed: &[&str]) -> Vec<String> {
-    let present = [
-        ("accept", check.accept.is_some()),
-        ("choices", check.choices.is_some()),
-        ("answer", check.answer.is_some()),
-        ("criterion", check.criterion.is_some()),
-    ];
-    // `pass` belongs to every kind.
-    present
-        .into_iter()
-        .filter(|(name, set)| *set && !allowed.contains(name))
-        .map(|(name, _)| format!("question `{id}` is kind {kind}, which does not use `{name}`"))
-        .collect()
 }
 
 /// What a body refers to outside itself.
@@ -493,65 +434,49 @@ mod tests {
     }
 
     #[test]
-    fn exact_choice_self_and_custom() {
-        let exact = question("+++\nkind = \"exact\"\naccept = [\"5\", \"x = 5\"]\n+++\nWhat is −3 + 8?\n").unwrap();
-        assert_eq!(exact.prompt, "What is −3 + 8?");
-        match exact.check {
-            Check::Exact { accept } => {
+    fn a_question_is_answered_in_its_body_and_its_header_holds_the_pass_mark() {
+        let input = question("What is −3 + 8? <Input answer={[\"5\", \"x = 5\"]} />\n").unwrap();
+        assert_eq!(input.prompt, "What is −3 + 8? <Input answer={[\"5\", \"x = 5\"]} />");
+        assert_eq!(input.pass, 1.0);
+        match input.check {
+            Check::Input { accept } => {
                 assert!(equivalent(" 5 ", &accept[0]));
                 assert!(equivalent("X  =  5", "x = 5"));
                 assert!(!equivalent("5", "x = 5"));
                 assert!(!equivalent("x=5", "x = 5"));
                 assert!(!equivalent("", ""));
             }
-            other => panic!("expected exact, got {other:?}"),
+            other => panic!("expected an input, got {other:?}"),
         }
 
         let choice =
-            question("+++\nkind = \"choice\"\nchoices = [\"5\", \"-5\"]\nanswer = \"-5\"\n+++\nWhat is 4 + −9?\n")
+            question("What is 4 + −9?\n\n<Choice>\n  <Option>5</Option>\n  <Option correct>-5</Option>\n</Choice>\n")
                 .unwrap();
-        assert!(matches!(choice.check, Check::Choice { .. }));
+        assert!(matches!(choice.check, Check::Choice { correct: 1, .. }));
 
-        let rated = question(
-            "+++\nkind = \"self\"\ncriterion = \"Both sides are the same number.\"\n+++\nSay what an equation claims.\n",
-        )
-        .unwrap();
-        assert_eq!(
-            rated.check,
-            Check::SelfRate {
-                criterion: "Both sides are the same number.".to_string()
-            }
-        );
+        let custom = question("+++\npass = 0.6\n+++\nimport Ear from \"@course/Ear\"\n\n<Ear />\n").unwrap();
+        assert_eq!((custom.check, custom.pass), (Check::Custom, 0.6));
 
-        let custom = question("+++\nkind = \"custom\"\n+++\nimport Ear from \"@course/Ear\"\n\n<Ear />\n").unwrap();
-        assert_eq!(custom.check, Check::Custom);
-
+        for old in [
+            "kind = \"exact\"\naccept = [\"5\"]",
+            "kind = \"custom\"",
+            "choices = [\"a\"]",
+        ] {
+            let error = question(&format!("+++\n{old}\n+++\n<Ear />\n")).unwrap_err();
+            assert!(error.contains("holds only `pass`"), "{old}: {error}");
+        }
         assert!(
-            question(
-                "+++\nkind = \"choice\"\nchoices = [\"5\", \"-5\"]\nanswer = \"-5\"\naccept = [\"5\"]\n+++\nWhich?\n"
-            )
-            .unwrap_err()
-            .contains("does not use `accept`")
-        );
-        assert!(
-            question("+++\nkind = \"custom\"\naccept = [\"5\"]\n+++\n<Ear />\n")
-                .unwrap_err()
-                .contains("does not use `accept`")
-        );
-        assert!(question("What is 2 + 3?\n").unwrap_err().contains("has no header"));
-        assert!(
-            question("+++\nkind = \"exact\"\naccept = [\"5\"]\n+++\n\n")
+            question("+++\npass = 0.5\n+++\n\n")
                 .unwrap_err()
                 .contains("has no prompt")
         );
         assert!(
-            question("+++\nkind = \"page\"\n+++\nTap.\n")
+            question("+++\npass = 2\n+++\nQ <Input answer=\"a\" />\n")
                 .unwrap_err()
-                .contains("exact, choice, self, or custom")
+                .contains("`pass`")
         );
-        assert!(question("+++\nprompt = \"Old\"\nkind = \"exact\"\naccept = [\"5\"]\n+++\nNew\n").is_err());
-        // The fields are the header's own: there is no `[check]` table.
-        assert!(question("+++\n[check]\nkind = \"exact\"\naccept = [\"5\"]\n+++\nQ?\n").is_err());
+        assert!(question("+++\nprompt = \"Old\"\n+++\nNew\n").is_err());
+        assert!(question("+++\n[check]\npass = 1\n+++\nQ?\n").is_err());
     }
 
     #[test]

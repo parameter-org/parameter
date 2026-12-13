@@ -45,7 +45,7 @@ A course says which version it is written for in `parameter.toml`, as a major an
 | A release that | Changes the | Example |
 | --- | --- | --- |
 | fixes a tool and changes no specification | patch: 0.1.0 to 0.1.1 | a better message from `parameter check` |
-| adds to a specification, and leaves every valid course, player, and log valid | minor: 0.1 to 0.2 | a new question kind, a new export in the `parameter` module, an optional field in the log |
+| adds to a specification, and leaves every valid course, player, and log valid | minor: 0.1 to 0.2 | a new question element, a new export in the `parameter` module, an optional field in the log |
 | changes or removes something | major: 1 to 2 | renaming a header field |
 
 Before 1.0, a minor version may also change or remove something, because the standard is still settling. The [changelog](/spec/changelog/) says what each version changed, and how to move a course to it.

@@ -71,7 +71,7 @@ A player's own class names are not part of the API, so a course does not use the
 
 ## Reporting a result
 
-A component in a [`custom`](/spec/course/#question-header) question answers it with what it saw: a score from 0 to 1, and what the learner did. It imports `useQuestion` and `useKeys` from `parameter`, which [the player specification](/spec/player/#the-parameter-module) describes exactly.
+A question with no `<Choice>` and no `<Input>` is [answered by a component](/spec/course/#answering-a-question), with what it saw: a score from 0 to 1, and what the learner did. It imports `useQuestion` and `useKeys` from `parameter`, which [the player specification](/spec/player/#the-parameter-module) describes exactly.
 
 ```tsx
 import { useKeys, useQuestion } from "parameter"

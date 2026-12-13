@@ -1,7 +1,7 @@
 {
   "description": "",
-  "parameter": "0.1",
   "moved": [],
+  "parameter": "0.1",
   "title": "Edges",
   "topics": [
     {
@@ -12,7 +12,7 @@
           "accept": [
             "5"
           ],
-          "kind": "exact",
+          "kind": "input",
           "name": "integers/q",
           "pass": 1.0,
           "prompt": "src/01-integers/q/question.mdx"
@@ -26,13 +26,13 @@
       "name": "equality",
       "questions": [
         {
-          "answer": "-5",
-          "choices": [
+          "correct": 1,
+          "kind": "choice",
+          "name": "equality/q",
+          "options": [
             "5",
             "-5"
           ],
-          "kind": "choice",
-          "name": "equality/q",
           "pass": 1.0,
           "prompt": "src/02-equality/q/question.mdx"
         }
@@ -47,9 +47,13 @@
       "name": "one-step",
       "questions": [
         {
-          "criterion": "Undo it on both sides.",
-          "kind": "self",
+          "correct": 0,
+          "kind": "choice",
           "name": "one-step/explain",
+          "options": [
+            "Undo it on both sides",
+            "Undo it on one side"
+          ],
           "pass": 0.5,
           "prompt": "src/03-one-step/explain/question.mdx"
         },
@@ -57,7 +61,7 @@
           "accept": [
             "x = -2"
           ],
-          "kind": "exact",
+          "kind": "input",
           "name": "one-step/negative",
           "pass": 1.0,
           "prompt": "src/03-one-step/negative/question.mdx"

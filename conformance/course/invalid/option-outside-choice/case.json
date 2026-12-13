@@ -1,0 +1,7 @@
+{
+  "about": "An option that is not inside a choice.",
+  "course": "course",
+  "error_in": [
+    "src/a/q/question.mdx"
+  ]
+}

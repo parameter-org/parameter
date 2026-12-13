@@ -7,6 +7,7 @@
 //! `parameter-compiler`, which follows the rules here. Nothing here knows
 //! about a learner: a player takes a [`Course`], and `parameter-log` joins a learner's log to it.
 
+mod body;
 mod check;
 mod course;
 mod error;
@@ -19,12 +20,13 @@ mod source;
 mod sources;
 mod validate;
 
+pub use body::{DIALECT, ELEMENTS, Element, components};
 pub use check::{Answer, Graded};
 pub use course::Course;
 pub use error::Error;
 pub use files::{FileKind, Import, course_path, kind_of, resolve_import};
 pub use history::{Changes, Guess, History, LOCK, Moved};
 pub use manifest::{CourseManifest, MANIFEST, SRC, VERSION, Version, find_course, find_courses, load_course};
-pub use parse::{Check, Question, Topic, with_requires};
+pub use parse::{Check, QUESTION_FILE, Question, QuestionRead, TOPIC_FILE, Topic, read_question, with_requires};
 pub use source::{revision, source};
 pub use validate::{CourseBody, Diagnostic, Outline, OutlineTopic, Report, Severity, outline, validate};

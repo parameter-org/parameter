@@ -30,7 +30,7 @@ Every error and warning `parameter check` gives is one that [the course format](
 ```
 error: TS2322: Type 'string' is not assignable to type 'number'. (line 3, column 9)
   --> src/components/Boom.tsx
-error: question `getting-started/a-typed-answer` has no accepted answer
+error: question `getting-started/a-typed-answer` has an `<Input>` with no answer (line 3)
   --> src/01-getting-started/01-a-typed-answer/question.mdx
 ```
 

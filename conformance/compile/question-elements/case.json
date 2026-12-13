@@ -1,0 +1,5 @@
+{
+  "about": "A question uses the player's elements, Choice, Option, and Input, without importing them.",
+  "body": "question.mdx",
+  "compiles": true
+}

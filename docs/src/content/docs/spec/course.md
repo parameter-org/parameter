@@ -123,20 +123,44 @@ Both keys are optional. An unknown key is an error. The body is the topic's **le
 ### Question header
 
 ```toml
-kind = "custom"
 pass = 0.6
 ```
 
-The header is required. It holds a `kind`, the fields of that kind, and optionally `pass`. A field that belongs to another kind, or any other key, is an error. The body is the question's **prompt**, and is required.
+The header is optional. It holds only `pass`, the [pass mark](#6-results-and-grading): a number above 0 and at most 1. When it is missing it is 1, full marks. Any other value, or any other key, is an error. The answer is not in the header: a header with `kind`, `accept`, `choices`, `answer`, or `criterion` is an error that says to write it in the body.
 
-| `kind` | Fields |
+The body is the question's **prompt**, and is required. It says how the question is answered, as the next section does.
+
+### Answering a question
+
+A question is answered with one of the player's two **elements**, written in its body, or with a component of the course's own:
+
+| Written | The learner |
 | --- | --- |
-| `exact` | `accept`: a non-empty list of strings. A string listed twice is a warning. |
-| `choice` | `choices`: two or more strings, none repeated. `answer`: one of the choices. |
-| `self` | `criterion`: a non-empty string. |
-| `custom` | none. The prompt must import or define a component, or it is an error. |
+| `<Choice>`, holding `<Option>`s | picks one of the options |
+| `<Input answer="…" />` | types an answer |
+| neither | uses the course's component, which [answers the question](/spec/player/#usequestion) |
 
-`pass` is the [pass mark](#6-results-and-grading): a number above 0 and at most 1. When it is missing it is 1, full marks. Any other value is an error.
+```mdx
+Which is a perfect fifth above C?
+
+<Choice>
+  <Option>F</Option>
+  <Option correct>G</Option>
+  <Option>B</Option>
+</Choice>
+```
+
+```mdx
+Water boils at <Input answer={["100", "100 °C"]} /> at sea level.
+```
+
+A player gives `Choice`, `Option`, and `Input` to a question's own file, and to nothing else: a course does not import them, and in a lesson or a snippet they are components neither imported nor defined. A question does not import or define a component of its own by one of those names. Their attributes are written out as literals, so a tool reads the answer from the file without running it.
+
+**`<Choice>`** holds only `<Option>`s: two or more, and no two with the same text. Exactly one is marked `correct`, written alone: `<Option correct>`. An option holds Markdown, such as `**x** = 4` or `` `x` ``, and its **text** is that Markdown as plain text, `x = 4`, with every run of whitespace made one space. `<Choice>` takes no attributes, and `<Option>` takes only `correct`. A player shows the options in the order they are written.
+
+**`<Input>`** closes itself, and takes one attribute, `answer`: a string, `answer="6"`, or a list of strings in braces, `answer={["6", "six"]}`, each one a way to write the answer. It has at least one that is not blank. An answer listed twice is a warning. It can stand in a sentence or on its own line, and the player draws a field there.
+
+A question has at most one `<Choice>` or `<Input>`. With neither, it is answered by a component of its own, so its prompt must import or define a component, or it is an error. An `<Option>` outside a `<Choice>` is an error.
 
 ## 5. Requires
 
@@ -153,30 +177,29 @@ Every answer to a question ends in a **result**: what the question observed, and
 | Field | Is |
 | --- | --- |
 | `score` | A number from 0 to 1: how much of the answer was right. A check that can only tell right from wrong gives 0 or 1. |
-| `response` | Optional. What the learner gave, as text: the typed answer, the choice, or what a component says they did. For the record. |
+| `response` | Optional. What the learner gave, as text: the typed answer, the option, or what a component says they did, for the log. |
 
 An answer **passed** when its score reached the question's pass mark, `pass`. The author decides how good is good enough, in the question's header, and a tool works out whether an answer passed from the two.
 
 Anything else about an answer is the player's to record, not the question's: how long it took, which a question cannot see, or how hard it felt, which a player can ask the learner. [The log](/spec/log/#an-answer) has a place for both.
 
-Each kind of check gives its score this way:
+Each way to answer gives its score this way:
 
-| `kind` | The learner gives | `score` | `response` |
+| Answered with | The learner gives | `score` | `response` |
 | --- | --- | --- | --- |
-| `exact` | non-empty text | 1 when it [matches](#61-matching) any string in `accept`, 0 otherwise | the text |
-| `choice` | one of the choices | 1 when it matches `answer`, 0 otherwise | the choice |
-| `self` | text, then, after seeing the criterion, a judgment of how much of it the answer meets: not at all, partly, or fully | 0, 0.5, or 1 | the text |
-| `custom` | whatever the component asks | what the component answers with, through [the player specification](/spec/player/#the-parameter-module) | what the component reports |
+| `<Choice>` | one of the options, by its place among them, from 0 | 1 for the option marked `correct`, 0 for any other | the option's text |
+| `<Input>` | non-empty text | 1 when it [matches](#61-matching) any of `answer`, 0 otherwise | the text |
+| a component | whatever the component asks | what the component answers with, through [the player specification](/spec/player/#the-parameter-module) | what the component reports |
 
-A score sent with an `exact` or `choice` answer is ignored: the check works it out. A score outside 0 to 1 is not a result, and is refused.
+A score sent with a choice or a typed answer is ignored: the check works it out. A score outside 0 to 1 is not a result, and is refused. A `<Choice>` or an `<Input>` scores 0 or 1, so its pass mark changes nothing: `pass` is for a component that gives partial credit.
 
-A player may show the accepted answer, the right choice, or the criterion without the learner answering. That is not an answer and has no result.
+A player may show the right option, or the first of `answer`, without the learner answering. That is not an answer and has no result.
 
 ### 6.1 Matching
 
 A given string matches an expected one when they are equal after each is trimmed, has every run of whitespace made one space, and is made lowercase. An empty given string matches nothing.
 
-Nothing else is done: `x=4` does not match `x = 4`, `4` does not match `x = 4`, and `0.5` does not match `1/2`. An author lists each form an answer may take in `accept`, and a check that needs more, such as comparing numbers, is a [`custom`](#question-header) question.
+Nothing else is done: `x=4` does not match `x = 4`, `4` does not match `x = 4`, and `0.5` does not match `1/2`. An author lists each form an answer may take in `answer`, and a check that needs more, such as comparing numbers, is a component of the course's own.
 
 ## 7. Links
 

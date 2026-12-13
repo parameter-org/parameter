@@ -1,7 +1,7 @@
 {
   "description": "",
-  "parameter": "0.1",
   "moved": [],
+  "parameter": "0.1",
   "title": "Layout",
   "topics": [
     {
@@ -12,7 +12,7 @@
           "accept": [
             "5"
           ],
-          "kind": "exact",
+          "kind": "input",
           "name": "numbers/negatives/first",
           "pass": 1.0,
           "prompt": "src/01-numbers/02-negatives/01-first/question.mdx"
@@ -21,7 +21,7 @@
           "accept": [
             "5"
           ],
-          "kind": "exact",
+          "kind": "input",
           "name": "numbers/negatives/second",
           "pass": 1.0,
           "prompt": "src/01-numbers/02-negatives/02-second/question.mdx"
@@ -30,7 +30,7 @@
           "accept": [
             "5"
           ],
-          "kind": "exact",
+          "kind": "input",
           "name": "numbers/negatives/harder/carry",
           "pass": 1.0,
           "prompt": "src/01-numbers/02-negatives/03-harder/01-carry/question.mdx"
@@ -39,7 +39,7 @@
           "accept": [
             "5"
           ],
-          "kind": "exact",
+          "kind": "input",
           "name": "numbers/negatives/unnumbered",
           "pass": 1.0,
           "prompt": "src/01-numbers/02-negatives/unnumbered/question.mdx"
@@ -56,7 +56,7 @@
           "accept": [
             "5"
           ],
-          "kind": "exact",
+          "kind": "input",
           "name": "numbers/positives/q",
           "pass": 1.0,
           "prompt": "src/01-numbers/positives/q/question.mdx"
