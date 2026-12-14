@@ -12,8 +12,9 @@ use oxc::allocator::Allocator;
 use oxc::ast::ast::{Argument, CallExpression, Expression, ObjectPropertyKind, PropertyKey};
 use oxc::ast_visit::{Visit, walk};
 use oxc::parser::Parser;
-use oxc::span::{SourceType, Span};
+use oxc::span::{GetSpan, SourceType, Span};
 use parameter_course::{ELEMENTS, Mdx};
+use satteri_ast::mdast::MdastNodeType;
 
 /// Compile one MDX file of a course, header and all, to a JavaScript module.
 /// A line number in an error is a line of the file.
@@ -31,7 +32,148 @@ pub fn compile_mdx(source: &str) -> Result<String, String> {
     hast.mdx = true;
     let code = satteri_mdxjs::compile_hast_arena(&hast, &Default::default()).map_err(|error| error.to_string())?;
     let code = maths_to_mathml(&code)?;
+    let code = alerts_to_divs(&code, &alert_kinds(&mdx))?;
     images_to_imports(&code)
+}
+
+/// GitHub's alerts: a blockquote whose first line is `[!NOTE]`, `[!TIP]`,
+/// `[!IMPORTANT]`, `[!WARNING]`, or `[!CAUTION]`, and nothing else.
+const ALERTS: [(&str, &str); 5] = [
+    ("note", "Note"),
+    ("tip", "Tip"),
+    ("important", "Important"),
+    ("warning", "Warning"),
+    ("caution", "Caution"),
+];
+
+/// The kind of every blockquote of a body, or `None` for a plain quote, in the
+/// order the compiled body makes them: the body's own first, then those in
+/// footnotes, which the compiler moves to the end. The parser reads the
+/// marker and drops it, and its tree keeps no kind, so the kind is read from
+/// the quote's first line in the file.
+fn alert_kinds(mdx: &Mdx) -> Vec<Option<usize>> {
+    fn walk(mdx: &Mdx, node: u32, in_footnote: bool, body: &mut Vec<Option<usize>>, notes: &mut Vec<Option<usize>>) {
+        let arena = mdx.arena();
+        let kind = MdastNodeType::from_u8(arena.get_node(node).node_type);
+        let in_footnote = in_footnote || kind == Some(MdastNodeType::FootnoteDefinition);
+        if kind == Some(MdastNodeType::Blockquote) {
+            let start = arena.get_node(node).start_offset as usize;
+            let line = mdx
+                .source()
+                .get(start..)
+                .and_then(|rest| rest.lines().next())
+                .unwrap_or("");
+            let marker = line.trim_start().trim_start_matches('>').trim();
+            let alert = ALERTS
+                .iter()
+                .position(|(name, _)| marker.eq_ignore_ascii_case(&format!("[!{name}]")));
+            if in_footnote {
+                notes.push(alert)
+            } else {
+                body.push(alert)
+            }
+        }
+        for &child in arena.get_children(node) {
+            walk(mdx, child, in_footnote, body, notes);
+        }
+    }
+    let (mut body, mut notes) = (Vec::new(), Vec::new());
+    walk(mdx, 0, false, &mut body, &mut notes);
+    body.extend(notes);
+    body
+}
+
+/// Each alert's blockquote becomes GitHub's markup for it: a
+/// `<div class="markdown-alert markdown-alert-tip">` whose first child is a
+/// `<p class="markdown-alert-title">Tip</p>`. A plain quote stays a quote.
+fn alerts_to_divs(code: &str, kinds: &[Option<usize>]) -> Result<String, String> {
+    if kinds.iter().all(Option::is_none) {
+        return Ok(code.to_string());
+    }
+    let allocator = Allocator::default();
+    let parsed = Parser::new(&allocator, code, SourceType::mjs()).parse();
+    if let Some(problem) = parsed.errors.first() {
+        return Err(problem.to_string());
+    }
+    let mut quotes = Quotes::default();
+    quotes.visit_program(&parsed.program);
+    if quotes.found.len() != kinds.len() {
+        return Err(format!(
+            "the body has {} quotes, and the compiled body {}: an alert could not be placed",
+            kinds.len(),
+            quotes.found.len()
+        ));
+    }
+    // Each edit is a replacement of a span; applied from the end, so the
+    // earlier positions stay where they were. Nested alerts only ever touch
+    // spans that do not overlap.
+    let mut edits: Vec<(u32, u32, String)> = Vec::new();
+    for (quote, kind) in quotes.found.iter().zip(kinds) {
+        let Some(kind) = kind else { continue };
+        let (name, title) = ALERTS[*kind];
+        edits.push((quote.element.start, quote.element.end, "\"div\"".to_string()));
+        edits.push((
+            quote.props,
+            quote.props,
+            format!(" className: \"markdown-alert markdown-alert-{name}\","),
+        ));
+        let title = format!("_jsx(\"p\", {{ className: \"markdown-alert-title\", children: \"{title}\" }})");
+        match quote.children {
+            Some(Children::List(at)) => edits.push((at, at, format!("{title}, "))),
+            Some(Children::One(span)) => {
+                edits.push((span.start, span.start, format!("[{title}, ")));
+                edits.push((span.end, span.end, "]".to_string()));
+            }
+            None => edits.push((quote.props, quote.props, format!(" children: {title},"))),
+        }
+    }
+    edits.sort_by(|a, b| b.0.cmp(&a.0).then(b.1.cmp(&a.1)));
+    let mut out = code.to_string();
+    for (start, end, text) in edits {
+        out.replace_range(start as usize..end as usize, &text);
+    }
+    Ok(out)
+}
+
+/// Every call that makes a blockquote, in the order they are written: where
+/// its element is named, where its props open, and its children.
+#[derive(Default)]
+struct Quotes {
+    found: Vec<Quote>,
+}
+
+struct Quote {
+    element: Span,
+    /// Just inside the props' opening brace.
+    props: u32,
+    children: Option<Children>,
+}
+
+enum Children {
+    /// Just inside the opening bracket of a list of children.
+    List(u32),
+    /// A single child.
+    One(Span),
+}
+
+impl<'a> Visit<'a> for Quotes {
+    fn visit_call_expression(&mut self, call: &CallExpression<'a>) {
+        if makes(call, "blockquote")
+            && let (Some(element), Some(Argument::ObjectExpression(props))) =
+                (call.arguments.first(), call.arguments.get(1))
+        {
+            let children = prop(call, "children").map(|value| match value {
+                Expression::ArrayExpression(list) => Children::List(list.span.start + 1),
+                other => Children::One(other.span()),
+            });
+            self.found.push(Quote {
+                element: element.span(),
+                props: props.span.start + 1,
+                children,
+            });
+        }
+        walk::walk_call_expression(self, call);
+    }
 }
 
 /// The compiler leaves maths as its TeX, in a `<code>` with the class
@@ -379,6 +521,55 @@ mod tests {
         // A dollar escaped with a backslash is a dollar.
         let code = compile_mdx("It costs \\$5, or \\$10 with \\$2 off.\n").unwrap();
         assert!(!code.contains("<math"), "{code}");
+    }
+
+    #[test]
+    fn an_alert_is_githubs_markup_and_a_quote_stays_a_quote() {
+        let code = compile_mdx("> [!TIP]\n> Check your units.\n\n> A plain quote.\n\n> [!warning]\n> Hot.\n> > [!NOTE]\n> > Inside.\n\n<blockquote>JSX</blockquote>\n\n> [!CAUTION] not alone on its line\n").unwrap();
+        assert!(
+            code.contains("_jsxs(\"div\", { className: \"markdown-alert markdown-alert-tip\","),
+            "{code}"
+        );
+        assert!(
+            code.contains("children: [_jsx(\"p\", { className: \"markdown-alert-title\", children: \"Tip\" }), "),
+            "{code}"
+        );
+        assert!(
+            code.contains("markdown-alert-warning") && code.contains("\"Warning\""),
+            "{code}"
+        );
+        assert!(
+            code.contains("markdown-alert-note") && code.contains("\"Note\""),
+            "{code}"
+        );
+        // The plain quote and a marker with text after it stay quotes. A quote
+        // written as JSX is the plain element, which Markdown's quotes are not.
+        assert_eq!(code.matches("_components.blockquote").count(), 2, "{code}");
+        assert!(code.contains("_jsx(\"blockquote\""), "{code}");
+        assert!(code.contains("[!CAUTION] not alone on its line"), "{code}");
+        assert!(!code.contains("markdown-alert-caution"), "{code}");
+        // A footnote is moved to the end of the body, and its quotes with it.
+        let code = compile_mdx("A claim.[^1]\n\n[^1]: The source.\n\n    > [!TIP]\n    > In a footnote.\n\n> [!NOTE]\n> In the body.\n\n> Plain.\n").unwrap();
+        let note = code.find("markdown-alert-note").unwrap();
+        let tip = code.find("markdown-alert-tip").unwrap();
+        assert!(note < tip && code.find("In the body").unwrap() > note && code.find("In a footnote").unwrap() > tip, "{code}");
+    }
+
+    #[test]
+    fn a_definition_list_and_sub_and_superscript() {
+        let code = compile_mdx("Octave\n: The same note at twice the frequency.\n\nWater is H~2~O, and x^2^ is squared. ~~Gone~~ is struck. It takes ~5 minutes, or ~10.\n").unwrap();
+        for element in [
+            "_components.dl",
+            "_components.dt",
+            "_components.dd",
+            "_components.sub",
+            "_components.sup",
+            "_components.del",
+        ] {
+            assert!(code.contains(element), "{element}: {code}");
+        }
+        // A tilde before a number, with spaces after it, is a tilde.
+        assert!(code.contains("It takes ~5 minutes, or ~10."), "{code}");
     }
 
     #[test]

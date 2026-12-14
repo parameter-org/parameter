@@ -1,0 +1,5 @@
+{
+  "about": "Subscript between single tildes and superscript between carets; a tilde with spaces after it stays a tilde.",
+  "body": "body.mdx",
+  "compiles": true
+}

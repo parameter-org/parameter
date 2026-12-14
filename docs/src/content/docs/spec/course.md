@@ -99,14 +99,23 @@ The body is MDX, in the dialect below. Section 7 says what it may link to.
 
 ### The body
 
-A body is **MDX 3**: Markdown, with JSX, JavaScript expressions in braces, and `import` and `export` statements. On top of CommonMark, its Markdown has **GitHub's extensions** and **maths**, and no others: tables, struck-through text (`~~gone~~`), task lists, footnotes, a bare `https://` or `www.` address as a link, and TeX maths between dollar signs ([below](#maths)).
+A body is **MDX 3**: Markdown, with JSX, JavaScript expressions in braces, and `import` and `export` statements. On top of CommonMark, its Markdown has **GitHub's extensions** and a few more, and no others: tables, struck-through text (`~~gone~~`), task lists, footnotes, a bare `https://` or `www.` address as a link, and alerts, from GitHub; and definition lists, subscript and superscript, and TeX maths between dollar signs ([below](#maths)).
 
 - **The header is not part of the body.** From the first `+++` line through the closing one is front matter, which the compiler steps over, so a line number in an error is a line of the whole file.
 - **Tags are JSX, not HTML.** A lowercase tag is an HTML element and has to be closed. Attributes are JSX, so a class is `className`. An HTML comment, `<!-- … -->`, is an error: a comment is `{/* … */}`.
 - **A capitalised tag is a component.** It has to be imported (section 7) or defined in the body with a named export, `export function Tap() { … }`. One that is neither is an error. `export default` is not a component: in MDX it wraps the whole body as a layout.
 - **The JSX is compiled for React's automatic runtime,** so a compiled body imports `react/jsx-runtime`, which a player provides ([the player specification](/spec/player/)).
 
-A body, compiled, is a component. **Rendered with nothing answered, and with no components given to it, it is the HTML that MDX 3 and GitHub's Markdown make of it:** `**strong**` is `<strong>`, a table is a `<table>` with a `style` for each column's alignment, a task is a disabled checkbox, and a footnote is a numbered link to a section at the end. The dialect is defined by those two specifications, MDX 3's and GitHub's, and by the rules on this page. The [compile cases](/spec/#conformance) show what a body may and may not hold. Parameter's own builder compiles bodies with [Sätteri](https://github.com/bruits/satteri)'s MDX compiler, and a player may use any compiler that reads the dialect. **A Markdown image of a course file is an import of that file.** `![A scale](scale.svg)` is the same as importing `./scale.svg` and giving it to the image as `src`, so its path follows the import rules (section 7), and a player gives it an address as it does any media file. An image on the web keeps its address.
+A body, compiled, is a component. **Rendered with nothing answered, and with no components given to it, it is the HTML that MDX 3 and GitHub's Markdown make of it:** `**strong**` is `<strong>`, a table is a `<table>` with a `style` for each column's alignment, a task is a disabled checkbox, a footnote is a numbered link to a section at the end, and an alert is GitHub's markup for it. The extensions beyond GitHub's are these:
+
+| Written | Is |
+| --- | --- |
+| `> [!TIP]` on a quote's first line, alone, and the quote after it; likewise `[!NOTE]`, `[!IMPORTANT]`, `[!WARNING]`, and `[!CAUTION]`, in any case | An **alert**, as on GitHub: `<div class="markdown-alert markdown-alert-tip">`, whose first child is `<p class="markdown-alert-title">Tip</p>` and the rest the quote's content. A quote with anything else on its first line is a quote. |
+| `Term`, then `: Its definition` on the next line | A **definition list**: `<dl>`, `<dt>`, and `<dd>`. A term may have several definitions. |
+| `H~2~O`, `x^2^` | **Subscript** and **superscript**: `<sub>` and `<sup>`. The text between has no spaces, so `~5 minutes, or ~10` is plain text. Two tildes are still struck through. |
+| `$\pi r^2$`, `$$` around a block | **Maths** ([below](#maths)). |
+
+The dialect is defined by those two specifications, MDX 3's and GitHub's, by the table above, and by the rules on this page. The [compile cases](/spec/#conformance) show what a body may and may not hold. Parameter's own builder compiles bodies with [Sätteri](https://github.com/bruits/satteri)'s MDX compiler, and a player may use any compiler that reads the dialect. **A Markdown image of a course file is an import of that file.** `![A scale](scale.svg)` is the same as importing `./scale.svg` and giving it to the image as `src`, so its path follows the import rules (section 7), and a player gives it an address as it does any media file. An image on the web keeps its address.
 
 ### Maths
 

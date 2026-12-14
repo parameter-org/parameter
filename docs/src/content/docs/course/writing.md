@@ -64,3 +64,21 @@ A topic's name is its path, so moving or renaming its folder changes its name. R
 ## Lessons
 
 A lesson is shown the first time its topic comes up, before the first question. Show a worked example before asking for an answer. Keep it to what the questions need.
+
+A lesson or a prompt is Markdown, with a few extras worth knowing:
+
+```mdx
+> [!TIP]
+> A callout: `NOTE`, `TIP`, `IMPORTANT`, `WARNING`, or `CAUTION`.
+
+Octave
+: A term and its definition, for a glossary.
+
+Water is H~2~O, and the area is $\pi r^2$.
+
+$$
+x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}
+$$
+```
+
+Maths is TeX, as in LaTeX, and `parameter check` says when it cannot read it. Write a dollar sign that is not maths as `\$`. [The course format](/spec/course/#the-body) lists everything a body may hold.

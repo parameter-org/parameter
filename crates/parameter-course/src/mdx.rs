@@ -23,11 +23,16 @@ use satteri_ast::mdast::{
 };
 use satteri_pulldown_cmark::Options;
 
-/// What a body may hold: GitHub's Markdown, TeX maths between dollar signs,
-/// the TOML header between `+++` lines as front matter, and MDX. Nothing else,
-/// so YAML front matter and the rest of the parser's extensions are off.
+/// What a body may hold: GitHub's Markdown with its alerts, definition lists,
+/// subscript and superscript, TeX maths between dollar signs, the TOML header
+/// between `+++` lines as front matter, and MDX. Nothing else, so YAML front
+/// matter, directives, wikilinks, smart punctuation, and the rest are off.
 pub const DIALECT: Options = Options::ENABLE_GFM
     .union(Options::ENABLE_MATH)
+    .union(Options::ENABLE_GITHUB_ALERTS)
+    .union(Options::ENABLE_DEFINITION_LIST)
+    .union(Options::ENABLE_SUPERSCRIPT)
+    .union(Options::ENABLE_SUBSCRIPT)
     .union(Options::ENABLE_TABLES)
     .union(Options::ENABLE_FOOTNOTES)
     .union(Options::ENABLE_STRIKETHROUGH)

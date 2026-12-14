@@ -1,0 +1,5 @@
+{
+  "about": "A definition list: a term, then `:` and its definition.",
+  "body": "body.mdx",
+  "compiles": true
+}

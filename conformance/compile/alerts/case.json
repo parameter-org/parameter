@@ -1,0 +1,5 @@
+{
+  "about": "GitHub's alerts: a quote whose first line is `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]`, or `[!CAUTION]`.",
+  "body": "body.mdx",
+  "compiles": true
+}
