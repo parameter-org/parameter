@@ -1,4 +1,3 @@
-[course]
-source = "example.com/course/invalid/no-source-folder"
+module = "example.com/course/invalid/no-source-folder"
 title = "No source folder"
 parameter = "0.1"

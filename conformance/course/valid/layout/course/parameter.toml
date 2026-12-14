@@ -1,4 +1,3 @@
-[course]
-source = "example.com/course/valid/layout"
+module = "example.com/course/valid/layout"
 title = "Layout"
 parameter = "0.1"

@@ -1,8 +1,8 @@
 {
   "description": "",
+  "module": "example.com/course/valid/layout",
   "moved": [],
   "parameter": "0.1",
-  "source": "example.com/course/valid/layout",
   "title": "Layout",
   "topics": [
     {

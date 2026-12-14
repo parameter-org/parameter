@@ -10,9 +10,9 @@ use crate::{Failure, Format};
 
 #[derive(Serialize)]
 struct Entry {
-    /// Where the course comes from, which identifies it. Null when its
-    /// manifest cannot be read.
-    source: Option<String>,
+    /// The course's module, which identifies it. Null when its manifest
+    /// cannot be read.
+    module: Option<String>,
     title: Option<String>,
     path: PathBuf,
     /// Null when the course has errors and does not load.
@@ -32,7 +32,7 @@ pub fn run(out: &Out, path: &Path, format: Format) -> Result<bool, Failure> {
             let manifest = load_course(dir).ok();
             let (course, diagnostics) = Course::load(dir);
             Entry {
-                source: manifest.as_ref().map(|m| m.source.clone()),
+                module: manifest.as_ref().map(|m| m.module.clone()),
                 title: manifest.as_ref().map(|m| m.title.clone()),
                 path: shown(dir),
                 topics: course.as_ref().map(|c| c.topics.len()),

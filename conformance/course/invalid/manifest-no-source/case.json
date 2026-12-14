@@ -1,7 +1,0 @@
-{
-  "about": "No source: the manifest names where the course comes from.",
-  "course": "course",
-  "error_in": [
-    "parameter.toml"
-  ]
-}

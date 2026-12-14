@@ -1,4 +1,3 @@
-[course]
-source = "example.com/course/invalid/topic-at-source-root"
+module = "example.com/course/invalid/topic-at-source-root"
 title = "Topic at source root"
 parameter = "0.1"

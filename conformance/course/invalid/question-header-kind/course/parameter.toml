@@ -1,4 +1,3 @@
-[course]
-source = "example.com/course/invalid/question-header-kind"
+module = "example.com/course/invalid/question-header-kind"
 title = "Check field of another kind"
 parameter = "0.1"

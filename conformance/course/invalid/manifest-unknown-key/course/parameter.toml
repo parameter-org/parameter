@@ -1,5 +1,4 @@
-[course]
-source = "example.com/course/invalid/manifest-unknown-key"
+module = "example.com/course/invalid/manifest-unknown-key"
 title = "T"
 parameter = "0.1"
 id = "case"

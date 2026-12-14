@@ -1,0 +1,7 @@
+{
+  "about": "A draft's `[course]` table: the manifest's keys are at the top level.",
+  "course": "course",
+  "error_in": [
+    "parameter.toml"
+  ]
+}

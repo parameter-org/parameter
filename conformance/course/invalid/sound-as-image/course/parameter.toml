@@ -1,4 +1,3 @@
-[course]
-source = "example.com/course/invalid/sound-as-image"
+module = "example.com/course/invalid/sound-as-image"
 title = "Sound as image"
 parameter = "0.1"

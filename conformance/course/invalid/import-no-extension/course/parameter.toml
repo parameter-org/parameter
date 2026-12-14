@@ -1,4 +1,3 @@
-[course]
-source = "example.com/course/invalid/import-no-extension"
+module = "example.com/course/invalid/import-no-extension"
 title = "Import no extension"
 parameter = "0.1"

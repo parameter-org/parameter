@@ -34,17 +34,17 @@ const FILES: &[(&str, &str)] = &[
     ),
 ];
 
-/// Every file of a new course, filled in: the title, the source, the version of
+/// Every file of a new course, filled in: the title, the module, the version of
 /// Parameter it is written for, and the version of the types it installs,
 /// which is this command's own.
-pub fn files(title: &str, source: &str) -> Vec<(&'static str, String)> {
+pub fn files(title: &str, module: &str) -> Vec<(&'static str, String)> {
     FILES
         .iter()
         .map(|(path, text)| {
             let text = text
                 .replace("{{title_toml}}", &toml_edit::Value::from(title).to_string())
                 .replace("{{title}}", title)
-                .replace("{{source_toml}}", &toml_edit::Value::from(source).to_string())
+                .replace("{{module_toml}}", &toml_edit::Value::from(module).to_string())
                 .replace("{{parameter}}", &parameter_course::VERSION.to_string())
                 .replace("{{version}}", env!("CARGO_PKG_VERSION"));
             (*path, text)
@@ -78,8 +78,8 @@ mod tests {
         let file = |name: &str| &files.iter().find(|(path, _)| *path == name).unwrap().1;
         // TOML reads back the title as it was given, and the README shows it as it is.
         let manifest: toml::Table = toml::from_str(file("parameter.toml")).unwrap();
-        assert_eq!(manifest["course"]["title"].as_str(), Some(title));
-        assert_eq!(manifest["course"]["source"].as_str(), Some("example.com/t"));
+        assert_eq!(manifest["title"].as_str(), Some(title));
+        assert_eq!(manifest["module"].as_str(), Some("example.com/t"));
         assert!(file("README.md").starts_with(&format!("# {title}\n")));
     }
 

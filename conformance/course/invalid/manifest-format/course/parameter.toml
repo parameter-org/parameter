@@ -1,4 +1,3 @@
 [course]
-source = "example.com/course/invalid/manifest-format"
 title = "T"
 format = 7

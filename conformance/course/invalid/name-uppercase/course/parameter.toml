@@ -1,4 +1,3 @@
-[course]
-source = "example.com/course/invalid/name-uppercase"
+module = "example.com/course/invalid/name-uppercase"
 title = "Name uppercase"
 parameter = "0.1"

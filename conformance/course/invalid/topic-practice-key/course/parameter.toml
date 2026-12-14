@@ -1,4 +1,3 @@
-[course]
-source = "example.com/course/invalid/topic-practice-key"
+module = "example.com/course/invalid/topic-practice-key"
 title = "Topic practice key"
 parameter = "0.1"

@@ -15,10 +15,10 @@ How a player chooses the next question, and everything else about how it looks a
 
 ## A course
 
-A course is a folder with a `parameter.toml`, which gives its source and title, a `src/` folder, which is the course, and a `parameter.lock`, which records where moved topics went. The source names the course by the address it is fetched from, as a Go module's path does: `github.com/someone/music`. In `src/`, a topic is a folder that holds `topic.mdx`, and a question is a folder inside it that holds `question.mdx`.
+A course is a folder with a `parameter.toml`, which gives its module and title, a `src/` folder, which is the course, and a `parameter.lock`, which records where moved topics went. The module names the course by the address it is fetched from, as a Go module's path does: `github.com/someone/music`. In `src/`, a topic is a folder that holds `topic.mdx`, and a question is a folder inside it that holds `question.mdx`.
 
 ```
-parameter.toml                      [course] source, title, parameter
+parameter.toml                      module, title, parameter
 parameter.lock                      the history of the topics' names, written by `parameter lock`
 src/
   components/                       shared components

@@ -1,4 +1,3 @@
-[course]
-source = "example.com/sums"
+module = "example.com/sums"
 title = "Case"
 parameter = "0.1"

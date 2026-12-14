@@ -1,5 +1,6 @@
 {
   "description": "",
+  "module": "example.com/course/valid/history",
   "moved": [
     {
       "from": "early",
@@ -20,7 +21,6 @@
     }
   ],
   "parameter": "0.1",
-  "source": "example.com/course/valid/history",
   "title": "History",
   "topics": [
     {

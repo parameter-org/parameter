@@ -24,30 +24,29 @@ src/                    the course itself
 
 A course is only source. A tool that reads a course writes nothing into `src/`.
 
-### Where a course comes from
+### The module
 
-A course is identified by its **source**, which its manifest names: the address it is fetched from, without a scheme. A course at the root of the repository `https://github.com/someone/music` is `github.com/someone/music`, and one in its folder `intervals` is `github.com/someone/music/intervals`. The source stays the same wherever the files are: in a checkout, a copy, or an archive, so a learner's answers follow the course and not the folder.
+A course is identified by its **module**, which its manifest names, as a Go module is by its path: the address the course is fetched from, without a scheme. A course at the root of the repository `https://github.com/someone/music` is `github.com/someone/music`, and one in its folder `intervals` is `github.com/someone/music/intervals`. The module stays the same wherever the files are: in a checkout, a copy, or an archive, so a learner's answers follow the course and not the folder.
 
-A fork that fixes or improves a course keeps its source, and a learner's answers carry over to it. A copy that becomes a different course names its own source, and its learners start over. A course that is rewritten keeps its source, and records in its [history](#9-history-parameterlock) the topics it removed: learners start over on those, and keep the rest.
+A fork that fixes or improves a course keeps its module, and a learner's answers carry over to it. A copy that becomes a different course names its own module, and its learners start over. A course that is rewritten keeps its module, and records in its [history](#9-history-parameterlock) the topics it removed: learners start over on those, and keep the rest.
 
-A checker may warn when a course in a Git repository names a source other than the one the repository's remote gives: the remote's address without its scheme, user, or `.git`, then `/` and the course's folder in the repository. That is usually a copied course whose source was never changed.
+A checker may warn when a course in a Git repository names a module other than the one the repository's remote gives: the remote's address without its scheme, user, or `.git`, then `/` and the course's folder in the repository. That is usually a copied course whose module was never changed.
 
-A version of a course is a Git tag in its repository, and not part of its source.
+A version of a course is a Git tag in its repository, and not part of its module.
 
 ## 2. The manifest
 
-`parameter.toml` is TOML with one table, `[course]`. Anything else in it is an error.
+`parameter.toml` is TOML with the keys below, at the top level.
 
 ```toml
-[course]
-source = "github.com/someone/equations"
+module = "github.com/someone/equations"
 title = "Linear equations"
 parameter = "0.1"
 ```
 
 | Key | Required | Value |
 | --- | --- | --- |
-| `source` | yes | Where the course comes from, which identifies it, as [above](#where-a-course-comes-from): a string that is not blank, with no spaces, no scheme (`://`), and no `/` at either end. |
+| `module` | yes | The address the course is fetched from, which identifies it, as [above](#the-module): a string that is not blank, with no spaces, no scheme (`://`), and no `/` at either end. |
 | `title` | yes | A string that is not blank. |
 | `parameter` | yes | The version of Parameter the course is written for, as a string of a major and a minor version: `"0.1"`. It is the oldest version that reads the course. A tool reads a course for its own major version and its own minor version or an older one, and refuses any other, saying which version it is. |
 | `description` | no | A string. |

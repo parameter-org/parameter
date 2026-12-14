@@ -1,4 +1,3 @@
-[course]
-source = "example.com/course/invalid/question-in-question"
+module = "example.com/course/invalid/question-in-question"
 title = "Question in question"
 parameter = "0.1"

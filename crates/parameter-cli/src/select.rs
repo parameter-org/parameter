@@ -1,6 +1,6 @@
 //! Which courses a command works on: the course the folder is in, or else
 //! every course below the folder. `--course` keeps the ones whose folder has
-//! that name, or whose source it is.
+//! that name, or whose module it is.
 
 use std::path::{Path, PathBuf};
 
@@ -28,7 +28,7 @@ pub fn courses(path: &Path, select: &Select) -> Result<Vec<PathBuf>, Failure> {
     for wanted in &select.courses {
         let matches: Vec<&PathBuf> = found
             .iter()
-            .filter(|dir| folder_name(dir) == *wanted || load_course(dir).is_ok_and(|m| m.source == *wanted))
+            .filter(|dir| folder_name(dir) == *wanted || load_course(dir).is_ok_and(|m| m.module == *wanted))
             .collect();
         match matches.as_slice() {
             [one] => chosen.push((*one).clone()),
@@ -39,7 +39,7 @@ pub fn courses(path: &Path, select: &Select) -> Result<Vec<PathBuf>, Failure> {
             }
             _ => {
                 return Err(Failure(format!(
-                    "more than one course here has a folder called `{wanted}`. Give its whole source, which `parameter list --format json` shows"
+                    "more than one course here has a folder called `{wanted}`. Give its whole module, which `parameter list --format json` shows"
                 )));
             }
         }

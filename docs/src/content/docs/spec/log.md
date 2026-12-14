@@ -60,7 +60,7 @@ A writer adds a whole line, ending in a newline, and makes sure it is on disk be
 | `kind` | yes | `"answer"`. |
 | `id` | yes | Unique to this line. A writer gives each a [UUIDv7](https://www.rfc-editor.org/rfc/rfc9562#name-uuid-version-7), which sorts by time. A reader takes any string that is not empty. |
 | `at` | yes | When the question was answered: Unix time in whole seconds, a non-negative integer. |
-| `course` | yes | The course, by its [source](/spec/course/#where-a-course-comes-from), which is what identifies a course. |
+| `course` | yes | The course, by its [module](/spec/course/#the-module), which is what identifies a course. |
 | `version` | no | The version of the course it was answered in: a tag, or a commit. |
 | `hash` | no | The question's file as it was shown: the first 16 hexadecimal digits, in lowercase, of the SHA-256 of its bytes. With `version`, it says exactly what the learner saw, even of a course that is not in Git or was edited. |
 | `question` | yes | The [question's name](/spec/course/#names) as it was then. |
@@ -109,7 +109,7 @@ Answers, and lessons, are in the order of `(at, id)`: by time, and lines from th
 
 ## Joining a line to the course
 
-A course's answers are the ones whose `course` is its source. They are read against the course as it is now, which may have changed since they were given. Each answer's `question` is joined to the questions it is about in the current course:
+A course's answers are the ones whose `course` is its module. They are read against the course as it is now, which may have changed since they were given. Each answer's `question` is joined to the questions it is about in the current course:
 
 1. A question with that name is that question.
 2. Otherwise, the answer's **topic** is the longest start of the name, ending just before a `/`, that is the name of a topic of the course or a name in the course's [history](/spec/course/#9-history-parameterlock). The rest of the name is the question's name under its topic.

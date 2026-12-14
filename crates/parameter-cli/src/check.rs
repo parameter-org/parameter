@@ -23,9 +23,9 @@ use crate::{Failure, Format, Select, select};
 struct Report {
     /// The course's title, when its manifest could be read.
     title: Option<String>,
-    /// Where the course comes from, which identifies it, when its manifest
-    /// could be read.
-    source: Option<String>,
+    /// The course's module, which identifies it, when its manifest could be
+    /// read.
+    module: Option<String>,
     path: PathBuf,
     ok: bool,
     diagnostics: Vec<Diagnostic>,
@@ -89,23 +89,23 @@ fn check(dir: &Path) -> Report {
     let manifest = load_course(dir).ok();
     // A course in a Git checkout usually names the address its remote gives.
     // When it names another, it is a fork of that course, or a copied
-    // template whose source was never changed.
+    // template whose module was never changed.
     if let Some(manifest) = &manifest
-        && let Some(remote) = parameter_course::remote_source(dir)
-        && remote != manifest.source
+        && let Some(remote) = parameter_course::remote_module(dir)
+        && remote != manifest.module
     {
         diagnostics.push(Diagnostic {
             severity: Severity::Warning,
             message: format!(
-                "`source` is \"{}\", and the repository's remote gives \"{remote}\". A copy that is a course of its own writes `source = \"{remote}\"`; a fork that stays the same course keeps the original's",
-                manifest.source
+                "`module` is \"{}\", and the repository's remote gives \"{remote}\". A copy that is a course of its own writes `module = \"{remote}\"`; a fork that stays the same course keeps the original's",
+                manifest.module
             ),
             path: Some(MANIFEST.into()),
         });
     }
     let mut report = Report {
         title: manifest.as_ref().map(|manifest| manifest.title.clone()),
-        source: manifest.map(|manifest| manifest.source),
+        module: manifest.map(|manifest| manifest.module),
         path: dir.to_path_buf(),
         ok: false,
         diagnostics,

@@ -37,17 +37,17 @@ Every command finds `parameter.toml` by walking up from the folder it is given, 
 | Inside a course | that course |
 | In a folder that is not in a course | every course below it. A course's own folder, hidden folders, and `node_modules` are not searched for more. |
 
-`--course <name>` keeps only the courses whose folder has that name, among the ones found, or whose [source](/spec/course/#where-a-course-comes-from) it is. Give it more than once for several. So in a repository with a `courses/` folder, `parameter check --course intervals` from the root checks `courses/intervals`.
+`--course <name>` keeps only the courses whose folder has that name, among the ones found, or whose [module](/spec/course/#the-module) it is. Give it more than once for several. So in a repository with a `courses/` folder, `parameter check --course intervals` from the root checks `courses/intervals`.
 
 ## `parameter init`
 
 ```
 parameter init music-theory
 parameter init courses/intervals --title "Intervals"
-parameter init percent --source github.com/you/percent
+parameter init percent --module github.com/you/percent
 ```
 
-Makes a folder a course: the one you name, created if it does not exist, or else the folder you are in. An empty or new folder gets a small course that passes every check: two topics, a typed answer, a choice, and a component. The title defaults to the folder's name, in words. The [source](/spec/course/#where-a-course-comes-from) defaults to the one the Git repository's remote gives, with the folder's path in it; a folder outside a repository with a remote needs `--source`.
+Makes a folder a course: the one you name, created if it does not exist, or else the folder you are in. An empty or new folder gets a small course that passes every check: two topics, a typed answer, a choice, and a component. The title defaults to the folder's name, in words. The [module](/spec/course/#the-module) defaults to the one the Git repository's remote gives, with the folder's path in it; a folder outside a repository with a remote needs `--module`.
 
 ```
 parameter.toml        the manifest
@@ -106,7 +106,7 @@ parameter list
 parameter list --format json
 ```
 
-Lists the course you are in, or every course below the folder: each one's title, folder, and how many topics and questions it has. `--format json` adds each one's [source](/spec/course/#where-a-course-comes-from).
+Lists the course you are in, or every course below the folder: each one's title, folder, and how many topics and questions it has. `--format json` adds each one's [module](/spec/course/#the-module).
 
 ## Output
 

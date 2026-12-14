@@ -1,4 +1,3 @@
-[course]
-source = "example.com/course/invalid/lock-unknown-key"
+module = "example.com/course/invalid/lock-unknown-key"
 title = "Lock unknown key"
 parameter = "0.1"

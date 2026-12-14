@@ -1,4 +1,3 @@
-[course]
-source = "example.com/course/invalid/choice-one-option"
+module = "example.com/course/invalid/choice-one-option"
 title = "Choice repeated"
 parameter = "0.1"

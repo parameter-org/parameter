@@ -1,4 +1,3 @@
-[course]
-source = "example.com/course/invalid/name-underscore-order"
+module = "example.com/course/invalid/name-underscore-order"
 title = "Name underscore order"
 parameter = "0.1"

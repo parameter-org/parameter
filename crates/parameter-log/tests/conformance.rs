@@ -34,10 +34,10 @@ fn a_log_is_read_merged_and_joined_as_the_specification_says() {
             .unwrap_or_else(|| panic!("{} does not load", dir.display()));
         let log = Log::open(dir.join(case["log"].as_str().unwrap()))
             .unwrap_or_else(|error| panic!("{}: {error}", dir.display()));
-        let source = course.manifest.source.as_str();
-        let answers = parameter_log::join(&course, log.answers_to(source));
+        let module = course.manifest.module.as_str();
+        let answers = parameter_log::join(&course, log.answers_to(module));
         let got: Vec<Value> = answers.iter().map(|a| serde_json::to_value(a).unwrap()).collect();
-        let lessons = parameter_log::join_lessons(&course, log.lessons_of(source));
+        let lessons = parameter_log::join_lessons(&course, log.lessons_of(module));
         let shown: Vec<Value> = lessons.iter().map(|l| serde_json::to_value(l).unwrap()).collect();
         let skipped = log.problems().len();
         if bless {
