@@ -90,6 +90,17 @@ A component can rely on these and on nothing else of the player's look. A player
 | `--parameter-serif`, `--parameter-sans`, `--parameter-mono` | The font of a lesson, of labels and buttons, and of code. |
 | `--parameter-radius` | The corner of a card-like box. |
 | `--parameter-gap` | The space between items in a list of options. |
+| `--parameter-text` | The size of a body's text, for a component whose words should match it. |
+
+**Type.** A player sets a lesson and a question's prompt alike: the same text size, line height, and headings, so a topic and its questions read as one. Its scale is its own. The default, which Para uses, follows [Starlight](https://starlight.astro.build)'s:
+
+| Text | Size | Line height |
+| --- | --- | --- |
+| Body | `1rem`, which is `--parameter-text` | 1.75 |
+| `#` to `######` | `2.1875`, `1.8125`, `1.5`, `1.25`, `1.125`, and `1rem`, and in a window at least `50em` wide, the first four one step up: `2.625`, `2.1875`, `1.8125`, and `1.5rem` | 1.2, weight 600 |
+| Code | `0.875em` | as the text around it |
+
+Blocks are `1rem` apart, and a heading after anything but a heading has `1.5em` above it.
 
 **Plain elements.** Inside a body, a player styles these with no class on them, to match itself: `button`, a text `input`, `select`, `textarea`, `kbd`, `table`, `audio`, and `video`. It styles them weakly, so that a course's own stylesheet wins.
 
