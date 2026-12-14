@@ -22,7 +22,7 @@ pub const APP_MODULES: [&str; 2] = ["parameter", "react"];
 pub const JSX_RUNTIME: &str = "react/jsx-runtime";
 /// The course's source folder, for a link that does not depend on where it is
 /// written.
-pub const COURSE_PREFIX: &str = "@course/";
+pub const COURSE_PREFIX: &str = "@/";
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Topic {
@@ -217,6 +217,13 @@ pub fn read_question(id: &str, text: &str) -> QuestionRead {
             .ok_or_else(|| format!("question `{id}` has a `pass` that is not a number above 0 and at most 1")),
     };
     let (check, mut problems) = crate::body::read_check(id, &mdx);
+    // A choice or a typed answer is right or wrong, so its pass mark is full
+    // marks, and writing one is a mistake.
+    if parsed.pass.is_some() && matches!(check, Some(Check::Choice { .. } | Check::Input { .. })) {
+        problems.push(format!(
+            "question `{id}` has a `pass`, but `<Choice>` and `<Input>` are right or wrong, so they pass only with full marks. `pass` is for a component that gives partial credit"
+        ));
+    }
     let pass = match pass {
         Ok(pass) => pass,
         Err(problem) => {
@@ -385,7 +392,7 @@ mod tests {
                 .unwrap();
         assert!(matches!(choice.check, Check::Choice { correct: 1, .. }));
 
-        let custom = question("+++\npass = 0.6\n+++\nimport Ear from \"@course/Ear\"\n\n<Ear />\n").unwrap();
+        let custom = question("+++\npass = 0.6\n+++\nimport Ear from \"@/Ear\"\n\n<Ear />\n").unwrap();
         assert_eq!((custom.check, custom.pass), (Check::Custom, 0.6));
 
         for old in [
@@ -408,6 +415,17 @@ mod tests {
         );
         assert!(question("+++\nprompt = \"Old\"\n+++\nNew\n").is_err());
         assert!(question("+++\n[check]\npass = 1\n+++\nQ?\n").is_err());
+        // A choice or a typed answer passes only with full marks.
+        for body in [
+            "Q <Input answer=\"a\" />",
+            "<Choice>\n<Option correct>a</Option>\n<Option>b</Option>\n</Choice>",
+        ] {
+            let error = question(&format!(
+                "+++\npass = 1\n+++\nimport {{ Choice, Option, Input }} from \"parameter\"\n\n{body}\n"
+            ))
+            .unwrap_err();
+            assert!(error.contains("partial credit"), "{error}");
+        }
     }
 
     #[test]

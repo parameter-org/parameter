@@ -28,6 +28,8 @@ pub use files::{FileKind, Import, course_path, kind_of, resolve_import};
 pub use history::{Changes, Guess, History, LOCK, Moved};
 pub use manifest::{CourseManifest, MANIFEST, SRC, VERSION, Version, find_course, find_courses, load_course};
 pub use mdx::{DIALECT, ELEMENTS, Element, Mdx, Reference, imported_elements};
-pub use parse::{Check, QUESTION_FILE, Question, QuestionRead, TOPIC_FILE, Topic, read_question, with_requires};
+pub use parse::{
+    COURSE_PREFIX, Check, QUESTION_FILE, Question, QuestionRead, TOPIC_FILE, Topic, read_question, with_requires,
+};
 pub use source::{revision, source};
 pub use validate::{CourseBody, Diagnostic, Outline, OutlineTopic, Report, Severity, outline, validate};

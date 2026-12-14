@@ -1,0 +1,7 @@
+{
+  "about": "A pass mark on a question answered with `<Choice>`, which is right or wrong, so it passes only with full marks.",
+  "course": "course",
+  "error_in": [
+    "src/a/q/question.mdx"
+  ]
+}

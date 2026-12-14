@@ -17,7 +17,7 @@ A person has one log on each device, in a folder:
 2. Otherwise, the `log` key of the config file, when it is there. A leading `~/` is the user's home folder.
 3. Otherwise, `log/` in Parameter's data folder.
 
-Each kind of file is where the platform keeps that kind, as the [`dirs`](https://docs.rs/dirs) crate gives them:
+Each kind of file is where the platform keeps that kind: on Linux, by the [XDG Base Directory specification](https://specifications.freedesktop.org/basedir-spec/latest/), and on macOS and Windows, by their own conventions.
 
 | | macOS | Linux | Windows |
 | --- | --- | --- | --- |
@@ -33,7 +33,7 @@ Every player on a device uses that folder, so they share one log. To keep a log 
 log = "~/Dropbox/parameter/log"
 ```
 
-A player may offer to do that for them. The device's id is 4 to 32 lowercase letters and digits, made at random the first time a player needs it. It is kept apart from the log, which may be synced, so each device keeps its own.
+A player may offer to do that for them. The device's id is a random [UUID](https://www.rfc-editor.org/rfc/rfc9562) (version 4), written in lowercase with hyphens, made the first time a player needs it. It is kept apart from the log, which may be synced, so each device keeps its own. A `device` file that does not hold one is given a new one.
 
 **A sandboxed player**, such as one from the Mac App Store or on iOS, cannot reach these folders on its own. It asks the learner to choose the log's folder once, keeps the permission to it, and uses that folder; it does not start a log of its own in its container without saying so, since the learner's answers would then be kept from every other player.
 
@@ -44,11 +44,11 @@ The log is every file in the folder whose name ends in `.jsonl`. Files in folder
 **Each writer adds to a file of its own.** A writer is one player, running once on one device. When it starts, it names a new file:
 
 ```
-<device>-<year>-<month>-<session>.jsonl
-7f3a9c0e21b4-2026-12-019b3e2a8c4d7f61.jsonl
+<device>-<file>.jsonl
+5f0c6b1e-3d2a-4c8e-9b7a-1e2d3c4b5a69-019b3e2a-8c4d-7f61-9a2b-3c4d5e6f7a8b.jsonl
 ```
 
-`<session>` is random, 4 to 32 lowercase letters and digits, so two writers never name the same file. The year and month are the UTC month when the line is written, and a writer that is still running when the month changes starts the next month's file, with the same session. So no two writers ever add to one file, nothing is locked, and a file from a past month never changes again. A sync tool only ever copies whole files from one device to another.
+`<device>` is the device's id, and `<file>` is a new [UUIDv7](https://www.rfc-editor.org/rfc/rfc9562#name-uuid-version-7), made when the file is started, so it says when, and two writers never name the same file. A writer that is still running when the UTC month changes starts a new file. So no two writers ever add to one file, nothing is locked, and a file started in an earlier month than now never changes again. A sync tool only ever copies whole files from one device to another. A reader does not read anything from a file's name: the log is every `.jsonl` file in the folder, whatever it is called.
 
 A writer adds a whole line, ending in a newline, and makes sure it is on disk before it says the line was recorded. It never changes or removes a line. A player that has only a few lines to write, such as a quiz on a website, may start a new file for each sitting.
 

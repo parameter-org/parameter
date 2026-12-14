@@ -55,7 +55,7 @@ parameter.lock        the history of the topics' names, started empty
 README.md
 .gitignore            node_modules/
 package.json          TypeScript and @parameter-org/types, for checking the components' types
-tsconfig.json         tells an editor what @course/ and parameter mean
+tsconfig.json         tells an editor what @/ and parameter mean
 src/                  the course
 ```
 

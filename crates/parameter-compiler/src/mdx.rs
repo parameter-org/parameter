@@ -65,7 +65,10 @@ fn images_to_imports(code: &str) -> Result<String, String> {
         .iter()
         .enumerate()
         .map(|(index, path)| {
-            let specifier = if path.starts_with("./") || path.starts_with("../") || path.starts_with("@course/") {
+            let specifier = if path.starts_with("./")
+                || path.starts_with("../")
+                || path.starts_with(parameter_course::COURSE_PREFIX)
+            {
                 path.to_string()
             } else {
                 format!("./{path}")
@@ -195,10 +198,10 @@ mod tests {
 
     #[test]
     fn an_image_of_the_course_is_imported() {
-        let code = compile_mdx("![A scale](scale.svg)\n\n![Again](./scale.svg) ![Shared](@course/media/a.png)\n\n![Web](https://example.com/a.png)\n").unwrap();
+        let code = compile_mdx("![A scale](scale.svg)\n\n![Again](./scale.svg) ![Shared](@/media/a.png)\n\n![Web](https://example.com/a.png)\n").unwrap();
         assert!(code.contains("import _parameterImage0 from \"./scale.svg\";"), "{code}");
         assert!(
-            code.contains("import _parameterImage2 from \"@course/media/a.png\";"),
+            code.contains("import _parameterImage2 from \"@/media/a.png\";"),
             "{code}"
         );
         assert!(code.contains("src: _parameterImage0"), "{code}");

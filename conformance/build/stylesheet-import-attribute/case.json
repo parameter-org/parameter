@@ -1,0 +1,7 @@
+{
+  "about": "A component imports a stylesheet `with { type: \"css\" }`. Only JSON may be imported with an attribute: a stylesheet is imported for its rules, `import \"./balance.css\"`.",
+  "course": "course",
+  "error_in": [
+    "src/01-weighing/Balance.tsx"
+  ]
+}

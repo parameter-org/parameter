@@ -11,7 +11,7 @@ A course imports exactly three modules from its player, by these names:
 
 | Module | Is |
 | --- | --- |
-| `react` | React 19. A course's components and the player share this one copy. |
+| `react` | React 19. A course's components and the player share this one copy. A player moves to a new major version of React only with a new major version of Parameter, since a component written for one may not run on the next. |
 | `react/jsx-runtime` | React's JSX runtime. Compiled MDX and compiled components import it. A course never imports it by hand. |
 | `parameter` | The module below. |
 
@@ -49,7 +49,7 @@ A question answered by a component has the result the component answers with. A 
 
 ### `useKeys(handler)`
 
-The player calls `handler(event)` with each `keydown` while the card that holds the component is the current one, before the player acts on the key itself. Returning `true` takes the key: the player does nothing more with it. Returning anything else leaves the key to the player.
+The player calls `handler(event)` with each `keydown` while the card that holds the component is the current one, before the player acts on the key itself. A handler takes the key the way any page does, with `event.preventDefault()`: the player then does nothing more with it. A key whose default was not prevented is the player's. A key already prevented, such as by a control the learner is in, reaches no handler.
 
 A key typed into a text field, and a key pressed with Ctrl or Cmd held, is never passed to a handler.
 

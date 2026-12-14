@@ -7,7 +7,7 @@ The body of a lesson or a question is MDX, so it can import a React component an
 
 ```mdx
 import Balance from "./Balance.tsx"
-import BothSides from "@course/snippets/both-sides.mdx"
+import BothSides from "@/snippets/both-sides.mdx"
 
 ![A balance with a pan on each side, level](scale.svg)
 
@@ -18,7 +18,7 @@ import BothSides from "@course/snippets/both-sides.mdx"
 
 ## Linking files
 
-A link is an ordinary path from the file it is written in, with the file's extension: `./Balance.tsx`, `../Balance.tsx`, `scale.svg`. `@course/` starts at `src/`, so `@course/components/Listen.tsx` is the same wherever it is written. Use it for anything more than one topic uses: renumbering a folder then changes no link. [The course format](/spec/course/#7-links) has the whole rule, and what each kind of file gives.
+A link is an ordinary path from the file it is written in, with the file's extension: `./Balance.tsx`, `../Balance.tsx`, `scale.svg`. `@/` starts at `src/`, so `@/components/Listen.tsx` is the same wherever it is written. Use it for anything more than one topic uses: renumbering a folder then changes no link. [The course format](/spec/course/#7-links) has the whole rule, and what each kind of file gives.
 
 A course is only its own folder: there are no packages to install. A course that needs a library carries the library's code as its own files.
 
@@ -28,7 +28,7 @@ Import the file and give it to the ordinary tag. This is how an MDX site does it
 
 ```mdx
 import fifth from "./fifth.mp3"
-import demo from "@course/media/demo.mp4"
+import demo from "@/media/demo.mp4"
 
 <audio controls src={fifth} />
 
@@ -83,9 +83,9 @@ export default function Pick({ options, correct }) {
   // A digit picks the option in that place.
   useKeys((event) => {
     const option = options[Number(event.key) - 1]
-    if (answered || !option) return false
+    if (answered || !option) return
     pick(option)
-    return true
+    event.preventDefault()
   })
 
   return options.map((option) => (
@@ -115,7 +115,7 @@ A component runs with the player's own privileges. A course is code, in the way 
 
 ## Editor support
 
-A course made by `parameter init` has a `tsconfig.json`, which tells an editor what `@course/` means and that components are React, and a `package.json` that installs TypeScript, React's types, and [`@parameter-org/types`](https://github.com/parameter-org/parameter/tree/main/packages/types), the description of the `parameter` module. Run `npm install` once. Without these an editor marks correct components as errors. The package's major version is the player specification's, so a course moves to a new API by raising one version.
+A course made by `parameter init` has a `tsconfig.json`, which tells an editor what `@/` means and that components are React, and a `package.json` that installs TypeScript, React's types, and [`@parameter-org/types`](https://github.com/parameter-org/parameter/tree/main/packages/types), the description of the `parameter` module. Run `npm install` once. Without these an editor marks correct components as errors. The package's major version is the player specification's, so a course moves to a new API by raising one version.
 
 ```json
 {
@@ -130,7 +130,7 @@ A course made by `parameter init` has a `tsconfig.json`, which tells an editor w
     "skipLibCheck": true,
     "resolveJsonModule": true,
     "types": ["@parameter-org/types"],
-    "paths": { "@course/*": ["./src/*"] }
+    "paths": { "@/*": ["./src/*"] }
   },
   "include": ["src/**/*.ts", "src/**/*.tsx"]
 }

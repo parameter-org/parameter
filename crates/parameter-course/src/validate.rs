@@ -873,7 +873,7 @@ mod tests {
             &root,
             "early",
             "",
-            "import Abacus from \"./Abacus.tsx\"\nimport Ear from \"@course/components/Ear.tsx\"\nimport Worked from \"./worked.mdx\"\nimport { useQuestion } from \"parameter\"\nimport { useState } from \"react\"\n\nimport clip from \"./clip.mp3\"\n\n<Abacus />\n\n<audio controls src={clip} />\n\nA tag takes `src=\"a path\"` only in a code span.\n\n![Rods](rods.svg) ![Beads](@course/media/beads.svg)",
+            "import Abacus from \"./Abacus.tsx\"\nimport Ear from \"@/components/Ear.tsx\"\nimport Worked from \"./worked.mdx\"\nimport { useQuestion } from \"parameter\"\nimport { useState } from \"react\"\n\nimport clip from \"./clip.mp3\"\n\n<Abacus />\n\n<audio controls src={clip} />\n\nA tag takes `src=\"a path\"` only in a code span.\n\n![Rods](rods.svg) ![Beads](@/media/beads.svg)",
         );
         // A question reaches its topic's component with `..`.
         question(

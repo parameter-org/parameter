@@ -29,7 +29,7 @@ A course is only source. A tool that reads a course writes nothing into `src/`.
 A course is identified by where it comes from, its **source**, and by nothing written in its files, so a copy or a fork of a course needs no edit to be a course of its own.
 
 - A course in a Git repository with a remote comes from that repository and its folder in it. The source is the remote's address without its scheme, user, or `.git`, then `/` and the folder's path in the repository when it is not the repository's root: `https://github.com/someone/music.git` and `git@github.com:someone/music.git` are both `github.com/someone/music`, and the course in its folder `intervals` is `github.com/someone/music/intervals`. The remote is the one named `origin`, or else the first.
-- Any other course comes from its folder, and its source is the folder's full path.
+- Any other course comes from its folder, and its source is the folder's full path. So a course outside Git that is moved or renamed is a new course, and a learner's answers stay with the old path in the log. A course meant to be shared, or kept for long, lives in a Git repository with a remote.
 
 A version of a course is a Git tag in its repository, and not part of its source.
 
@@ -126,7 +126,7 @@ Both keys are optional. An unknown key is an error. The body is the topic's **le
 pass = 0.6
 ```
 
-The header is optional. It holds only `pass`, the [pass mark](#6-results-and-grading): a number above 0 and at most 1. When it is missing it is 1, full marks. Any other value, or any other key, is an error. The answer is not in the header: a header with `kind`, `accept`, `choices`, `answer`, or `criterion` is an error that says to write it in the body.
+The header is optional. It holds only `pass`, the [pass mark](#6-results-and-grading) of a question answered by a component of the course's own: a number above 0 and at most 1. When it is missing it is 1, full marks. A question answered with `<Choice>` or `<Input>` passes only with full marks, since either is right or wrong, so a `pass` in its header is an error. Any other value, or any other key, is an error. The answer is not in the header: a header with `kind`, `accept`, `choices`, `answer`, or `criterion` is an error that says to write it in the body.
 
 The body is the question's **prompt**, and is required. It says how the question is answered, as the next section does.
 
@@ -208,7 +208,7 @@ Each way to answer gives its score this way:
 | `<Input>` | non-empty text | 1 when it [matches](#61-matching) any of `answer`, 0 otherwise | the text |
 | a component | whatever the component asks | what the component answers with, through [the player specification](/spec/player/#the-parameter-module) | what the component reports |
 
-A score sent with a choice or a typed answer is ignored: the check works it out. A score outside 0 to 1 is not a result, and is refused. A `<Choice>` or an `<Input>` scores 0 or 1, so its pass mark changes nothing: `pass` is for a component that gives partial credit.
+A score sent with a choice or a typed answer is ignored: the check works it out. A score outside 0 to 1 is not a result, and is refused. A `<Choice>` or an `<Input>` scores 0 or 1, and passes only with 1: `pass` is for a component that gives partial credit.
 
 A player may show the right option, or the first of `answer`, without the learner answering. That is not an answer and has no result.
 
@@ -225,7 +225,7 @@ A body or a component links to other files of the course. A link is written in o
 | Form | Leads to |
 | --- | --- |
 | `./name`, `../name`, or a bare relative path in a Markdown image | the path relative to the folder of the file it is written in |
-| `@course/name` | the path relative to `src/` |
+| `@/name` | the path relative to `src/` |
 | `parameter`, `react`, `react/jsx-runtime` | the modules a player provides ([the player specification](/spec/player/#what-a-player-provides)) |
 
 A link that leaves the course folder, or enters a folder whose name starts with `.`, is an error. An import of anything else, such as a package name, is an error.
@@ -241,7 +241,9 @@ A path leads to the file at that path, so a link names the file with its extensi
 | An image | a Markdown image, `![description](path)`, or `import` | In an image, the picture. Imported, its address. A Markdown image with no description is a warning. |
 | A sound or a video | `import` | Its address. |
 | A stylesheet: `.css` | `import "./file.css"` | Its rules, put on the page once. It is CSS, or it is an error. It may not `@import`, or use `url()` to name a course file; a comment or a string that mentions either names nothing. |
-| Data: `.json` | `import` | Its value. |
+| Data: `.json` | `import`, plain or `with { type: "json" }` | Its value. |
+
+An import may carry attributes only when it is of a `.json` file, and only `with { type: "json" }`, as standard JavaScript writes it; any other attribute is an error, and so is an `import()` given options. A stylesheet is imported for its rules, with no attribute.
 
 Media is any file whose type is `image/*`, `audio/*`, or `video/*`. A sound or a video in a Markdown image is an error. A `src="…"` attribute with a plain path in a body is an error: a file a body uses is imported, or shown as a Markdown image.
 

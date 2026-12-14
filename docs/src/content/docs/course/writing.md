@@ -31,7 +31,7 @@ Once a question is answered, the player shows the right answer beside the learne
 
 ## Where to set the pass mark
 
-Every answer gets a score from 0 to 1, and passes when it reaches the question's `pass` mark, which is full marks unless you say otherwise. Whether it passed is what decides if a learner has the idea. A `<Choice>` or an `<Input>` is right or wrong, so its pass mark changes nothing. For a component that gives partial credit, set `pass` to the score that means "they have it", in the question's header:
+Every answer gets a score from 0 to 1, and passes when it reaches the question's `pass` mark, which is full marks unless you say otherwise. Whether it passed is what decides if a learner has the idea. A `<Choice>` or an `<Input>` is right or wrong, so it passes only with full marks, and `parameter check` refuses a `pass` on one. For a component that gives partial credit, set `pass` to the score that means "they have it", in the question's header:
 
 ```mdx
 +++

@@ -28,6 +28,8 @@ use std::fs;
 use std::path::Path;
 
 use oxc::allocator::Allocator;
+use oxc::ast::ast::{ImportAttributeKey, ImportExpression, Statement, WithClause};
+use oxc::ast_visit::{Visit, walk};
 use oxc::codegen::Codegen;
 use oxc::parser::Parser;
 use oxc::semantic::SemanticBuilder;
@@ -349,17 +351,54 @@ fn link(source: Source<'_>, path: &str, script: &str, addresses: &dyn Addresses)
         })?;
         sources.push((dynamic.module_request, specifier.to_string()));
     }
+    // Import attributes, `with { type: "json" }`, by where the specifier
+    // they belong to starts. A player turns each file into a module of its
+    // own, so the one attribute a course may write is removed here.
+    let mut attributes: BTreeMap<u32, (u32, &WithClause<'_>)> = BTreeMap::new();
+    for statement in &parsed.program.body {
+        let (specifier, clause) = match statement {
+            Statement::ImportDeclaration(it) => (Some(&it.source), it.with_clause.as_deref()),
+            Statement::ExportNamedDeclaration(it) => (it.source.as_ref(), it.with_clause.as_deref()),
+            Statement::ExportAllDeclaration(it) => (Some(&it.source), it.with_clause.as_deref()),
+            _ => continue,
+        };
+        if let (Some(specifier), Some(clause)) = (specifier, clause) {
+            attributes.insert(specifier.span.start, (specifier.span.end, clause));
+        }
+    }
+    let mut options = ImportOptions(None);
+    options.visit_program(&parsed.program);
+    if let Some(span) = options.0 {
+        return Err(err(format!(
+            "`{}` gives `import()` options. An `import()` takes only the file, as in `import(\"./data.json\")`",
+            text(span)
+        )));
+    }
     sources.sort_by_key(|(span, _)| span.start);
     let mut linked = script.to_string();
     let mut imports = Vec::new();
     // From the end, so the earlier positions stay where they were.
     for (span, specifier) in sources.into_iter().rev() {
-        let address = match resolve_import(source.root, path, &specifier).map_err(err)? {
+        let resolved = resolve_import(source.root, path, &specifier).map_err(err)?;
+        let kind = match &resolved {
+            Import::App(_) => None,
+            Import::File(found) => Some(
+                kind_of(found).ok_or_else(|| err(format!("`{found}` is not a kind of file a course can import")))?,
+            ),
+        };
+        if let Some((_, clause)) = attributes.get(&span.start) {
+            if !(matches!(kind, Some(FileKind::Data)) && is_json_type(clause)) {
+                return Err(err(format!(
+                    "`{specifier}` is imported `{}`. Only a `.json` file may be imported with attributes, and only `with {{ type: \"json\" }}`",
+                    text(clause.span)
+                )));
+            }
+            linked.replace_range(span.end as usize..clause.span.end as usize, "");
+        }
+        let address = match resolved {
             Import::App(module) => addresses.app(path, &module),
             Import::File(found) => {
-                let kind = kind_of(&found)
-                    .ok_or_else(|| err(format!("`{found}` is not a kind of file a course can import")))?;
-                let address = addresses.course(path, &found, kind);
+                let address = addresses.course(path, &found, kind.unwrap_or(FileKind::Data));
                 imports.push(found);
                 address
             }
@@ -368,6 +407,30 @@ fn link(source: Source<'_>, path: &str, script: &str, addresses: &dyn Addresses)
     }
     imports.reverse();
     Ok(Module { code: linked, imports })
+}
+
+/// Whether an import's attributes are exactly `type: "json"`.
+fn is_json_type(clause: &WithClause<'_>) -> bool {
+    let [attribute] = clause.with_entries.as_slice() else {
+        return false;
+    };
+    let key = match &attribute.key {
+        ImportAttributeKey::Identifier(name) => name.name.as_str(),
+        ImportAttributeKey::StringLiteral(name) => name.value.as_str(),
+    };
+    key == "type" && attribute.value.value == "json"
+}
+
+/// The first `import()` given options, such as attributes.
+struct ImportOptions(Option<Span>);
+
+impl<'a> Visit<'a> for ImportOptions {
+    fn visit_import_expression(&mut self, it: &ImportExpression<'a>) {
+        if it.options.is_some() && self.0.is_none() {
+            self.0 = Some(it.span);
+        }
+        walk::walk_import_expression(self, it);
+    }
 }
 
 /// `text` as a JavaScript string literal, quotes included. A JSON string is
@@ -474,7 +537,7 @@ mod tests {
     #[test]
     fn compiled_mdx_is_linked_to_the_files_it_imports() {
         // What the MDX compiler makes of a lesson: imports kept, JSX turned to calls.
-        let script = "import {jsx as _jsx} from \"react/jsx-runtime\";\nimport Balance from \"./Balance.tsx\";\nimport BothSides from \"@course/snippets/both-sides.mdx\";\nexport default function MDXContent() { return _jsx(Balance, {}); }\n";
+        let script = "import {jsx as _jsx} from \"react/jsx-runtime\";\nimport Balance from \"./Balance.tsx\";\nimport BothSides from \"@/snippets/both-sides.mdx\";\nexport default function MDXContent() { return _jsx(Balance, {}); }\n";
         let module = link(
             at(&equations()),
             "src/01-foundations/02-equality/topic.mdx",
@@ -569,6 +632,42 @@ mod tests {
     }
 
     #[test]
+    fn json_may_be_imported_with_its_type_and_nothing_else_with_attributes() {
+        let dir = std::env::temp_dir().join(format!("parameter-attributes-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join("src")).unwrap();
+        fs::write(dir.join("src/data.json"), "[1]").unwrap();
+        fs::write(dir.join("src/look.css"), "p {}").unwrap();
+        let linked = |script: &str| link(at(&dir), "src/A.tsx", script, &Marked);
+        // The attribute is removed, as the player makes the file a module.
+        let module = linked("import data from \"./data.json\" with { type: \"json\" };\nexport { data };").unwrap();
+        assert!(
+            module.code.starts_with("import data from \"course:src/data.json\";"),
+            "{}",
+            module.code
+        );
+        assert!(
+            linked("export { default } from './data.json' with { 'type': 'json' };")
+                .unwrap()
+                .code
+                .starts_with("export { default } from \"course:src/data.json\";")
+        );
+        for wrong in [
+            "import \"./look.css\" with { type: \"css\" };",
+            "import data from \"./data.json\" with { type: \"text\" };",
+            "import React from \"react\" with { type: \"json\" };",
+        ] {
+            assert!(
+                linked(wrong).unwrap_err().message.contains("with attributes"),
+                "{wrong}"
+            );
+        }
+        let dynamic = linked("const d = import(\"./data.json\", { with: { type: \"json\" } });");
+        assert!(dynamic.unwrap_err().message.contains("takes only the file"));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn a_problem_names_what_is_wrong() {
         let root = equations();
         let dir = std::env::temp_dir().join(format!("parameter-build-{}", std::process::id()));
@@ -607,7 +706,7 @@ mod tests {
         fs::write(root.join("src/components/points.json"), "[1, 2, 3]\n").unwrap();
         let lesson = CompiledMdx {
             path: "src/a/topic.mdx".into(),
-            code: "import Chart from \"@course/components/Chart.tsx\";\nexport default Chart;\n".into(),
+            code: "import Chart from \"@/components/Chart.tsx\";\nexport default Chart;\n".into(),
         };
         let built = build(at(&root), vec![lesson.clone()], &Marked);
         assert!(built.failures.is_empty(), "{:?}", built.failures);

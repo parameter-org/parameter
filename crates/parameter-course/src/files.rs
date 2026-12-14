@@ -2,7 +2,7 @@
 //!
 //! Every path here is relative to the course root and uses `/`. A course file
 //! links to another file the ordinary way: a relative path from the file it
-//! is written in, with `..` to go up. `@course/` is the course's source
+//! is written in, with `..` to go up. `@/` is the course's source
 //! folder, `src/`, for a link that should not depend on where the linking
 //! file sits. The two bare
 //! names are the modules the app provides, `parameter` and `react`. Nothing
@@ -36,7 +36,7 @@ pub fn clean(path: &str) -> Option<String> {
 }
 
 /// Where a link written in a file in `from_dir` leads: a course path, before
-/// any extension is found. `@course/` starts at `src/`. Anything else is
+/// any extension is found. `@/` starts at `src/`. Anything else is
 /// relative to `from_dir`.
 pub fn link_target(from_dir: &str, link: &str) -> Option<String> {
     match link.strip_prefix(COURSE_PREFIX) {
@@ -53,6 +53,11 @@ pub fn import_target(from_dir: &str, specifier: &str) -> Result<Option<String>, 
     }
     let relative = specifier.starts_with("./") || specifier.starts_with("../");
     if !relative && !specifier.starts_with(COURSE_PREFIX) {
+        if let Some(rest) = specifier.strip_prefix("@course/") {
+            return Err(format!(
+                "`@course/` is now `{COURSE_PREFIX}`: import `{COURSE_PREFIX}{rest}`"
+            ));
+        }
         return Err(format!(
             "`{specifier}` is not something a course can import. Import a file by a relative path (`./name`, `../name`), from the course root (`{COURSE_PREFIX}components/name`), or one of `parameter` and `react`"
         ));
@@ -188,19 +193,25 @@ mod tests {
             import_target(question, "../Tuner"),
             Ok(Some("src/fifth/Tuner".to_string()))
         );
-        // `@course/` is the source folder.
+        // `@/` is the source folder.
         assert_eq!(
-            import_target(question, "@course/components/Listen"),
+            import_target(question, "@/components/Listen"),
             Ok(Some("src/components/Listen".to_string()))
         );
         assert!(import_target(question, "lodash").is_err());
+        assert!(
+            import_target(question, "@course/components/Listen.tsx")
+                .unwrap_err()
+                .contains("import `@/components/Listen.tsx`")
+        );
+        assert!(import_target(question, "@scope/package").is_err());
         assert!(import_target(question, "../../../../outside").is_err());
         assert_eq!(
             link_target("src/fifth", "string.svg").as_deref(),
             Some("src/fifth/string.svg")
         );
         assert_eq!(
-            link_target("src/fifth", "@course/media/scale.mp3").as_deref(),
+            link_target("src/fifth", "@/media/scale.mp3").as_deref(),
             Some("src/media/scale.mp3")
         );
     }

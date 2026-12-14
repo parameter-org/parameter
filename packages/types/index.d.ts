@@ -25,10 +25,10 @@ declare module "parameter" {
 
   /**
    * Get key presses while this component's card is the current one, before the player's
-   * own shortcuts. Return true to take the key. Typing in a text field is never passed on.
+   * own shortcuts. Call `event.preventDefault()` to take the key, as on any page. Typing in a
+   * text field is never passed on.
    */
-  // biome-ignore lint/suspicious/noConfusingVoidType: a handler that returns nothing leaves the key to the app
-  export function useKeys(handler: (event: KeyboardEvent) => boolean | void): void;
+  export function useKeys(handler: (event: KeyboardEvent) => void): void;
 
   // The question elements. A question's own file, `question.mdx`, imports them and writes
   // their attributes out as literals, so the answer is read from the file and graded the

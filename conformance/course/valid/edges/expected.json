@@ -54,7 +54,7 @@
             "Undo it on both sides",
             "Undo it on one side"
           ],
-          "pass": 0.5,
+          "pass": 1.0,
           "prompt": "src/03-one-step/explain/question.mdx"
         },
         {

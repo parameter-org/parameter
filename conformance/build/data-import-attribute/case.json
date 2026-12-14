@@ -1,0 +1,5 @@
+{
+  "about": "A component imports JSON with `with { type: \"json\" }`, as standard JavaScript writes it. It builds, the same as without.",
+  "course": "course",
+  "error_in": []
+}

@@ -33,7 +33,7 @@ Neither compiler runs course code, and neither resolves an import.
 
 ## Linking
 
-After a file is compiled, its imports still say what the author wrote: `./Balance.tsx`, `../../Balance.tsx`, `@course/components/Listen.tsx`, `react`. Linking turns each into an address the page can load: every `import`, every `export … from`, and every `import()` that names its file as a plain string. It happens in one place, `parameter-compiler`, for both kinds of file. It follows each import with `resolve_import` from `parameter-course`, which is the rule the course check uses, so a link cannot resolve one way when a course is checked and another way when it is shown.
+After a file is compiled, its imports still say what the author wrote: `./Balance.tsx`, `../../Balance.tsx`, `@/components/Listen.tsx`, `react`. Linking turns each into an address the page can load: every `import`, every `export … from`, and every `import()` that names its file as a plain string. It happens in one place, `parameter-compiler`, for both kinds of file. It follows each import with `resolve_import` from `parameter-course`, which is the rule the course check uses, so a link cannot resolve one way when a course is checked and another way when it is shown.
 
 | The author wrote | The module says |
 | --- | --- |
