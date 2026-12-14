@@ -99,7 +99,7 @@ The body is MDX, in the dialect below. Section 7 says what it may link to.
 
 ### The body
 
-A body is **MDX 3**: Markdown, with JSX, JavaScript expressions in braces, and `import` and `export` statements. On top of CommonMark, its Markdown has **GitHub's extensions**, and no others: tables, struck-through text (`~~gone~~`), task lists, footnotes, and a bare `https://` or `www.` address as a link.
+A body is **MDX 3**: Markdown, with JSX, JavaScript expressions in braces, and `import` and `export` statements. On top of CommonMark, its Markdown has **GitHub's extensions** and **maths**, and no others: tables, struck-through text (`~~gone~~`), task lists, footnotes, a bare `https://` or `www.` address as a link, and TeX maths between dollar signs ([below](#maths)).
 
 - **The header is not part of the body.** From the first `+++` line through the closing one is front matter, which the compiler steps over, so a line number in an error is a line of the whole file.
 - **Tags are JSX, not HTML.** A lowercase tag is an HTML element and has to be closed. Attributes are JSX, so a class is `className`. An HTML comment, `<!-- … -->`, is an error: a comment is `{/* … */}`.
@@ -107,6 +107,23 @@ A body is **MDX 3**: Markdown, with JSX, JavaScript expressions in braces, and `
 - **The JSX is compiled for React's automatic runtime,** so a compiled body imports `react/jsx-runtime`, which a player provides ([the player specification](/spec/player/)).
 
 A body, compiled, is a component. **Rendered with nothing answered, and with no components given to it, it is the HTML that MDX 3 and GitHub's Markdown make of it:** `**strong**` is `<strong>`, a table is a `<table>` with a `style` for each column's alignment, a task is a disabled checkbox, and a footnote is a numbered link to a section at the end. The dialect is defined by those two specifications, MDX 3's and GitHub's, and by the rules on this page. The [compile cases](/spec/#conformance) show what a body may and may not hold. Parameter's own builder compiles bodies with [Sätteri](https://github.com/bruits/satteri)'s MDX compiler, and a player may use any compiler that reads the dialect. **A Markdown image of a course file is an import of that file.** `![A scale](scale.svg)` is the same as importing `./scale.svg` and giving it to the image as `src`, so its path follows the import rules (section 7), and a player gives it an address as it does any media file. An image on the web keeps its address.
+
+### Maths
+
+Maths is **TeX between dollar signs**, as on GitHub: `$\pi r^2$` within a line, and `$$` on lines of their own around a block.
+
+```mdx
+The area of a circle is $\pi r^2$.
+
+$$
+x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}
+$$
+```
+
+- **It is shown as MathML,** the browser's own maths, with the TeX kept in an `<annotation encoding="application/x-tex">` for a screen reader and for copying. Inline maths is a `<span class="math math-inline">`, and a block a `<div class="math math-display">`, each holding one `<math>`.
+- **The TeX is the maths of LaTeX and KaTeX:** fractions, roots, sums and integrals, Greek letters, accents, `\text`, `\mathbb` and the other alphabets, matrices and the `aligned`, `cases`, and `array` environments, and `\newcommand` within one piece of maths. Parameter's builder converts it with [math-core](https://github.com/tmke8/math-core), whose list of commands is the list a course may use.
+- **TeX that cannot be read is an error,** such as an unknown command or a missing argument, and the checker quotes it.
+- **A dollar sign that is not maths is written `\$`.** Inline maths has no space just inside its dollars, so `$5 and $10` is an error, not the maths `5 and `: it would almost always be two prices.
 
 ### Topic header
 

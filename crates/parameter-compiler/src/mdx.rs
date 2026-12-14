@@ -4,7 +4,10 @@
 //! The compiler is Sätteri's (`satteri-mdxjs`), which reads MDX in Rust with
 //! oxc. Parameter adds one rule the dialect does not have: a Markdown link
 //! leads to the web, or to a place on the same page, and never to a file.
+//! Maths, `$…$` and `$$…$$`, is TeX, and becomes MathML here, with math-core,
+//! so a player shows it with the browser's own MathML and no script.
 
+use math_core::{LatexToMathML, MathCoreConfig, MathDisplay};
 use oxc::allocator::Allocator;
 use oxc::ast::ast::{Argument, CallExpression, Expression, ObjectPropertyKind, PropertyKey};
 use oxc::ast_visit::{Visit, walk};
@@ -27,7 +30,156 @@ pub fn compile_mdx(source: &str) -> Result<String, String> {
     // The conversion does not carry over that the tree is MDX.
     hast.mdx = true;
     let code = satteri_mdxjs::compile_hast_arena(&hast, &Default::default()).map_err(|error| error.to_string())?;
+    let code = maths_to_mathml(&code)?;
     images_to_imports(&code)
+}
+
+/// The compiler leaves maths as its TeX, in a `<code>` with the class
+/// `language-math`, inside a `<pre>` when it is a block of its own:
+/// `_jsx(_components.code, { className: "language-math math-inline", children: "x^2" })`.
+/// Here each becomes the MathML math-core writes for it, in a `<span>`, or a
+/// `<div>` for a block. TeX that math-core cannot read is an error that quotes
+/// it, so the author sees it when the course is checked.
+fn maths_to_mathml(code: &str) -> Result<String, String> {
+    if !code.contains("language-math") {
+        return Ok(code.to_string());
+    }
+    let allocator = Allocator::default();
+    let parsed = Parser::new(&allocator, code, SourceType::mjs()).parse();
+    if let Some(problem) = parsed.errors.first() {
+        return Err(problem.to_string());
+    }
+    let mut maths = Maths::default();
+    maths.visit_program(&parsed.program);
+    let config = MathCoreConfig {
+        // The TeX is kept beside the MathML, for a screen reader and for copying.
+        annotation: true,
+        ..Default::default()
+    };
+    let converter = LatexToMathML::new(config, Vec::new()).map_err(|error| error.0.to_string())?;
+    let mut converted = code.to_string();
+    // From the end, so the earlier positions stay where they were.
+    for found in maths.found.iter().rev() {
+        // `$5 and $10` would be the maths `5 and `. Pandoc's rule is that
+        // inline maths has no space just inside its dollars; here such maths
+        // is an error, so a price never becomes maths without the author knowing.
+        if !found.block && found.tex.trim() != found.tex {
+            return Err(format!(
+                "`${}$` is read as maths, and maths has no space just inside its dollars. A dollar sign that is not maths is written `\\$`",
+                found.tex
+            ));
+        }
+        let display = if found.block {
+            MathDisplay::Block
+        } else {
+            MathDisplay::Inline
+        };
+        let mathml = converter
+            .convert_with_local_state(&found.tex, display)
+            .map_err(|error| {
+                format!(
+                    "the maths `{}` cannot be read: {}",
+                    found.tex.trim(),
+                    error.error_message()
+                )
+            })?
+            .mathml;
+        let (element, class) = if found.block {
+            ("div", "math math-display")
+        } else {
+            ("span", "math math-inline")
+        };
+        converted.replace_range(
+            found.span.start as usize..found.span.end as usize,
+            &format!(
+                "_jsx({}, {{ className: {}, dangerouslySetInnerHTML: {{ __html: {} }} }})",
+                crate::js_string(element),
+                crate::js_string(class),
+                crate::js_string(&mathml)
+            ),
+        );
+    }
+    Ok(converted)
+}
+
+/// Each piece of maths in a compiled body: the call that makes it, which for a
+/// block is the `<pre>` around it, and its TeX.
+#[derive(Default)]
+struct Maths {
+    found: Vec<FoundMath>,
+}
+
+struct FoundMath {
+    span: Span,
+    tex: String,
+    block: bool,
+}
+
+impl<'a> Visit<'a> for Maths {
+    fn visit_call_expression(&mut self, call: &CallExpression<'a>) {
+        if makes(call, "pre")
+            && let Some(inner) = prop(call, "children")
+            && let Expression::CallExpression(inner) = inner
+            && let Some(tex) = math_tex(inner)
+        {
+            self.found.push(FoundMath {
+                span: call.span,
+                tex,
+                block: true,
+            });
+            return;
+        }
+        if let Some(tex) = math_tex(call) {
+            self.found.push(FoundMath {
+                span: call.span,
+                tex,
+                block: false,
+            });
+            return;
+        }
+        walk::walk_call_expression(self, call);
+    }
+}
+
+/// Whether a call makes the body's element `name`: `_jsx(_components.name, …)`.
+fn makes(call: &CallExpression<'_>, name: &str) -> bool {
+    matches!(
+        call.arguments.first(),
+        Some(Argument::StaticMemberExpression(member)) if member.property.name == name
+            && matches!(&member.object, Expression::Identifier(object) if object.name == "_components")
+    )
+}
+
+/// The value of a property written in a call's props.
+fn prop<'b, 'a>(call: &'b CallExpression<'a>, name: &str) -> Option<&'b Expression<'a>> {
+    let Some(Argument::ObjectExpression(props)) = call.arguments.get(1) else {
+        return None;
+    };
+    props.properties.iter().find_map(|property| match property {
+        ObjectPropertyKind::ObjectProperty(property)
+            if matches!(&property.key, PropertyKey::StaticIdentifier(key) if key.name == name) =>
+        {
+            Some(&property.value)
+        }
+        _ => None,
+    })
+}
+
+/// The TeX of a `<code>` the compiler made for maths.
+fn math_tex(call: &CallExpression<'_>) -> Option<String> {
+    if !makes(call, "code") {
+        return None;
+    }
+    let Expression::StringLiteral(class) = prop(call, "className")? else {
+        return None;
+    };
+    if !class.value.split(' ').any(|name| name == "language-math") {
+        return None;
+    }
+    match prop(call, "children")? {
+        Expression::StringLiteral(tex) => Some(tex.value.to_string()),
+        _ => None,
+    }
 }
 
 /// A Markdown image names a file of the course, from the file it is written
@@ -194,6 +346,39 @@ mod tests {
         );
         // An image is not a link.
         assert!(compile_mdx("![A scale](scale.svg)\n").is_ok());
+    }
+
+    #[test]
+    fn maths_is_tex_and_becomes_mathml() {
+        let code = compile_mdx("The area is $\\pi r^2$, and\n\n$$\n\\frac{a}{b}\n$$\n").unwrap();
+        // Inline maths in a span, a block in a div, each holding MathML with its TeX beside it.
+        assert!(
+            code.contains("_jsx(\"span\", { className: \"math math-inline\""),
+            "{code}"
+        );
+        assert!(
+            code.contains("_jsx(\"div\", { className: \"math math-display\""),
+            "{code}"
+        );
+        assert!(
+            code.contains("<math") && code.contains("<mfrac>") && code.contains("application/x-tex"),
+            "{code}"
+        );
+        assert!(
+            !code.contains("language-math") && !code.contains("_components.pre"),
+            "{code}"
+        );
+        // Two prices would be maths with a space inside: an error that says how to write a dollar.
+        let error = compile_mdx("A price of $5 and $10.\n").unwrap_err();
+        assert!(error.contains("`$5 and $`") && error.contains("`\\$`"), "{error}");
+        // TeX that cannot be read is an error that quotes it.
+        let error = compile_mdx("Broken: $\\frac{1}$\n").unwrap_err();
+        assert!(error.contains("the maths `\\frac{1}` cannot be read"), "{error}");
+        let error = compile_mdx("Unknown: $\\notacommand x$\n").unwrap_err();
+        assert!(error.contains("notacommand"), "{error}");
+        // A dollar escaped with a backslash is a dollar.
+        let code = compile_mdx("It costs \\$5, or \\$10 with \\$2 off.\n").unwrap();
+        assert!(!code.contains("<math"), "{code}");
     }
 
     #[test]

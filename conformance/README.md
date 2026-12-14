@@ -59,7 +59,7 @@ The cases cover merging the files of several sessions and devices, a sync tool's
 
 `case.json` has `about`, `body`, the body's file, and `compiles`: `true` for a body in the dialect the course format pins, and `false` for one an implementation refuses, such as a link to a file, an HTML comment, an unclosed tag, or a component neither imported nor defined.
 
-An implementation passes when it compiles each body marked `true` and refuses each marked `false`. What a body renders to is defined by MDX 3 and GitHub's Markdown, whose own tests cover it.
+An implementation passes when it compiles each body marked `true` and refuses each marked `false`. What a body renders to is defined by MDX 3 and GitHub's Markdown, whose own tests cover it, and maths by the [course format](../docs/src/content/docs/spec/course.md#maths).
 
 ## `build/<case>/`
 

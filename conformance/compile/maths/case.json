@@ -1,0 +1,5 @@
+{
+  "about": "Inline and display maths, in TeX.",
+  "body": "body.mdx",
+  "compiles": true
+}

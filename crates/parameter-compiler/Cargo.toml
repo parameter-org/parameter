@@ -8,6 +8,7 @@ license.workspace = true
 [dependencies]
 parameter-course.workspace = true
 lightningcss.workspace = true
+math-core.workspace = true
 oxc.workspace = true
 satteri-mdxjs.workspace = true
 satteri-ast.workspace = true

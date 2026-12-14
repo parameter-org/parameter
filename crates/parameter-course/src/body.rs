@@ -130,14 +130,16 @@ fn choice(id: &str, mdx: &Mdx, node: u32, line: u32, problems: &mut Vec<String>)
     }
 }
 
-/// What an option says, as plain text: its words, an image by its
-/// description, and a space between blocks, such as two paragraphs, with
+/// What an option says, as plain text: its words, maths as its TeX, an image
+/// by its description, and a space between blocks, such as two paragraphs, with
 /// every run of whitespace made one space.
 fn plain_text(arena: &Arena<Mdast>, node: u32) -> String {
     fn collect(arena: &Arena<Mdast>, node: u32, out: &mut String) {
         let kind = MdastNodeType::from_u8(arena.get_node(node).node_type);
         match kind {
-            Some(MdastNodeType::Text | MdastNodeType::InlineCode | MdastNodeType::Image) => {
+            Some(
+                MdastNodeType::Text | MdastNodeType::InlineCode | MdastNodeType::InlineMath | MdastNodeType::Image,
+            ) => {
                 out.push_str(&text_content(arena, node));
             }
             _ => {
@@ -255,6 +257,17 @@ mod tests {
             check,
             Check::Choice {
                 options: vec!["20".into(), "25 and x".into()],
+                correct: 1
+            }
+        );
+        // Maths in an option is its TeX.
+        assert_eq!(
+            read(
+                "Which?\n\n<Choice>\n  <Option>$x^2$</Option>\n  <Option correct>$3x^2$ exactly</Option>\n</Choice>\n"
+            )
+            .unwrap(),
+            Check::Choice {
+                options: vec!["x^2".into(), "3x^2 exactly".into()],
                 correct: 1
             }
         );
