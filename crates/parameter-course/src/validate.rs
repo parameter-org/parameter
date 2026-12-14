@@ -929,7 +929,11 @@ mod tests {
     #[test]
     fn a_problem_in_the_manifest_is_reported_and_the_pass_goes_on() {
         let root = course("record");
-        fs::write(root.join(MANIFEST), "[course]\nsource = \"example.com/t\"\nparameter = \"0.1\"\n").unwrap();
+        fs::write(
+            root.join(MANIFEST),
+            "[course]\nsource = \"example.com/t\"\nparameter = \"0.1\"\n",
+        )
+        .unwrap();
         question(&root, "early/02", "<Input />", "Which?");
         let report = validate(&root);
         let manifest = report
