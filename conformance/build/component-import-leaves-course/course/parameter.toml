@@ -1,3 +1,3 @@
-module = "example.com/build/component-import-leaves-course"
+source = "example.com/build/component-import-leaves-course"
 title = "Build"
 parameter = "0.1"

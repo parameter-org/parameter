@@ -25,11 +25,11 @@ pub fn init(out: &Out, path: &Path, about: &About) -> Result<bool, Failure> {
         )));
     }
     let title = title_of(path, about)?;
-    let module = module_of(path, about)?;
+    let source = source_of(path, about)?;
     fs::create_dir_all(path).map_err(|error| format!("{}: {error}", path.display()))?;
     let has_source = path.join("src").exists();
     let mut kept = Vec::new();
-    for (file, text) in files(&title, &module) {
+    for (file, text) in files(&title, &source) {
         if path.join(file).exists() || (has_source && file.starts_with("src/")) {
             kept.push(file);
             continue;
@@ -41,7 +41,7 @@ pub fn init(out: &Out, path: &Path, about: &About) -> Result<bool, Failure> {
     }
     out.status(
         "Created",
-        &format!("course \"{title}\" in {}, module {module}", path.display()),
+        &format!("course \"{title}\" in {}, source {source}", path.display()),
     );
     if !kept.is_empty() {
         out.note(&format!(
@@ -75,12 +75,12 @@ fn title_of(path: &Path, about: &About) -> Result<String, Failure> {
         .unwrap_or_else(|| title_from(&folder)))
 }
 
-/// The module from `--module`, or from the Git remote of the repository the
+/// The source from `--source`, or from the Git remote of the repository the
 /// folder is in. A course outside Git has to be given one: nothing else says
 /// where it will be fetched from.
-fn module_of(path: &Path, about: &About) -> Result<String, Failure> {
-    if let Some(module) = about.module.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
-        return Ok(module.to_string());
+fn source_of(path: &Path, about: &About) -> Result<String, Failure> {
+    if let Some(source) = about.source.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        return Ok(source.to_string());
     }
     // The folder may not exist yet: ask the nearest folder that does, and
     // add the rest of the way.
@@ -92,11 +92,11 @@ fn module_of(path: &Path, about: &About) -> Result<String, Failure> {
         .components()
         .map(|part| part.as_os_str().to_string_lossy().to_string())
         .collect();
-    match parameter_course::remote_module(existing) {
+    match parameter_course::remote_source(existing) {
         Some(remote) if rest.is_empty() => Ok(remote),
         Some(remote) => Ok(format!("{remote}/{}", rest.join("/"))),
         None => Err(Failure(format!(
-            "{} is not in a Git repository with a remote, so nothing says where the course will be fetched from. Give it with `--module`, such as `--module github.com/you/{}`",
+            "{} is not in a Git repository with a remote, so nothing says where the course will be fetched from. Give it with `--source`, such as `--source github.com/you/{}`",
             path.display(),
             absolute
                 .file_name()

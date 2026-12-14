@@ -103,7 +103,7 @@ A player may render a body where there is no page, such as on a server or in a t
 
 ## Loading a course
 
-A player loads a course from its source: the folder that [the course format](/spec/course/) describes, as a Git checkout or any copy of one. There is no built form of a course in the standard. How a player compiles the MDX and the components, and how it serves the modules, is its own, so long as every body it shows behaves as this page says.
+A player loads a course from its files: the folder that [the course format](/spec/course/) describes, as a Git checkout or any copy of one. There is no built form of a course in the standard. How a player compiles the MDX and the components, and how it serves the modules, is its own, so long as every body it shows behaves as this page says.
 
 ## Versions
 

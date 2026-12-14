@@ -1,4 +1,4 @@
-module = "example.com/course/invalid/manifest-authors"
+source = "example.com/course/invalid/manifest-authors"
 title = "T"
 parameter = "0.1"
 authors = ["A"]

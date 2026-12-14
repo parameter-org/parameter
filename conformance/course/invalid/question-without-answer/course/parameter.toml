@@ -1,3 +1,3 @@
-module = "example.com/course/invalid/question-without-answer"
+source = "example.com/course/invalid/question-without-answer"
 title = "Custom without component"
 parameter = "0.1"

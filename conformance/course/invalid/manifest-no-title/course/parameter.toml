@@ -1,2 +1,2 @@
-module = "example.com/course/invalid/manifest-no-title"
+source = "example.com/course/invalid/manifest-no-title"
 parameter = "0.1"

@@ -1,6 +1,6 @@
 //! The builder: turns the files of a course into JavaScript modules.
 //!
-//! A course is source. A lesson or a prompt is MDX, and a component is
+//! A course is its files as written. A lesson or a prompt is MDX, and a component is
 //! TypeScript or JSX. Neither runs as written. Every file becomes one
 //! standard module that imports the files it uses. Nothing is bundled: the
 //! module that shows a lesson imports its components the way any module
@@ -61,7 +61,7 @@ struct CompiledMdx {
 }
 
 /// A course compiled and linked: what a player shows, and what `parameter
-/// check` builds. It is not a format: a course is published as its source.
+/// check` builds. It is not a format: a course is published as its files.
 #[derive(Debug, Default)]
 pub struct Built {
     /// Every lesson, prompt, snippet, component, stylesheet, and data file,

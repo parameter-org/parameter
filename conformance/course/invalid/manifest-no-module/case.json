@@ -1,7 +1,0 @@
-{
-  "about": "No module: the manifest names the course by the address it is fetched from.",
-  "course": "course",
-  "error_in": [
-    "parameter.toml"
-  ]
-}

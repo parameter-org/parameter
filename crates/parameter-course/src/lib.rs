@@ -25,7 +25,7 @@ pub use check::{Answer, Graded};
 pub use course::Course;
 pub use error::Error;
 pub use files::{FileKind, Import, course_path, kind_of, resolve_import};
-pub use git::{remote_module, revision};
+pub use git::{remote_source, revision};
 pub use history::{Changes, Guess, History, LOCK, Moved};
 pub use manifest::{CourseManifest, MANIFEST, SRC, VERSION, Version, find_course, find_courses, load_course};
 pub use mdx::{DIALECT, ELEMENTS, Element, Mdx, Reference, imported_elements};

@@ -1,3 +1,3 @@
-module = "example.com/course/invalid/manifest-version-patch"
+source = "example.com/course/invalid/manifest-version-patch"
 title = "T"
 parameter = "0.1.0"

@@ -1,3 +1,3 @@
-module = "example.com/course/invalid/manifest-wrong-type"
+source = "example.com/course/invalid/manifest-wrong-type"
 title = "T"
 format = "4"

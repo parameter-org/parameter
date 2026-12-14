@@ -1,7 +1,7 @@
-//! What a course's Git checkout says about it: the module its remote gives,
+//! What a course's Git checkout says about it: the source its remote gives,
 //! and the commit it is at.
 //!
-//! A course names its own module in its manifest. The remote gives the module
+//! A course names its own source in its manifest. The remote gives the source
 //! a course in a checkout usually names: the repository and its folder in it,
 //! `github.com/someone/intervals` or
 //! `github.com/parameter-org/parameter/examples/intervals`. A new course is
@@ -13,10 +13,10 @@ use std::path::{Path, PathBuf};
 
 use gix::remote::Direction;
 
-/// The module the Git remote gives the course in `root`: the remote's
+/// The source the Git remote gives the course in `root`: the remote's
 /// address and the course's folder in the repository. `None` outside a
 /// checkout with a remote.
-pub fn remote_module(root: &Path) -> Option<String> {
+pub fn remote_source(root: &Path) -> Option<String> {
     let root = fs::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
     let (checkout, remote) = checkout(&root)?;
     let inside = root
@@ -34,7 +34,7 @@ pub fn remote_module(root: &Path) -> Option<String> {
     Some(format!("{remote}/{inside}"))
 }
 
-/// The checkout `root` is in, and its remote as a module: the remote named
+/// The checkout `root` is in, and its remote as a source: the remote named
 /// `origin`, or else the first one the configuration names.
 fn checkout(root: &Path) -> Option<(PathBuf, String)> {
     let repository = gix::discover(root).ok()?;
@@ -68,7 +68,7 @@ pub fn revision(root: &Path) -> Option<String> {
     head.id().map(|id| id.to_string())
 }
 
-/// A Git URL as a module: `https://github.com/x/y.git`,
+/// A Git URL as a source: `https://github.com/x/y.git`,
 /// `git@github.com:x/y.git`, and `ssh://git@github.com/x/y` are all
 /// `github.com/x/y`. A remote that is a folder on this computer gives none.
 #[cfg(test)]
@@ -99,7 +99,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn every_way_of_writing_a_remote_is_one_module() {
+    fn every_way_of_writing_a_remote_is_one_source() {
         for url in [
             "https://github.com/Someone/intervals.git",
             "git@github.com:Someone/intervals.git",
@@ -131,15 +131,15 @@ mod tests {
         );
         fs::create_dir_all(root.join("courses/intervals")).unwrap();
         assert_eq!(
-            remote_module(&root.join("courses/intervals")).as_deref(),
+            remote_source(&root.join("courses/intervals")).as_deref(),
             Some("github.com/someone/music/courses/intervals")
         );
-        assert_eq!(remote_module(&root).as_deref(), Some("github.com/someone/music"));
+        assert_eq!(remote_source(&root).as_deref(), Some("github.com/someone/music"));
         let _ = fs::remove_dir_all(&root);
         // Not in a checkout: none.
         let alone = std::env::temp_dir().join(format!("parameter-alone-{}", std::process::id()));
         fs::create_dir_all(&alone).unwrap();
-        assert_eq!(remote_module(&alone), None);
+        assert_eq!(remote_source(&alone), None);
         let _ = fs::remove_dir_all(&alone);
     }
 
@@ -151,7 +151,7 @@ mod tests {
             "config",
             "[url \"https://github.com/\"]\n\tinsteadOf = gh:\n[remote \"mine\"]\n\turl = \"gh:someone/music\" ; my fork\n[remote \"another\"]\n\turl = https://example.org/x/y\n",
         );
-        assert_eq!(remote_module(&root).as_deref(), Some("github.com/someone/music"));
+        assert_eq!(remote_source(&root).as_deref(), Some("github.com/someone/music"));
         let _ = fs::remove_dir_all(&root);
     }
 

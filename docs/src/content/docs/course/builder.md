@@ -3,7 +3,7 @@ title: Builder
 description: How a course's files become modules a page can load, with Parameter's reference builder.
 ---
 
-A course is source: MDX files and the components they import. A player builds it when it opens it. An author does not run a build, and a course folder never holds built files: [the player specification](/spec/player/#loading-a-course) has a player load a course from its source.
+A course is its files as written: MDX files and the components they import. A player builds it when it opens it. An author does not run a build, and a course folder never holds built files: [the player specification](/spec/player/#loading-a-course) has a player load a course from its source.
 
 [The course format](/spec/course/) says what a course may contain and how a body renders. This page describes the reference builder, which `parameter check` uses and a player may embed.
 
@@ -23,7 +23,7 @@ Nothing is bundled. A component that two lessons use is one module, loaded once,
 
 ## The two compilers
 
-A course has two kinds of source, and each is compiled by the standard tool for it.
+A course has two kinds of file, and each is compiled by the standard tool for it.
 
 **MDX** is compiled by [Sätteri](https://github.com/bruits/satteri)'s MDX compiler, `satteri-mdxjs`, in the dialect [the course format](/spec/course/#the-body) pins: MDX 3, GitHub's Markdown, and the TOML header as front matter, with nothing else turned on. Markdown becomes calls that make elements, a component written in the body becomes a call to that component, and every `import` line is kept as it is. Parameter adds the link rule: a Markdown link to a file is an error. A Markdown image of a course file becomes an import of the file, so it is linked like any other import and a player never resolves a path. `compile_mdx` in `parameter-compiler` is the whole setup. It also refuses a component used and neither imported nor defined, which could only throw when shown. A player can use any compiler that reads the dialect and passes the compile cases.
 
@@ -72,6 +72,6 @@ Before Sätteri, MDX was compiled by the MDX project's own JavaScript compiler, 
 
 - **Packages.** There is no install step, so a course cannot import from npm. A course that needs a library carries the library's code as its own files.
 - **Sandboxing.** A course's modules run with the player's privileges. Opening a course is trusting it.
-- **A built form.** A course is its source, and every player builds it.
+- **A built form.** A course is its files as written, and every player builds it.
 
 [Limits and what is next](/limits/) says what each of these would take.

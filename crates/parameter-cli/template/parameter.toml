@@ -1,4 +1,4 @@
-module = {{module_toml}}
+source = {{source_toml}}
 title = {{title_toml}}
 description = ""
 parameter = "{{parameter}}"

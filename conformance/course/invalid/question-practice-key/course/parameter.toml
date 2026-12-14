@@ -1,3 +1,3 @@
-module = "example.com/course/invalid/question-practice-key"
+source = "example.com/course/invalid/question-practice-key"
 title = "Question practice key"
 parameter = "0.1"

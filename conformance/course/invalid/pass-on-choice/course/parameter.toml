@@ -1,3 +1,3 @@
-module = "example.com/course/invalid/pass-on-choice"
+source = "example.com/course/invalid/pass-on-choice"
 title = "Pass out of range"
 parameter = "0.1"

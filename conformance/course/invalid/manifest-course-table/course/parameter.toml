@@ -1,4 +1,4 @@
 [course]
-module = "example.com/course-table"
+source = "example.com/course-table"
 title = "T"
 parameter = "0.1"

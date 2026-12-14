@@ -108,7 +108,7 @@ fn describe(course: &Course) -> Value {
         .map(|moved| json!({"from": moved.from, "to": moved.to}))
         .collect();
     json!({
-        "module": course.manifest.module,
+        "source": course.manifest.source,
         "parameter": course.manifest.parameter.to_string(),
         "title": course.manifest.title,
         "description": course.manifest.description,

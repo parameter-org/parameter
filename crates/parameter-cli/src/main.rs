@@ -90,7 +90,7 @@ enum Command {
 /// Which courses a command works on.
 #[derive(Args, Clone, Default)]
 pub struct Select {
-    /// A course among the ones found, by its folder's name or its whole module.
+    /// A course among the ones found, by its folder's name or its whole source.
     /// Give it more than once for several.
     #[arg(short = 'c', long = "course", value_name = "NAME")]
     pub courses: Vec<String>,
@@ -102,11 +102,11 @@ pub struct About {
     /// The course's title. The default comes from the folder's name.
     #[arg(long)]
     pub title: Option<String>,
-    /// The course's module, which identifies it: the address it is fetched
+    /// The course's source, which identifies it: the address it is fetched
     /// from, without a scheme, such as `github.com/you/music`. The default is
     /// the address the Git repository's remote gives.
     #[arg(long)]
-    pub module: Option<String>,
+    pub source: Option<String>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, ValueEnum)]

@@ -23,9 +23,9 @@ use crate::{Failure, Format, Select, select};
 struct Report {
     /// The course's title, when its manifest could be read.
     title: Option<String>,
-    /// The course's module, which identifies it, when its manifest could be
+    /// The course's source, which identifies it, when its manifest could be
     /// read.
-    module: Option<String>,
+    source: Option<String>,
     path: PathBuf,
     ok: bool,
     diagnostics: Vec<Diagnostic>,
@@ -89,23 +89,23 @@ fn check(dir: &Path) -> Report {
     let manifest = load_course(dir).ok();
     // A course in a Git checkout usually names the address its remote gives.
     // When it names another, it is a fork of that course, or a copied
-    // template whose module was never changed.
+    // template whose source was never changed.
     if let Some(manifest) = &manifest
-        && let Some(remote) = parameter_course::remote_module(dir)
-        && remote != manifest.module
+        && let Some(remote) = parameter_course::remote_source(dir)
+        && remote != manifest.source
     {
         diagnostics.push(Diagnostic {
             severity: Severity::Warning,
             message: format!(
-                "`module` is \"{}\", and the repository's remote gives \"{remote}\". A copy that is a course of its own writes `module = \"{remote}\"`; a fork that stays the same course keeps the original's",
-                manifest.module
+                "`source` is \"{}\", and the repository's remote gives \"{remote}\". A copy that is a course of its own writes `source = \"{remote}\"`; a fork that stays the same course keeps the original's",
+                manifest.source
             ),
             path: Some(MANIFEST.into()),
         });
     }
     let mut report = Report {
         title: manifest.as_ref().map(|manifest| manifest.title.clone()),
-        module: manifest.map(|manifest| manifest.module),
+        source: manifest.map(|manifest| manifest.source),
         path: dir.to_path_buf(),
         ok: false,
         diagnostics,
