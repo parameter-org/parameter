@@ -132,9 +132,9 @@ impl<T: std::fmt::Display> From<T> for Failure {
 fn main() -> ExitCode {
     let cli = Cli::parse();
     let out = report::Out::new(match cli.color {
-        Color::Auto => None,
-        Color::Always => Some(true),
-        Color::Never => Some(false),
+        Color::Auto => anstream::ColorChoice::Auto,
+        Color::Always => anstream::ColorChoice::Always,
+        Color::Never => anstream::ColorChoice::Never,
     });
     let result = match cli.command {
         Command::Init { path, about } => init::init(&out, &path, &about),

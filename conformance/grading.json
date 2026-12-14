@@ -123,6 +123,18 @@
     }
   },
   {
+    "about": "case is folded, not only lowercased: STRASSE is straße",
+    "question": "import { Input } from \"parameter\"\n\nWhat is the German for street?\n\n<Input answer=\"Straße\" />\n",
+    "answer": {
+      "text": "STRASSE"
+    },
+    "result": {
+      "score": 1,
+      "passed": true,
+      "response": "STRASSE"
+    }
+  },
+  {
     "about": "any of several accepted answers",
     "question": "import { Input } from \"parameter\"\n\nA question?\n\n<Input answer={[\"660\", \"660 Hz\"]} />\n",
     "answer": {

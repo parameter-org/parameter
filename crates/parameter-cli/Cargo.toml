@@ -15,10 +15,13 @@ path = "src/main.rs"
 [dependencies]
 parameter-course.workspace = true
 parameter-compiler.workspace = true
+anstream.workspace = true
+anstyle.workspace = true
 clap = { version = "4.6", features = ["derive"] }
 serde.workspace = true
 serde_json.workspace = true
 toml_edit.workspace = true
+atomic-write-file.workspace = true
 
 [dev-dependencies]
 toml.workspace = true

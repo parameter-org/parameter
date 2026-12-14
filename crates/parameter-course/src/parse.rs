@@ -293,7 +293,7 @@ pub fn valid_id(id: &str) -> bool {
 }
 
 /// Whether a given answer matches an expected one: equal once each is in
-/// Unicode's composed form (NFC), trimmed, lowercased, and has every run of
+/// Unicode's composed form (NFC), trimmed, case-folded, and has every run of
 /// whitespace made one space. An empty answer matches nothing.
 pub fn equivalent(given: &str, expected: &str) -> bool {
     let given = normalize_answer(given);
@@ -305,7 +305,10 @@ fn normalize_answer(value: &str) -> String {
     // `é` is one character or `e` and an accent, as the keyboard sends it: one
     // answer either way.
     let composed: String = value.nfc().collect();
-    composed.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase()
+    let spaced = composed.split_whitespace().collect::<Vec<_>>().join(" ");
+    // Unicode case folding, not lowercasing, so that `STRASSE` is `straße`.
+    // Folding can take a character apart, so compose again after.
+    caseless::default_case_fold_str(&spaced).nfc().collect()
 }
 
 #[cfg(test)]
@@ -371,6 +374,8 @@ mod tests {
                 assert!(!equivalent("x=5", "x = 5"));
                 assert!(!equivalent("", ""));
                 assert!(equivalent("caf\u{0065}\u{0301}", "caf\u{00e9}"));
+                assert!(equivalent("STRASSE", "straße"));
+                assert!(equivalent("ΟΔΟΣ", "οδος"));
             }
             other => panic!("expected an input, got {other:?}"),
         }

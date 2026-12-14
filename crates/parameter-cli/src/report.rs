@@ -1,53 +1,59 @@
-//! Printing. What a person reads goes to stderr, in colour when stderr is a
-//! terminal and `NO_COLOR` is not set. What a program reads, `--format json`
-//! and the list of courses, goes to stdout.
+//! Printing. What a person reads goes to stderr, in colour when the terminal
+//! takes it, as `anstream` decides: not when stderr is piped, and not under
+//! `NO_COLOR`, while `CLICOLOR_FORCE` asks for it. What a program reads,
+//! `--format json` and the list of courses, goes to stdout.
 
 use std::env;
-use std::io::{IsTerminal, Write};
+use std::io::Write;
 use std::path::{Path, PathBuf};
 
+use anstream::ColorChoice;
+use anstyle::{AnsiColor, Style};
 use parameter_course::{Diagnostic, Severity};
 use serde::Serialize;
 
+const ERROR: Style = AnsiColor::Red.on_default().bold();
+const WARNING: Style = AnsiColor::Yellow.on_default().bold();
+const NOTE: Style = AnsiColor::Cyan.on_default().bold();
+const DONE: Style = AnsiColor::Green.on_default().bold();
+const PLACE: Style = AnsiColor::Blue.on_default().bold();
+
 pub struct Out {
-    color: bool,
+    color: ColorChoice,
 }
 
 impl Out {
-    pub fn new(forced: Option<bool>) -> Self {
-        let color = forced.unwrap_or_else(|| std::io::stderr().is_terminal() && env::var_os("NO_COLOR").is_none());
+    pub fn new(color: ColorChoice) -> Self {
         Self { color }
     }
 
-    fn paint(&self, code: &str, text: &str) -> String {
-        if self.color {
-            format!("\x1b[{code}m{text}\x1b[0m")
-        } else {
-            text.to_string()
-        }
+    /// The stream strips the styles again when there is to be no colour.
+    fn paint(style: Style, text: &str) -> String {
+        format!("{style}{text}{style:#}")
     }
 
     fn line(&self, text: &str) {
-        let _ = writeln!(std::io::stderr(), "{text}");
+        let _ = writeln!(anstream::AutoStream::new(std::io::stderr(), self.color), "{text}");
     }
 
     pub fn error(&self, message: &str) {
-        self.line(&format!("{}: {message}", self.paint("1;31", "error")));
+        self.line(&format!("{}: {message}", Self::paint(ERROR, "error")));
     }
 
     pub fn note(&self, message: &str) {
-        self.line(&format!("{}: {message}", self.paint("1;36", "note")));
+        self.line(&format!("{}: {message}", Self::paint(NOTE, "note")));
     }
 
     /// A step that finished, such as `Created` or `Built`.
     pub fn status(&self, verb: &str, message: &str) {
-        self.line(&format!("{:>9} {message}", self.paint("1;32", verb)));
+        // Padded before it is painted, as the escapes take no room on screen.
+        self.line(&format!("{} {message}", Self::paint(DONE, &format!("{verb:>9}"))));
     }
 
     pub fn diagnostic(&self, course: &Path, diagnostic: &Diagnostic) {
         let label = match diagnostic.severity {
-            Severity::Error => self.paint("1;31", "error"),
-            Severity::Warning => self.paint("1;33", "warning"),
+            Severity::Error => Self::paint(ERROR, "error"),
+            Severity::Warning => Self::paint(WARNING, "warning"),
         };
         self.line(&format!("{label}: {}", diagnostic.message));
         let place = match &diagnostic.path {
@@ -55,7 +61,7 @@ impl Out {
             Some(path) => course.join(path),
             None => course.to_path_buf(),
         };
-        self.line(&format!("  {} {}", self.paint("1;34", "-->"), place.display()));
+        self.line(&format!("  {} {}", Self::paint(PLACE, "-->"), place.display()));
     }
 
     pub fn plain(&self, text: &str) {

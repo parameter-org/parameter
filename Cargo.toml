@@ -30,6 +30,12 @@ toml = "1"
 unicode-normalization = "0.1"
 toml_edit = "0.25"
 dirs = "7"
+# Reads a course's Git checkout: its commit and its remote, as Git does.
+gix = { version = "0.91", default-features = false, features = ["sha1", "sha256"] }
+caseless = "0.2"
+anstream = "1"
+anstyle = "1"
+atomic-write-file = "0.3"
 sha2 = "0.10"
 uuid = { version = "1", features = ["v4", "v7"] }
 

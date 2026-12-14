@@ -359,8 +359,17 @@ fn describe(moved: &[Moved], changes: &Changes, found: &BTreeSet<String>) -> Vec
 }
 
 fn write(dir: &Path, history: &History) -> Result<(), Failure> {
-    let path = dir.join(LOCK);
-    fs::write(&path, history.render()).map_err(|error| Failure(format!("{}: {error}", path.display())))
+    replace(&dir.join(LOCK), &history.render())
+}
+
+/// Write a file whole: beside it first, then put in its place, so a command
+/// stopped partway leaves the old file and never half of the new one. The
+/// file keeps its permissions.
+fn replace(path: &Path, text: &str) -> Result<(), Failure> {
+    let fail = |error: std::io::Error| Failure(format!("{}: {error}", path.display()));
+    let mut file = atomic_write_file::AtomicWriteFile::open(path).map_err(fail)?;
+    file.write_all(text.as_bytes()).map_err(fail)?;
+    file.commit().map_err(fail)
 }
 
 /// Point every `requires` that names a topic which moved at what it became:
@@ -406,7 +415,7 @@ fn fix_requires(dir: &Path, found: &Outline, history: &History) -> Result<Vec<St
         let path = dir.join(&topic.dir).join("topic.mdx");
         let text = fs::read_to_string(&path).map_err(|error| Failure(format!("{}: {error}", path.display())))?;
         if let Some(changed) = with_requires(&text, &after) {
-            fs::write(&path, changed).map_err(|error| Failure(format!("{}: {error}", path.display())))?;
+            replace(&path, &changed)?;
             lines.push(format!("updated `requires` in `{name}`: {}", said.join(", ")));
         }
     }
