@@ -34,16 +34,17 @@ const FILES: &[(&str, &str)] = &[
     ),
 ];
 
-/// Every file of a new course, filled in: the title, the version of
+/// Every file of a new course, filled in: the title, the source, the version of
 /// Parameter it is written for, and the version of the types it installs,
 /// which is this command's own.
-pub fn files(title: &str) -> Vec<(&'static str, String)> {
+pub fn files(title: &str, source: &str) -> Vec<(&'static str, String)> {
     FILES
         .iter()
         .map(|(path, text)| {
             let text = text
                 .replace("{{title_toml}}", &toml_edit::Value::from(title).to_string())
                 .replace("{{title}}", title)
+                .replace("{{source_toml}}", &toml_edit::Value::from(source).to_string())
                 .replace("{{parameter}}", &parameter_course::VERSION.to_string())
                 .replace("{{version}}", env!("CARGO_PKG_VERSION"));
             (*path, text)
@@ -73,17 +74,18 @@ mod tests {
     #[test]
     fn a_title_is_written_as_each_file_needs_it() {
         let title = "A \"quoted\" \\ title";
-        let files = files(title);
+        let files = files(title, "example.com/t");
         let file = |name: &str| &files.iter().find(|(path, _)| *path == name).unwrap().1;
         // TOML reads back the title as it was given, and the README shows it as it is.
         let manifest: toml::Table = toml::from_str(file("parameter.toml")).unwrap();
         assert_eq!(manifest["course"]["title"].as_str(), Some(title));
+        assert_eq!(manifest["course"]["source"].as_str(), Some("example.com/t"));
         assert!(file("README.md").starts_with(&format!("# {title}\n")));
     }
 
     #[test]
     fn a_new_course_is_for_this_version_and_installs_its_types() {
-        let files = files("T");
+        let files = files("T", "example.com/t");
         let file = |name: &str| &files.iter().find(|(path, _)| *path == name).unwrap().1;
         assert!(file("parameter.toml").contains(&format!("parameter = \"{}\"", parameter_course::VERSION)));
         let version = env!("CARGO_PKG_VERSION");

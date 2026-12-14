@@ -1,3 +1,4 @@
 [course]
+source = "example.com/course/invalid/requires-cycle"
 title = "Requires cycle"
 parameter = "0.1"

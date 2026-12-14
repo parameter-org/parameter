@@ -1,3 +1,4 @@
 [course]
+source = "example.com/build/data-not-json"
 title = "Build"
 parameter = "0.1"

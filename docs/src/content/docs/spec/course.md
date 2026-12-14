@@ -26,10 +26,11 @@ A course is only source. A tool that reads a course writes nothing into `src/`.
 
 ### Where a course comes from
 
-A course is identified by where it comes from, its **source**, and by nothing written in its files, so a copy or a fork of a course needs no edit to be a course of its own.
+A course is identified by its **source**, which its manifest names: the address it is fetched from, without a scheme. A course at the root of the repository `https://github.com/someone/music` is `github.com/someone/music`, and one in its folder `intervals` is `github.com/someone/music/intervals`. The source stays the same wherever the files are: in a checkout, a copy, or an archive, so a learner's answers follow the course and not the folder.
 
-- A course in a Git repository with a remote comes from that repository and its folder in it. The source is the remote's address without its scheme, user, or `.git`, then `/` and the folder's path in the repository when it is not the repository's root: `https://github.com/someone/music.git` and `git@github.com:someone/music.git` are both `github.com/someone/music`, and the course in its folder `intervals` is `github.com/someone/music/intervals`. The remote is the one named `origin`, or else the first.
-- Any other course comes from its folder, and its source is the folder's full path. So a course outside Git that is moved or renamed is a new course, and a learner's answers stay with the old path in the log. A course meant to be shared, or kept for long, lives in a Git repository with a remote.
+A fork that fixes or improves a course keeps its source, and a learner's answers carry over to it. A copy that becomes a different course names its own source, and its learners start over. A course that is rewritten keeps its source, and records in its [history](#9-history-parameterlock) the topics it removed: learners start over on those, and keep the rest.
+
+A checker may warn when a course in a Git repository names a source other than the one the repository's remote gives: the remote's address without its scheme, user, or `.git`, then `/` and the course's folder in the repository. That is usually a copied course whose source was never changed.
 
 A version of a course is a Git tag in its repository, and not part of its source.
 
@@ -39,17 +40,19 @@ A version of a course is a Git tag in its repository, and not part of its source
 
 ```toml
 [course]
+source = "github.com/someone/equations"
 title = "Linear equations"
 parameter = "0.1"
 ```
 
 | Key | Required | Value |
 | --- | --- | --- |
+| `source` | yes | Where the course comes from, which identifies it, as [above](#where-a-course-comes-from): a string that is not blank, with no spaces, no scheme (`://`), and no `/` at either end. |
 | `title` | yes | A string that is not blank. |
 | `parameter` | yes | The version of Parameter the course is written for, as a string of a major and a minor version: `"0.1"`. It is the oldest version that reads the course. A tool reads a course for its own major version and its own minor version or an older one, and refuses any other, saying which version it is. |
 | `description` | no | A string. |
 
-An unknown key is an error, and so is a value of the wrong type. The manifest does not name the course: its [source](#where-a-course-comes-from) does.
+An unknown key is an error, and so is a value of the wrong type.
 
 ## 3. Topics and questions
 

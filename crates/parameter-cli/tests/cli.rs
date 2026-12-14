@@ -31,6 +31,20 @@ fn scratch(tag: &str) -> PathBuf {
 #[test]
 fn a_new_course_passes_every_check_and_builds() {
     let dir = scratch("init");
+    // Outside Git, nothing says where the course will be fetched from.
+    let unnamed = parameter(&dir, &["init", "first-course"]);
+    assert_eq!(unnamed.status.code(), Some(2), "{}", text(&unnamed));
+    assert!(text(&unnamed).contains("--source"), "{}", text(&unnamed));
+    assert!(!dir.join("first-course").exists());
+
+    // In a repository, the course is named by its remote and its folder.
+    for args in [
+        &["init", "-q"][..],
+        &["remote", "add", "origin", "git@github.com:someone/music.git"],
+    ] {
+        let git = Command::new("git").args(args).current_dir(&dir).output().unwrap();
+        assert!(git.status.success(), "{}", text(&git));
+    }
     let made = parameter(&dir, &["init", "first-course", "--title", "First steps"]);
     assert!(made.status.success(), "{}", text(&made));
     let course = dir.join("first-course");
@@ -48,10 +62,9 @@ fn a_new_course_passes_every_check_and_builds() {
         text(&checked)
     );
 
-    // Not in a checkout, a course comes from its folder.
     let listed = parameter(&course, &["list", "--format", "json"]);
     let entries: serde_json::Value = serde_json::from_slice(&listed.stdout).unwrap();
-    assert!(entries[0]["source"].as_str().unwrap().ends_with("first-course"));
+    assert_eq!(entries[0]["source"], "github.com/someone/music/first-course");
     assert_eq!(entries[0]["topics"], 2);
     let _ = fs::remove_dir_all(&dir);
 }
@@ -59,7 +72,11 @@ fn a_new_course_passes_every_check_and_builds() {
 #[test]
 fn a_course_with_a_mistake_fails_and_says_where() {
     let dir = scratch("broken");
-    assert!(parameter(&dir, &["init", "broken"]).status.success());
+    assert!(
+        parameter(&dir, &["init", "broken", "--source", "example.com/broken"])
+            .status
+            .success()
+    );
     let course = dir.join("broken");
     fs::write(
         course.join("src/01-getting-started/01-a-typed-answer/question.mdx"),
@@ -81,19 +98,43 @@ fn a_course_with_a_mistake_fails_and_says_where() {
 fn a_folder_of_courses_checks_each_and_picks_one_by_its_folder() {
     let dir = scratch("folder");
     assert!(
-        parameter(&dir, &["init", "courses/alpha", "--title", "Alpha course"])
-            .status
-            .success()
+        parameter(
+            &dir,
+            &[
+                "init",
+                "courses/alpha",
+                "--title",
+                "Alpha course",
+                "--source",
+                "example.com/alpha"
+            ]
+        )
+        .status
+        .success()
     );
     assert!(
-        parameter(&dir, &["init", "courses/beta", "--title", "Beta course"])
-            .status
-            .success()
+        parameter(
+            &dir,
+            &[
+                "init",
+                "courses/beta",
+                "--title",
+                "Beta course",
+                "--source",
+                "example.com/beta"
+            ]
+        )
+        .status
+        .success()
     );
 
     let all = parameter(&dir, &["check"]);
     assert!(all.status.success(), "{}", text(&all));
     assert!(text(&all).contains("Alpha course") && text(&all).contains("Beta course"));
+
+    let by_source = parameter(&dir, &["check", "--course", "example.com/alpha"]);
+    assert!(by_source.status.success(), "{}", text(&by_source));
+    assert!(!text(&by_source).contains("Beta course"), "{}", text(&by_source));
 
     let one = parameter(&dir, &["check", "--course", "beta"]);
     assert!(one.status.success(), "{}", text(&one));
@@ -111,7 +152,11 @@ fn a_folder_of_courses_checks_each_and_picks_one_by_its_folder() {
 #[test]
 fn a_moved_topic_is_recorded_and_what_requires_it_follows() {
     let dir = scratch("lock");
-    assert!(parameter(&dir, &["init", "music"]).status.success());
+    assert!(
+        parameter(&dir, &["init", "music", "--source", "example.com/music"])
+            .status
+            .success()
+    );
     let course = dir.join("music");
     fs::create_dir_all(course.join("src/01-basics")).unwrap();
     fs::rename(
@@ -171,7 +216,7 @@ fn init_fills_an_existing_folder_and_replaces_nothing() {
         "import { Input } from \"parameter\"\n\nWhat is 2 + 3?\n\n<Input answer=\"5\" />\n",
     )
     .unwrap();
-    let made = parameter(&dir, &["init", "notes"]);
+    let made = parameter(&dir, &["init", "notes", "--source", "example.com/notes"]);
     assert!(made.status.success(), "{}", text(&made));
     // What was there stays, and the starter topics are not added beside it.
     assert_eq!(fs::read_to_string(notes.join("README.md")).unwrap(), "My notes.\n");
@@ -180,7 +225,12 @@ fn init_fills_an_existing_folder_and_replaces_nothing() {
     let checked = parameter(&notes, &["check"]);
     assert!(checked.status.success(), "{}", text(&checked));
     // A second init leaves a course alone.
-    assert_eq!(parameter(&dir, &["init", "notes"]).status.code(), Some(2));
+    assert_eq!(
+        parameter(&dir, &["init", "notes", "--source", "example.com/notes"])
+            .status
+            .code(),
+        Some(2)
+    );
     let _ = fs::remove_dir_all(&dir);
 }
 

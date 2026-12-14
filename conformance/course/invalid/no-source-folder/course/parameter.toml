@@ -1,3 +1,4 @@
 [course]
+source = "example.com/course/invalid/no-source-folder"
 title = "No source folder"
 parameter = "0.1"

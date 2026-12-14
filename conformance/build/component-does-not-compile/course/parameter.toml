@@ -1,3 +1,4 @@
 [course]
+source = "example.com/build/component-does-not-compile"
 title = "Build"
 parameter = "0.1"

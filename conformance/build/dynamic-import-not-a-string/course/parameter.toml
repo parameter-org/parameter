@@ -1,3 +1,4 @@
 [course]
+source = "example.com/build/dynamic-import-not-a-string"
 title = "Build"
 parameter = "0.1"

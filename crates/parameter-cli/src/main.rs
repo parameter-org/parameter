@@ -102,6 +102,11 @@ pub struct About {
     /// The course's title. The default comes from the folder's name.
     #[arg(long)]
     pub title: Option<String>,
+    /// Where the course comes from, which identifies it: the address it is
+    /// fetched from, without a scheme, such as `github.com/you/music`. The
+    /// default is the address the Git repository's remote gives.
+    #[arg(long)]
+    pub source: Option<String>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, ValueEnum)]

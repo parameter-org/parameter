@@ -1,3 +1,4 @@
 [course]
+source = "example.com/course/invalid/question-beside-topic"
 title = "Question beside topic"
 parameter = "0.1"

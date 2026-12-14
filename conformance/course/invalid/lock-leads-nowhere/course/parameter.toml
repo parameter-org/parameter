@@ -1,3 +1,4 @@
 [course]
+source = "example.com/course/invalid/lock-leads-nowhere"
 title = "Lock leads nowhere"
 parameter = "0.1"

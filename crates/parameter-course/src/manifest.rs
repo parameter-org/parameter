@@ -67,11 +67,12 @@ const fn parse(digits: &str) -> u64 {
 /// The folder, beside the manifest, that holds the course's source.
 pub const SRC: &str = "src";
 
-/// The `[course]` table of a course's manifest. A course is identified by
-/// where it comes from, its [`crate::source`], and not by anything written in
-/// the manifest, so that a fork needs no edit.
+/// The `[course]` table of a course's manifest.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CourseManifest {
+    /// Where the course comes from, which identifies it: the address it is
+    /// fetched from, without a scheme, such as `github.com/someone/music`.
+    pub source: String,
     pub title: String,
     pub description: String,
     /// The version of Parameter the course asks for: the oldest that reads it.
@@ -87,6 +88,7 @@ struct ManifestToml {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct CourseToml {
+    source: String,
     title: String,
     parameter: String,
     #[serde(default)]
@@ -109,10 +111,17 @@ pub fn load_course(root: &Path) -> Result<CourseManifest, Error> {
             Some(_) => err(format!(
                 "{MANIFEST} has `format`, which a course had before Parameter had one version. Replace it with `parameter = \"{VERSION}\"`"
             )),
+            None if error.message().contains("missing field `source`") => err(format!(
+                "{MANIFEST} has no `source`. It names the course by where it is fetched from, without a scheme, such as `source = \"github.com/someone/music\"`"
+            )),
             None => err(format!("{MANIFEST} is not a course manifest: {}", error.message())),
         }
     })?;
     let course = parsed.course;
+    let source = course.source.trim().to_string();
+    if let Some(problem) = source_problem(&source) {
+        return Err(err(format!("`source = {:?}` {problem}", course.source)));
+    }
     let title = course.title.trim().to_string();
     if title.is_empty() {
         return Err(err("`title` is blank"));
@@ -134,10 +143,28 @@ pub fn load_course(root: &Path) -> Result<CourseManifest, Error> {
         )));
     }
     Ok(CourseManifest {
+        source,
         title,
         description: course.description.unwrap_or_default().trim().to_string(),
         parameter,
     })
+}
+
+/// What is wrong with a source, if anything. A source is the address a course
+/// is fetched from, without a scheme: not blank, with no spaces, and with no
+/// `/` at either end.
+fn source_problem(source: &str) -> Option<&'static str> {
+    if source.is_empty() {
+        Some("is blank")
+    } else if source.contains("://") {
+        Some("has a scheme. A source is the address without it, such as `github.com/someone/music`")
+    } else if source.chars().any(char::is_whitespace) {
+        Some("has a space in it")
+    } else if source.starts_with('/') || source.ends_with('/') {
+        Some("starts or ends with `/`")
+    } else {
+        None
+    }
 }
 
 /// The course that `start` is in: the nearest folder at or above it with a
@@ -235,8 +262,12 @@ mod tests {
     #[test]
     fn a_manifest_gives_the_title_and_the_version() {
         let root = folder("course");
-        write(&root, "[course]\ntitle = \" Sums \"\nparameter = \"0.1\"\n");
+        write(
+            &root,
+            "[course]\nsource = \"example.com/t\"\ntitle = \" Sums \"\nparameter = \"0.1\"\n",
+        );
         let manifest = load_course(&root).unwrap();
+        assert_eq!(manifest.source, "example.com/t");
         assert_eq!(manifest.title, "Sums");
         assert_eq!(manifest.parameter, Version { major: 0, minor: 1 });
         let _ = fs::remove_dir_all(&root);
@@ -247,36 +278,65 @@ mod tests {
         let root = folder("bad");
         for (text, wanted) in [
             ("parameter = \"0.1\"\n", "unknown field `parameter`"),
-            ("[course]\nparameter = \"0.1\"\n", "missing field `title`"),
-            // A course is identified by where it comes from, not by a name in the file.
+            (
+                "[course]\nsource = \"example.com/t\"\nparameter = \"0.1\"\n",
+                "missing field `title`",
+            ),
+            ("[course]\ntitle = \"T\"\nparameter = \"0.1\"\n", "has no `source`"),
+            (
+                "[course]\nsource = \"https://github.com/a/b\"\ntitle = \"T\"\nparameter = \"0.1\"\n",
+                "has a scheme",
+            ),
+            (
+                "[course]\nsource = \" \"\ntitle = \"T\"\nparameter = \"0.1\"\n",
+                "is blank",
+            ),
+            (
+                "[course]\nsource = \"my course\"\ntitle = \"T\"\nparameter = \"0.1\"\n",
+                "a space",
+            ),
+            (
+                "[course]\nsource = \"example.com/t/\"\ntitle = \"T\"\nparameter = \"0.1\"\n",
+                "ends with `/`",
+            ),
+            // A course is identified by its source, not by a name.
             (
                 "[course]\nname = \"sums\"\ntitle = \"T\"\nparameter = \"0.1\"\n",
                 "unknown field `name`",
             ),
-            ("[course]\ntitle = \" \"\nparameter = \"0.1\"\n", "blank"),
-            ("[course]\ntitle = \"T\"\n", "missing field `parameter`"),
+            (
+                "[course]\nsource = \"example.com/t\"\ntitle = \" \"\nparameter = \"0.1\"\n",
+                "blank",
+            ),
+            (
+                "[course]\nsource = \"example.com/t\"\ntitle = \"T\"\n",
+                "missing field `parameter`",
+            ),
             // The version before there was one version: say what it is now.
             (
-                "[course]\ntitle = \"T\"\nformat = 7\n",
+                "[course]\nsource = \"example.com/t\"\ntitle = \"T\"\nformat = 7\n",
                 "Replace it with `parameter = \"0.1\"`",
             ),
             (
-                "[course]\ntitle = \"T\"\nparameter = \"0.1.0\"\n",
+                "[course]\nsource = \"example.com/t\"\ntitle = \"T\"\nparameter = \"0.1.0\"\n",
                 "a major and a minor",
             ),
             (
-                "[course]\ntitle = \"T\"\nparameter = \"99.0\"\n",
+                "[course]\nsource = \"example.com/t\"\ntitle = \"T\"\nparameter = \"99.0\"\n",
                 "asks for Parameter 99.0",
             ),
             (
-                "[course]\ntitle = \"T\"\nparameter = \"0.1\"\nauthors = [\"A\"]\n",
+                "[course]\nsource = \"example.com/t\"\ntitle = \"T\"\nparameter = \"0.1\"\nauthors = [\"A\"]\n",
                 "unknown field `authors`",
             ),
             (
-                "[course]\ntitle = \"T\"\nparameter = \"0.1\"\nsrc = \"lessons\"\n",
+                "[course]\nsource = \"example.com/t\"\ntitle = \"T\"\nparameter = \"0.1\"\nsrc = \"lessons\"\n",
                 "unknown field `src`",
             ),
-            ("[course]\ntitle = \"T\"\nparameter = 0.1\n", "invalid type"),
+            (
+                "[course]\nsource = \"example.com/t\"\ntitle = \"T\"\nparameter = 0.1\n",
+                "invalid type",
+            ),
             ("[workspace]\nmembers = []\n", "unknown field `workspace`"),
         ] {
             write(&root, text);
@@ -291,20 +351,20 @@ mod tests {
         let root = folder("find");
         write(
             &root.join("courses/alpha"),
-            "[course]\ntitle = \"A\"\nparameter = \"0.1\"\n",
+            "[course]\nsource = \"example.com/t\"\ntitle = \"A\"\nparameter = \"0.1\"\n",
         );
         write(
             &root.join("courses/beta"),
-            "[course]\ntitle = \"B\"\nparameter = \"0.1\"\n",
+            "[course]\nsource = \"example.com/t\"\ntitle = \"B\"\nparameter = \"0.1\"\n",
         );
         // A course inside a course's folder is not looked for, nor one in node_modules.
         write(
             &root.join("courses/alpha/src/inner"),
-            "[course]\ntitle = \"I\"\nparameter = \"0.1\"\n",
+            "[course]\nsource = \"example.com/t\"\ntitle = \"I\"\nparameter = \"0.1\"\n",
         );
         write(
             &root.join("node_modules/x"),
-            "[course]\ntitle = \"X\"\nparameter = \"0.1\"\n",
+            "[course]\nsource = \"example.com/t\"\ntitle = \"X\"\nparameter = \"0.1\"\n",
         );
         fs::create_dir_all(root.join("courses/alpha/src/deep")).unwrap();
         let alpha = fs::canonicalize(root.join("courses/alpha")).unwrap();

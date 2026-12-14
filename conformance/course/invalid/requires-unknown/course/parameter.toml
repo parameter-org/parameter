@@ -1,3 +1,4 @@
 [course]
+source = "example.com/course/invalid/requires-unknown"
 title = "Requires unknown"
 parameter = "0.1"

@@ -1,3 +1,4 @@
 [course]
+source = "example.com/course/invalid/header-not-closed"
 title = "Header not closed"
 parameter = "0.1"

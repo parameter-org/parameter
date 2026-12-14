@@ -1,3 +1,4 @@
 [course]
+source = "example.com/sums"
 title = "Case"
 parameter = "0.1"

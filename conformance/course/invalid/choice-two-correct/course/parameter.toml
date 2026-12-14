@@ -1,3 +1,4 @@
 [course]
+source = "example.com/course/invalid/choice-two-correct"
 title = "Choice repeated"
 parameter = "0.1"

@@ -1,3 +1,4 @@
 [course]
+source = "example.com/build/component-imports-choice"
 title = "Build"
 parameter = "0.1"

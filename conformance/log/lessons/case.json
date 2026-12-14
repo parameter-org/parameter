@@ -43,6 +43,5 @@
     }
   ],
   "log": "log",
-  "skipped": 0,
-  "source": "example.com/sums"
+  "skipped": 0
 }

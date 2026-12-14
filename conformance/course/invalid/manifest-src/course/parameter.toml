@@ -1,4 +1,5 @@
 [course]
+source = "example.com/course/invalid/manifest-src"
 title = "T"
 parameter = "0.1"
 src = "lessons"

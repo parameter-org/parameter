@@ -4,7 +4,7 @@
 
 use std::path::{Path, PathBuf};
 
-use parameter_course::{MANIFEST, find_course, find_courses, source};
+use parameter_course::{MANIFEST, find_course, find_courses, load_course};
 
 use crate::report::shown;
 use crate::{Failure, Select};
@@ -28,7 +28,7 @@ pub fn courses(path: &Path, select: &Select) -> Result<Vec<PathBuf>, Failure> {
     for wanted in &select.courses {
         let matches: Vec<&PathBuf> = found
             .iter()
-            .filter(|dir| folder_name(dir) == *wanted || source(dir) == *wanted)
+            .filter(|dir| folder_name(dir) == *wanted || load_course(dir).is_ok_and(|m| m.source == *wanted))
             .collect();
         match matches.as_slice() {
             [one] => chosen.push((*one).clone()),

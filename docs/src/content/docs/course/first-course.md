@@ -10,7 +10,7 @@ A finished course to read alongside is `examples/intervals` in this repository.
 ## 1. Create it
 
 ```
-parameter init percent --title "Percentages"
+parameter init percent --title "Percentages" --source github.com/you/percent
 cd percent
 parameter check
 ```
@@ -19,7 +19,7 @@ parameter check
 
 ```
 percent/
-  parameter.toml      the manifest: the course's title
+  parameter.toml      the manifest: the course's source and title
   parameter.lock      the history of its topics' names, for when you move them
   src/                the course: topics, questions, components
   tsconfig.json       for an editor
@@ -30,12 +30,13 @@ percent/
 
 ```toml
 [course]
+source = "github.com/you/percent"
 title = "Percentages"
 description = ""
 parameter = "0.1"
 ```
 
-`parameter` is the version of Parameter the course is written for; `parameter init` fills in its own. Nothing in it names the course: a course is known by where it comes from, its repository and folder once you publish it, so a copy or a fork needs no edit. `parameter.lock` is written by `parameter lock` and you never edit it. It matters once you move topics around: see [Writing a good course](/course/writing/#numbers-drafts-and-moving-things).
+`source` names the course: the address it will be fetched from, without `https://`. A learner's answers are kept under it, so it stays the same when the course moves or improves. In a Git repository with a remote, `parameter init` writes the remote's address and needs no `--source`. `parameter` is the version of Parameter the course is written for; `parameter init` fills in its own. `parameter.lock` is written by `parameter lock` and you never edit it. It matters once you move topics around: see [Writing a good course](/course/writing/#numbers-drafts-and-moving-things).
 
 Now empty `src/`, and write this course in it instead:
 

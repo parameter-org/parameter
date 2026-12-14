@@ -31,5 +31,5 @@ pub use mdx::{DIALECT, ELEMENTS, Element, Mdx, Reference, imported_elements};
 pub use parse::{
     COURSE_PREFIX, Check, QUESTION_FILE, Question, QuestionRead, TOPIC_FILE, Topic, read_question, with_requires,
 };
-pub use source::{revision, source};
+pub use source::{remote_source, revision};
 pub use validate::{CourseBody, Diagnostic, Outline, OutlineTopic, Report, Severity, outline, validate};

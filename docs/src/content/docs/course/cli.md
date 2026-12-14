@@ -44,10 +44,10 @@ Every command finds `parameter.toml` by walking up from the folder it is given, 
 ```
 parameter init music-theory
 parameter init courses/intervals --title "Intervals"
-parameter init
+parameter init percent --source github.com/you/percent
 ```
 
-Makes a folder a course: the one you name, created if it does not exist, or else the folder you are in. An empty or new folder gets a small course that passes every check: two topics, a typed answer, a choice, and a component. The title defaults to the folder's name, in words.
+Makes a folder a course: the one you name, created if it does not exist, or else the folder you are in. An empty or new folder gets a small course that passes every check: two topics, a typed answer, a choice, and a component. The title defaults to the folder's name, in words. The [source](/spec/course/#where-a-course-comes-from) defaults to the one the Git repository's remote gives, with the folder's path in it; a folder outside a repository with a remote needs `--source`.
 
 ```
 parameter.toml        the manifest

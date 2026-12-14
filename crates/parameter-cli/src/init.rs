@@ -25,10 +25,11 @@ pub fn init(out: &Out, path: &Path, about: &About) -> Result<bool, Failure> {
         )));
     }
     let title = title_of(path, about)?;
+    let source = source_of(path, about)?;
     fs::create_dir_all(path).map_err(|error| format!("{}: {error}", path.display()))?;
     let has_source = path.join("src").exists();
     let mut kept = Vec::new();
-    for (file, text) in files(&title) {
+    for (file, text) in files(&title, &source) {
         if path.join(file).exists() || (has_source && file.starts_with("src/")) {
             kept.push(file);
             continue;
@@ -38,7 +39,10 @@ pub fn init(out: &Out, path: &Path, about: &About) -> Result<bool, Failure> {
     if !path.join(LOCK).exists() {
         crate::lock::start(path)?;
     }
-    out.status("Created", &format!("course \"{title}\" in {}", path.display()));
+    out.status(
+        "Created",
+        &format!("course \"{title}\" in {}, from {source}", path.display()),
+    );
     if !kept.is_empty() {
         out.note(&format!(
             "kept what was already there: {}",
@@ -69,6 +73,37 @@ fn title_of(path: &Path, about: &About) -> Result<String, Failure> {
         .map(|title| title.trim().to_string())
         .filter(|title| !title.is_empty())
         .unwrap_or_else(|| title_from(&folder)))
+}
+
+/// The source from `--source`, or from the Git remote of the repository the
+/// folder is in. A course outside Git has to be given one: nothing else says
+/// where it will be fetched from.
+fn source_of(path: &Path, about: &About) -> Result<String, Failure> {
+    if let Some(source) = about.source.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        return Ok(source.to_string());
+    }
+    // The folder may not exist yet: ask the nearest folder that does, and
+    // add the rest of the way.
+    let absolute = std::path::absolute(path).map_err(|error| error.to_string())?;
+    let existing = absolute.ancestors().find(|dir| dir.is_dir()).unwrap_or(&absolute);
+    let rest: Vec<String> = absolute
+        .strip_prefix(existing)
+        .unwrap_or(Path::new(""))
+        .components()
+        .map(|part| part.as_os_str().to_string_lossy().to_string())
+        .collect();
+    match parameter_course::remote_source(existing) {
+        Some(remote) if rest.is_empty() => Ok(remote),
+        Some(remote) => Ok(format!("{remote}/{}", rest.join("/"))),
+        None => Err(Failure(format!(
+            "{} is not in a Git repository with a remote, so nothing says where the course will be fetched from. Give it with `--source`, such as `--source github.com/you/{}`",
+            path.display(),
+            absolute
+                .file_name()
+                .map(|name| name.to_string_lossy().to_string())
+                .unwrap_or_else(|| "course".into())
+        ))),
+    }
 }
 
 fn write(root: &Path, file: &str, text: &str) -> Result<(), Failure> {

@@ -1,0 +1,7 @@
+{
+  "about": "A source is an address without its scheme.",
+  "course": "course",
+  "error_in": [
+    "parameter.toml"
+  ]
+}

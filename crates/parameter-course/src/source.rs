@@ -1,38 +1,37 @@
-//! Where a course comes from, which is what identifies it.
+//! What a course's Git checkout says about it: the source its remote gives,
+//! and the commit it is at.
 //!
-//! A course in a Git checkout with a remote is identified by the repository
-//! and its folder in it: `github.com/someone/intervals`, or
-//! `github.com/parameter-org/parameter/examples/intervals`. A version is a
-//! tag, not part of the source. Any other course is identified by its folder.
-//!
-//! Nothing in the course's own files says where it comes from, so a fork is
-//! simply a new source and needs no edit. The checkout is read with
-//! gitoxide, as Git reads it, so no Git program is needed.
+//! A course names its own source in its manifest. The remote gives the source
+//! a course in a checkout should name: the repository and its folder in it,
+//! `github.com/someone/intervals` or
+//! `github.com/parameter-org/parameter/examples/intervals`. A new course is
+//! given it, and a checker warns when the two differ. The checkout is read
+//! with gitoxide, as Git reads it, so no Git program is needed.
 
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use gix::remote::Direction;
 
-/// Where the course in `root` comes from.
-pub fn source(root: &Path) -> String {
+/// The source the Git remote gives the course in `root`: the remote's
+/// address and the course's folder in the repository. `None` outside a
+/// checkout with a remote.
+pub fn remote_source(root: &Path) -> Option<String> {
     let root = fs::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
-    if let Some((checkout, remote)) = checkout(&root) {
-        let inside = root
-            .strip_prefix(&checkout)
-            .map(|path| {
-                path.components()
-                    .map(|part| part.as_os_str().to_string_lossy().to_string())
-                    .collect::<Vec<_>>()
-                    .join("/")
-            })
-            .unwrap_or_default();
-        if inside.is_empty() {
-            return remote;
-        }
-        return format!("{remote}/{inside}");
+    let (checkout, remote) = checkout(&root)?;
+    let inside = root
+        .strip_prefix(&checkout)
+        .map(|path| {
+            path.components()
+                .map(|part| part.as_os_str().to_string_lossy().to_string())
+                .collect::<Vec<_>>()
+                .join("/")
+        })
+        .unwrap_or_default();
+    if inside.is_empty() {
+        return Some(remote);
     }
-    root.to_string_lossy().to_string()
+    Some(format!("{remote}/{inside}"))
 }
 
 /// The checkout `root` is in, and its remote as a source: the remote named
@@ -125,22 +124,22 @@ mod tests {
     }
 
     #[test]
-    fn a_course_in_a_checkout_is_its_remote_and_its_folder() {
+    fn a_checkout_gives_its_remote_and_the_folder() {
         let root = repository(
             "source",
             "[remote \"upstream\"]\n\turl = https://github.com/a/b.git\n[remote \"origin\"]\n\turl = git@github.com:someone/music.git\n",
         );
         fs::create_dir_all(root.join("courses/intervals")).unwrap();
         assert_eq!(
-            source(&root.join("courses/intervals")),
-            "github.com/someone/music/courses/intervals"
+            remote_source(&root.join("courses/intervals")).as_deref(),
+            Some("github.com/someone/music/courses/intervals")
         );
-        assert_eq!(source(&root), "github.com/someone/music");
+        assert_eq!(remote_source(&root).as_deref(), Some("github.com/someone/music"));
         let _ = fs::remove_dir_all(&root);
-        // Not in a checkout: the folder itself.
+        // Not in a checkout: none.
         let alone = std::env::temp_dir().join(format!("parameter-alone-{}", std::process::id()));
         fs::create_dir_all(&alone).unwrap();
-        assert_eq!(source(&alone), fs::canonicalize(&alone).unwrap().to_string_lossy());
+        assert_eq!(remote_source(&alone), None);
         let _ = fs::remove_dir_all(&alone);
     }
 
@@ -152,7 +151,7 @@ mod tests {
             "config",
             "[url \"https://github.com/\"]\n\tinsteadOf = gh:\n[remote \"mine\"]\n\turl = \"gh:someone/music\" ; my fork\n[remote \"another\"]\n\turl = https://example.org/x/y\n",
         );
-        assert_eq!(source(&root), "github.com/someone/music");
+        assert_eq!(remote_source(&root).as_deref(), Some("github.com/someone/music"));
         let _ = fs::remove_dir_all(&root);
     }
 

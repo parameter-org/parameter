@@ -1,3 +1,4 @@
 [course]
+source = "example.com/course/invalid/import-a-package"
 title = "Import a package"
 parameter = "0.1"

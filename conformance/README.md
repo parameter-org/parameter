@@ -25,6 +25,7 @@ An implementation passes when it loads the course with no error, and what it fou
 | Field | Is |
 | --- | --- |
 | `parameter` | The manifest's `parameter`, the version of Parameter the course is written for, as written: `"0.1"`. |
+| `source` | The manifest's `source`. |
 | `title`, `description` | From the manifest. `description` is `""` when the manifest has none. |
 | `topics` | Every topic, in the course's [order](../docs/src/content/docs/spec/course.md#order). |
 | `moved` | The course's history from `parameter.lock`, oldest first: each record's `from` and `to`. Empty when the course has no `parameter.lock`. |
@@ -50,7 +51,7 @@ An implementation passes when it reads each question with no error, and grades e
 
 ## `log/<case>/`
 
-`case.json` has `about`, `course`, `source`, the source the course is identified by, `log`, the log's folder, `answers`, `lessons`, and `skipped`. An implementation passes when it reads every file of the folder and merges them as the specification says, and the answers and the lessons whose `course` is `source`, joined to the course, equal `answers` and `lessons`, in the specification's order and with every field they have, and it skipped `skipped` lines. Numbers compare as numbers.
+`case.json` has `about`, `course`, `log`, the log's folder, `answers`, `lessons`, and `skipped`. An implementation passes when it reads every file of the folder and merges them as the specification says, and the answers and the lessons whose `course` is the course's source, joined to the course, equal `answers` and `lessons`, in the specification's order and with every field they have, and it skipped `skipped` lines. Numbers compare as numbers.
 
 The cases cover merging the files of several sessions and devices, a sync tool's copy, a line cut short, other courses in the same log, files that are not part of the log, lines that are skipped, a kind from a later version, lessons, and joining lines to a course whose topics moved.
 

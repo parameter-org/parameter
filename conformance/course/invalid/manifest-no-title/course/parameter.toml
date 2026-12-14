@@ -1,2 +1,3 @@
 [course]
+source = "example.com/course/invalid/manifest-no-title"
 parameter = "0.1"

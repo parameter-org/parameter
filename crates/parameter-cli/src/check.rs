@@ -12,7 +12,7 @@
 use std::path::{Path, PathBuf};
 
 use parameter_compiler::{Addresses, build_course};
-use parameter_course::{Course, Diagnostic, FileKind, LOCK, Severity, load_course};
+use parameter_course::{Course, Diagnostic, FileKind, LOCK, MANIFEST, Severity, load_course};
 use serde::Serialize;
 
 use crate::report::{Out, plural, shown};
@@ -23,8 +23,9 @@ use crate::{Failure, Format, Select, select};
 struct Report {
     /// The course's title, when its manifest could be read.
     title: Option<String>,
-    /// Where the course comes from, which identifies it.
-    source: String,
+    /// Where the course comes from, which identifies it, when its manifest
+    /// could be read.
+    source: Option<String>,
     path: PathBuf,
     ok: bool,
     diagnostics: Vec<Diagnostic>,
@@ -85,9 +86,26 @@ fn check(dir: &Path) -> Report {
             path: Some(LOCK.into()),
         });
     }
+    let manifest = load_course(dir).ok();
+    // A course in a Git checkout usually names the address its remote gives.
+    // When it names another, it is a fork of that course, or a copied
+    // template whose source was never changed.
+    if let Some(manifest) = &manifest
+        && let Some(remote) = parameter_course::remote_source(dir)
+        && remote != manifest.source
+    {
+        diagnostics.push(Diagnostic {
+            severity: Severity::Warning,
+            message: format!(
+                "`source` is \"{}\", and the repository's remote gives \"{remote}\". A copy that is a course of its own writes `source = \"{remote}\"`; a fork that stays the same course keeps the original's",
+                manifest.source
+            ),
+            path: Some(MANIFEST.into()),
+        });
+    }
     let mut report = Report {
-        title: load_course(dir).ok().map(|manifest| manifest.title),
-        source: parameter_course::source(dir),
+        title: manifest.as_ref().map(|manifest| manifest.title.clone()),
+        source: manifest.map(|manifest| manifest.source),
         path: dir.to_path_buf(),
         ok: false,
         diagnostics,
