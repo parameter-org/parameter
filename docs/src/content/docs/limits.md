@@ -33,9 +33,9 @@ Everything on this page is not built. Other pages link here instead of saying "n
 
 | Not built | What there is now | What it would take |
 | --- | --- | --- |
-| **More kinds of line** | The log has answers, the lessons that were shown, and retractions. Revealing an answer without trying writes nothing. | A new `kind` for each, such as `reveal`; readers already pass over kinds they do not know, so one can be added in a minor version. |
-| **Combining old files** | Each player session writes a file of its own, so a log grows by a file or two a day. | A way for a device to combine its own closed files from past months into one, as `git gc` packs objects. Readers would not notice, since a line counts once. |
+| **More kinds of line** | The log has answers and the lessons that were shown. Revealing an answer without trying, or taking an answer back, writes nothing. | A new `kind` for each, such as `reveal` or `retraction`; readers already pass over kinds they do not know, so one can be added in a minor version. |
+| **Combining old files** | Each player session writes a file of its own, so a log grows by a file or two a day. | A way for a device to combine its own closed files into one, as `git gc` packs objects. Readers would not notice, since a line counts once. |
 | **Syncing without a sync tool** | A learner keeps the log on several devices by putting its folder where Dropbox, iCloud Drive, or Git keeps it. | A small optional protocol to send lines between devices, as a separate specification. The log's format would not change. |
-| **Erasing a course's history** | A retraction leaves a line out; the line stays in its file. | A command that rewrites the files without a course's lines, for a learner who wants them gone. |
+| **Erasing a course's history** | Nothing takes a line out of the log. | A command that rewrites the files without a course's lines, for a learner who wants them gone. |
 | **Sending answers to a learning management system** | The log is the learner's and stays on their devices. | An export to xAPI statements, which such systems read, made only when the learner asks. |
 

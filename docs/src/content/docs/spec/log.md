@@ -13,9 +13,8 @@ The log records what happened and nothing worked out from it. A memory, a due da
 
 A person has one log on each device, in a folder:
 
-1. `PARAMETER_LOG`, when it is set, is the folder.
-2. Otherwise, the `log` key of the config file, when it is there. A leading `~/` is the user's home folder.
-3. Otherwise, `log/` in Parameter's data folder.
+1. The `log` key of the config file, when it is there. A leading `~/` is the user's home folder.
+2. Otherwise, `log/` in Parameter's data folder.
 
 Each kind of file is where the platform keeps that kind: on Linux, by the [XDG Base Directory specification](https://specifications.freedesktop.org/basedir-spec/latest/), and on macOS and Windows, by their own conventions.
 
@@ -38,7 +37,7 @@ A player may offer to do that for them.
 
 ## The files
 
-The log is every file in the folder whose name ends in `.jsonl`. Files in folders inside it, and files with other names, are not part of it. A file is UTF-8 text of lines, each ending in a newline, and each line is one JSON object, whose `kind` says what it is: an [answer](#an-answer), a [lesson](#a-lesson), or a [retraction](#taking-a-line-back).
+The log is every file in the folder whose name ends in `.jsonl`. Files in folders inside it, and files with other names, are not part of it. A file is UTF-8 text of lines, each ending in a newline, and each line is one JSON object, whose `kind` says what it is: an [answer](#an-answer) or a [lesson](#a-lesson).
 
 **Each writer adds to a file of its own.** A writer is one player, running once on one device. When it starts, it names a new file:
 
@@ -46,7 +45,7 @@ The log is every file in the folder whose name ends in `.jsonl`. Files in folder
 019b3e2a-8c4d-7f61-9a2b-3c4d5e6f7a8b.jsonl
 ```
 
-Its name is a new [UUIDv7](https://www.rfc-editor.org/rfc/rfc9562#name-uuid-version-7), made when the file is started, so it says when, and two writers, on one device or many, never name the same file. A writer that is still running when the UTC month changes starts a new file. So no two writers ever add to one file, nothing is locked, and a file started in an earlier month than now never changes again. A sync tool only ever copies whole files from one device to another. A reader does not read anything from a file's name: the log is every `.jsonl` file in the folder, whatever it is called.
+Its name is a new [UUIDv7](https://www.rfc-editor.org/rfc/rfc9562#name-uuid-version-7), so two writers, on one device or many, never name the same file. So no two writers ever add to one file, nothing is locked, and a file never changes again once its writer stops. A sync tool only ever copies whole files from one device to another. A reader does not read anything from a file's name: the log is every `.jsonl` file in the folder, whatever it is called.
 
 A writer adds a whole line, ending in a newline, and makes sure it is on disk before it says the line was recorded. It never changes or removes a line. A player that has only a few lines to write, such as a quiz on a website, may start a new file for each sitting.
 
@@ -94,16 +93,6 @@ A lesson that was shown to the learner:
 
 A player writes a lesson when the learner leaves it, so that it knows how long it was shown. Writing lessons is optional: a player that does not show lessons, or does not record them, writes none, and a player that reads the log works from answers alone when there are no lessons.
 
-## Taking a line back
-
-A **retraction** takes back an earlier line, such as an answer given by mistake:
-
-```
-{"kind":"retraction","id":"019b3e2b-…","at":1765400060,"retracts":"019b3e2a-8c4d-7f61-9a2b-3c4d5e6f7a8b","player":"para"}
-```
-
-It has `kind`, `"retraction"`, an `id`, an `at`, and `retracts`, the id of the line it takes back, and it may have a `player`. The line stays in its file, and every reader leaves it out. A retraction counts wherever it is, in any file, before or after the line. To remove a line from the files themselves, such as to erase a course's history, a learner rewrites the files with a tool of their own: the log is theirs.
-
 ## Reading
 
 A reader reads every file of the log, and merges them:
@@ -113,7 +102,6 @@ A reader reads every file of the log, and merges them:
 3. A line whose `kind` this reader does not know is from a later version, and is passed over without complaint.
 4. A line that is not one of the kinds it says, such as one with no `kind`, a field missing, a `score` outside 0 to 1, a negative `duration`, or an `effort` that is not `hard` or `easy`, is skipped, and the rest of the log is read. A reader may report how many it skipped. One bad line never hides a learner's history.
 5. Each line counts once: two lines with the same `id`, such as a file and a sync tool's copy of it, are one line.
-6. A line a retraction names is left out.
 
 Answers, and lessons, are in the order of `(at, id)`: by time, and lines from the same second by id.
 

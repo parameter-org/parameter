@@ -3,5 +3,3 @@
 {"kind": "lesson", "id": "l03", "at": 3, "course": "example.com/sums", "topic": "gone"}
 {"kind": "lesson", "id": "l04", "at": 4, "course": "example.com/algebra", "topic": "early"}
 {"kind": "answer", "id": "l05", "at": 5, "course": "example.com/sums", "question": "both/one", "score": 1, "passed": true}
-{"kind": "lesson", "id": "l06", "at": 6, "course": "example.com/sums", "topic": "both"}
-{"kind": "retraction", "id": "l07", "at": 7, "retracts": "l06"}

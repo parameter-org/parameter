@@ -20,7 +20,6 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use parameter_course::{Course, Error};
 use serde::{Deserialize, Serialize};
@@ -100,24 +99,12 @@ pub struct Lesson {
     pub player: Option<String>,
 }
 
-/// A line that takes back an earlier line, such as an answer given by
-/// mistake. The line stays in its file; every reader leaves it out.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-struct Retraction {
-    id: String,
-    at: u64,
-    retracts: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    player: Option<String>,
-}
-
 /// A line of the log, as it is written: its `kind`, then its fields.
 #[derive(Serialize)]
 #[serde(tag = "kind", rename_all = "lowercase")]
 enum Line<'a> {
     Answer(&'a Answer),
     Lesson(&'a Lesson),
-    Retraction(&'a Retraction),
 }
 
 /// What names a file as it was shown, in the log: the first 16 hexadecimal
@@ -224,13 +211,10 @@ impl Home {
         self.config.join(CONFIG)
     }
 
-    /// The log's folder: `PARAMETER_LOG` when it is set, then the config
-    /// file's `log`, and otherwise `log/` in this home's data. A leading `~/`
-    /// in the config file is the user's home folder.
+    /// The log's folder: the config file's `log`, or else `log/` in this
+    /// home's data. A leading `~/` in the config file is the user's home
+    /// folder.
     pub fn log_dir(&self) -> Result<PathBuf, Error> {
-        if let Some(dir) = std::env::var_os("PARAMETER_LOG").filter(|dir| !dir.is_empty()) {
-            return Ok(PathBuf::from(dir));
-        }
         let path = self.config_file();
         if path.is_file() {
             let text = fs::read_to_string(&path).map_err(|error| err(format!("{}: {error}", path.display())))?;
@@ -250,40 +234,24 @@ impl Home {
 /// Adds answers to the log, in a file of its own.
 ///
 /// A writer is one session of one player. Its file is named `<id>.jsonl`,
-/// where the id is a UUIDv7 made when the file is started, so no other writer
-/// ever adds to it. It starts a file when it
-/// starts, and another when the UTC month changes, so a file started in a
-/// past month never changes again. Nothing is locked.
+/// where the id is a UUIDv7 made when the writer is, so no other writer ever
+/// adds to it, and once the session ends it never changes again. Nothing is
+/// locked.
 #[derive(Debug)]
 pub struct Writer {
-    dir: PathBuf,
-    player: String,
-    file: Mutex<Current>,
-}
-
-/// The file a writer is adding to.
-#[derive(Debug)]
-struct Current {
-    /// The UTC month it is for.
-    month: (i64, u32),
     path: PathBuf,
+    player: String,
     /// Open once the first line is written.
-    file: Option<File>,
+    file: Mutex<Option<File>>,
 }
 
 impl Writer {
     /// A writer for `player`, a short name such as `para`.
     pub fn new(dir: impl Into<PathBuf>, player: &str) -> Self {
-        let dir = dir.into();
-        let file = Mutex::new(Current {
-            month: year_month(now()),
-            path: file_path(&dir),
-            file: None,
-        });
         Self {
-            dir,
+            path: dir.into().join(format!("{}.jsonl", uuid::Uuid::now_v7())),
             player: player.to_string(),
-            file,
+            file: Mutex::new(None),
         }
     }
 
@@ -314,46 +282,29 @@ impl Writer {
         Ok(lesson)
     }
 
-    /// Take back the line with id `line`.
-    pub fn retract(&self, line: &str, at: u64) -> Result<(), Error> {
-        let retraction = Retraction {
-            id: new_id(),
-            at,
-            retracts: line.to_string(),
-            player: Some(self.player.clone()),
-        };
-        self.append(&Line::Retraction(&retraction))
-    }
-
-    /// The file this writer is adding to.
-    pub fn path(&self) -> PathBuf {
-        self.current().path.clone()
-    }
-
-    fn current(&self) -> std::sync::MutexGuard<'_, Current> {
-        self.file.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    /// The file this writer adds to.
+    pub fn path(&self) -> &Path {
+        &self.path
     }
 
     /// Add one line, whole, and wait until it is on disk.
     fn append(&self, line: &Line<'_>) -> Result<(), Error> {
         let line = serde_json::to_string(line).map_err(|error| err(error.to_string()))?;
-        let month = year_month(now());
-        let mut current = self.current();
-        if current.month != month {
-            *current = Current {
-                month,
-                path: file_path(&self.dir),
-                file: None,
-            };
+        let fail = |error: std::io::Error| err(format!("{}: {error}", self.path.display()));
+        let mut open = self.file.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        if open.is_none() {
+            if let Some(dir) = self.path.parent() {
+                fs::create_dir_all(dir).map_err(fail)?;
+            }
+            *open = Some(
+                OpenOptions::new()
+                    .append(true)
+                    .create(true)
+                    .open(&self.path)
+                    .map_err(fail)?,
+            );
         }
-        let path = current.path.clone();
-        let fail = |error: std::io::Error| err(format!("{}: {error}", path.display()));
-        if current.file.is_none() {
-            fs::create_dir_all(&self.dir).map_err(|error| err(format!("{}: {error}", self.dir.display())))?;
-            let file = OpenOptions::new().append(true).create(true).open(&path).map_err(fail)?;
-            current.file = Some(file);
-        }
-        let Some(file) = current.file.as_mut() else {
+        let Some(file) = open.as_mut() else {
             return Err(err("the log file is not open"));
         };
         let mut text = String::with_capacity(line.len() + 1);
@@ -365,32 +316,9 @@ impl Writer {
     }
 }
 
-/// A new file's path: a UUIDv7, which says when it was started.
-fn file_path(dir: &Path) -> PathBuf {
-    dir.join(format!("{}.jsonl", uuid::Uuid::now_v7()))
-}
-
 /// A new answer's id: a UUIDv7, which sorts by time.
 pub fn new_id() -> String {
     uuid::Uuid::now_v7().to_string()
-}
-
-fn now() -> u64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs())
-}
-
-/// The UTC year and month of a Unix time.
-fn year_month(secs: u64) -> (i64, u32) {
-    // Howard Hinnant's days-to-civil.
-    let days = (secs / 86_400) as i64 + 719_468;
-    let era = days.div_euclid(146_097);
-    let day = days.rem_euclid(146_097);
-    let year_of_era = (day - day / 1_460 + day / 36_524 - day / 146_096) / 365;
-    let day_of_year = day - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
-    let mp = (5 * day_of_year + 2) / 153;
-    let month = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
-    let year = year_of_era + era * 400 + i64::from(month <= 2);
-    (year, month)
 }
 
 /// A line of the log that was not read, and why. It stays in its file.
@@ -409,7 +337,6 @@ pub struct Log {
     read: BTreeMap<String, (u64, usize)>,
     answers: BTreeMap<String, Answer>,
     lessons: BTreeMap<String, Lesson>,
-    retracted: BTreeSet<String>,
     problems: Vec<Problem>,
 }
 
@@ -445,18 +372,17 @@ impl Log {
                 let length = fs::metadata(path).map_or(0, |meta| meta.len());
                 self.read.get(name).is_some_and(|(offset, _)| length < *offset)
             });
-        let before = (self.answers.len(), self.lessons.len(), self.retracted.len());
+        let before = (self.answers.len(), self.lessons.len());
         if rewritten {
             self.read.clear();
             self.answers.clear();
             self.lessons.clear();
-            self.retracted.clear();
             self.problems.clear();
         }
         for (name, path) in files {
             self.read_file(&name, &path)?;
         }
-        Ok(rewritten || before != (self.answers.len(), self.lessons.len(), self.retracted.len()))
+        Ok(rewritten || before != (self.answers.len(), self.lessons.len()))
     }
 
     fn read_file(&mut self, name: &str, path: &Path) -> Result<(), Error> {
@@ -489,9 +415,6 @@ impl Log {
                 Ok(Parsed::Lesson(lesson)) => {
                     self.lessons.entry(lesson.id.clone()).or_insert(lesson);
                 }
-                Ok(Parsed::Retraction(retraction)) => {
-                    self.retracted.insert(retraction.retracts);
-                }
                 Ok(Parsed::Later) => {}
                 Err(message) => self.problems.push(Problem {
                     file: name.to_string(),
@@ -505,14 +428,9 @@ impl Log {
         Ok(())
     }
 
-    /// Every answer, once, leaving out the ones taken back, by time and then
-    /// by id.
+    /// Every answer, once, by time and then by id.
     pub fn answers(&self) -> Vec<&Answer> {
-        let mut answers: Vec<&Answer> = self
-            .answers
-            .values()
-            .filter(|answer| !self.retracted.contains(&answer.id))
-            .collect();
+        let mut answers: Vec<&Answer> = self.answers.values().collect();
         answers.sort_by(|left, right| left.at.cmp(&right.at).then_with(|| left.id.cmp(&right.id)));
         answers
     }
@@ -526,14 +444,9 @@ impl Log {
             .collect()
     }
 
-    /// Every lesson shown, once, leaving out the ones taken back, by time and
-    /// then by id.
+    /// Every lesson shown, once, by time and then by id.
     pub fn lessons(&self) -> Vec<&Lesson> {
-        let mut lessons: Vec<&Lesson> = self
-            .lessons
-            .values()
-            .filter(|lesson| !self.retracted.contains(&lesson.id))
-            .collect();
+        let mut lessons: Vec<&Lesson> = self.lessons.values().collect();
         lessons.sort_by(|left, right| left.at.cmp(&right.at).then_with(|| left.id.cmp(&right.id)));
         lessons
     }
@@ -571,7 +484,6 @@ impl Log {
 enum Parsed {
     Answer(Answer),
     Lesson(Lesson),
-    Retraction(Retraction),
     /// A kind from a later version.
     Later,
 }
@@ -598,11 +510,6 @@ fn read_line(line: &str) -> Result<Parsed, String> {
                 serde_json::from_value(value).map_err(|error| format!("it is not a lesson: {error}"))?;
             lesson.check()?;
             Ok(Parsed::Lesson(lesson))
-        }
-        "retraction" => {
-            let retraction: Retraction =
-                serde_json::from_value(value).map_err(|error| format!("it is not a retraction: {error}"))?;
-            Ok(Parsed::Retraction(retraction))
         }
         _ => Ok(Parsed::Later),
     }
@@ -723,21 +630,6 @@ mod tests {
     }
 
     #[test]
-    fn a_new_month_starts_a_new_file() {
-        let dir = scratch("month");
-        let writer = Writer::new(&dir, "test");
-        writer.answer(answer("a/q", 1)).unwrap();
-        let first = writer.path();
-        // As if the first file was started last month.
-        writer.current().month = (2000, 1);
-        writer.answer(answer("a/q", 2)).unwrap();
-        assert_ne!(writer.path(), first);
-        assert_eq!(fs::read_to_string(&first).unwrap().lines().count(), 1);
-        assert_eq!(Log::open(&dir).unwrap().answers().len(), 2);
-        let _ = fs::remove_dir_all(&dir);
-    }
-
-    #[test]
     fn two_sessions_on_one_device_never_share_a_file() {
         let dir = scratch("sessions");
         let one = Writer::new(&dir, "para");
@@ -761,17 +653,6 @@ mod tests {
         fs::copy(laptop.path(), dir.join("laptop1 (conflicted copy).jsonl")).unwrap();
         let log = Log::open(&dir).unwrap();
         assert_eq!(log.answers(), vec![&second, &first]);
-        let _ = fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn a_retraction_takes_an_answer_back_wherever_it_is() {
-        let dir = scratch("retract");
-        let laptop = Writer::new(&dir, "test");
-        let phone = Writer::new(&dir, "test");
-        let wrong = laptop.answer(answer("a/q", 10)).unwrap();
-        phone.retract(&wrong.id, 11).unwrap();
-        assert!(Log::open(&dir).unwrap().answers().is_empty());
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -832,7 +713,7 @@ mod tests {
         let dir = scratch("bad");
         fs::create_dir_all(&dir).unwrap();
         fs::write(
-            dir.join("x1234-2026-01-abcd.jsonl"),
+            dir.join("bad.jsonl"),
             [
                 r#"{"kind":"answer","id":"a","at":1,"course":"c","question":"a/q","score":1.5,"passed":true}"#,
                 r#"{"kind":"answer","id":"b","at":1,"course":"c","question":"a/q","score":1,"passed":true,"effort":"medium"}"#,
@@ -854,7 +735,7 @@ mod tests {
     }
 
     #[test]
-    fn a_lesson_is_logged_joined_and_taken_back_like_an_answer() {
+    fn a_lesson_is_logged_and_read_like_an_answer() {
         let dir = scratch("lesson");
         let writer = Writer::new(&dir, "test");
         let shown = writer
@@ -874,8 +755,6 @@ mod tests {
         let log = Log::open(&dir).unwrap();
         assert_eq!(log.lessons_of("example.com/sums"), vec![shown.clone()]);
         assert!(log.answers().is_empty());
-        writer.retract(&shown.id, 6).unwrap();
-        assert!(Log::open(&dir).unwrap().lessons().is_empty());
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -884,7 +763,7 @@ mod tests {
         let dir = scratch("kinds");
         fs::create_dir_all(&dir).unwrap();
         fs::write(
-            dir.join("x1234-2026-01-abcd.jsonl"),
+            dir.join("bad.jsonl"),
             concat!(
                 r#"{"kind":"bookmark","id":"a","at":1,"course":"c","topic":"t"}"#,
                 "\n",
@@ -907,23 +786,13 @@ mod tests {
     }
 
     #[test]
-    fn the_month_is_utc() {
-        assert_eq!(year_month(0), (1970, 1));
-        assert_eq!(year_month(1_765_400_000), (2025, 12));
-        assert_eq!(year_month(1_709_251_199), (2024, 2));
-        assert_eq!(year_month(1_709_251_200), (2024, 3));
-    }
-
-    #[test]
     fn home_finds_the_log() {
         let dir = scratch("home");
         let home = Home::at(&dir);
-        if std::env::var_os("PARAMETER_LOG").is_none() {
-            assert_eq!(home.log_dir().unwrap(), dir.join("log"));
-            fs::create_dir_all(&dir).unwrap();
-            fs::write(home.config_file(), "log = \"/elsewhere/log\"\n").unwrap();
-            assert_eq!(home.log_dir().unwrap(), PathBuf::from("/elsewhere/log"));
-        }
+        assert_eq!(home.log_dir().unwrap(), dir.join("log"));
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(home.config_file(), "log = \"/elsewhere/log\"\n").unwrap();
+        assert_eq!(home.log_dir().unwrap(), PathBuf::from("/elsewhere/log"));
         let _ = fs::remove_dir_all(&dir);
     }
 
