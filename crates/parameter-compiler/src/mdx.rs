@@ -552,7 +552,10 @@ mod tests {
         let code = compile_mdx("A claim.[^1]\n\n[^1]: The source.\n\n    > [!TIP]\n    > In a footnote.\n\n> [!NOTE]\n> In the body.\n\n> Plain.\n").unwrap();
         let note = code.find("markdown-alert-note").unwrap();
         let tip = code.find("markdown-alert-tip").unwrap();
-        assert!(note < tip && code.find("In the body").unwrap() > note && code.find("In a footnote").unwrap() > tip, "{code}");
+        assert!(
+            note < tip && code.find("In the body").unwrap() > note && code.find("In a footnote").unwrap() > tip,
+            "{code}"
+        );
     }
 
     #[test]
