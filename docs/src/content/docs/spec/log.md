@@ -23,9 +23,8 @@ Each kind of file is where the platform keeps that kind: on Linux, by the [XDG B
 | --- | --- | --- | --- |
 | The log | `~/Library/Application Support/Parameter/log/` | `$XDG_DATA_HOME/parameter/log/`, usually `~/.local/share/parameter/log/` | `%LOCALAPPDATA%\Parameter\log\` |
 | The config file, `config.toml` | `~/Library/Application Support/Parameter/` | `$XDG_CONFIG_HOME/parameter/`, usually `~/.config/parameter/` | `%APPDATA%\Parameter\` |
-| The device's id, `device` | `~/Library/Application Support/Parameter/` | `$XDG_STATE_HOME/parameter/`, usually `~/.local/state/parameter/` | `%LOCALAPPDATA%\Parameter\` |
 
-On Windows the log and the device's id are local, so they do not roam between machines with a user's profile; the config file roams. `PARAMETER_HOME`, when it is set, is one folder that holds all three, as a test or a portable setup uses.
+On Windows the log is local, so it does not roam between machines with a user's profile; the config file roams. `PARAMETER_HOME`, when it is set, is one folder that holds both, as a test or a portable setup uses.
 
 Every player on a device uses that folder, so they share one log. To keep a log on several devices, a learner puts the folder where a sync tool keeps it, such as Dropbox, iCloud Drive, or a Git repository, and says so in the config file:
 
@@ -33,7 +32,7 @@ Every player on a device uses that folder, so they share one log. To keep a log 
 log = "~/Dropbox/parameter/log"
 ```
 
-A player may offer to do that for them. The device's id is a random [UUID](https://www.rfc-editor.org/rfc/rfc9562) (version 4), written in lowercase with hyphens, made the first time a player needs it. It is kept apart from the log, which may be synced, so each device keeps its own. A `device` file that does not hold one is given a new one.
+A player may offer to do that for them.
 
 **A sandboxed player**, such as one from the Mac App Store or on iOS, cannot reach these folders on its own. It asks the learner to choose the log's folder once, keeps the permission to it, and uses that folder; it does not start a log of its own in its container without saying so, since the learner's answers would then be kept from every other player.
 
@@ -44,11 +43,10 @@ The log is every file in the folder whose name ends in `.jsonl`. Files in folder
 **Each writer adds to a file of its own.** A writer is one player, running once on one device. When it starts, it names a new file:
 
 ```
-<device>-<file>.jsonl
-5f0c6b1e-3d2a-4c8e-9b7a-1e2d3c4b5a69-019b3e2a-8c4d-7f61-9a2b-3c4d5e6f7a8b.jsonl
+019b3e2a-8c4d-7f61-9a2b-3c4d5e6f7a8b.jsonl
 ```
 
-`<device>` is the device's id, and `<file>` is a new [UUIDv7](https://www.rfc-editor.org/rfc/rfc9562#name-uuid-version-7), made when the file is started, so it says when, and two writers never name the same file. A writer that is still running when the UTC month changes starts a new file. So no two writers ever add to one file, nothing is locked, and a file started in an earlier month than now never changes again. A sync tool only ever copies whole files from one device to another. A reader does not read anything from a file's name: the log is every `.jsonl` file in the folder, whatever it is called.
+Its name is a new [UUIDv7](https://www.rfc-editor.org/rfc/rfc9562#name-uuid-version-7), made when the file is started, so it says when, and two writers, on one device or many, never name the same file. A writer that is still running when the UTC month changes starts a new file. So no two writers ever add to one file, nothing is locked, and a file started in an earlier month than now never changes again. A sync tool only ever copies whole files from one device to another. A reader does not read anything from a file's name: the log is every `.jsonl` file in the folder, whatever it is called.
 
 A writer adds a whole line, ending in a newline, and makes sure it is on disk before it says the line was recorded. It never changes or removes a line. A player that has only a few lines to write, such as a quiz on a website, may start a new file for each sitting.
 

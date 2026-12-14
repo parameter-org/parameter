@@ -171,18 +171,15 @@ impl Answer {
 /// | --- | --- | --- | --- |
 /// | the log | `~/Library/Application Support/Parameter/log` | `~/.local/share/parameter/log` | `%LOCALAPPDATA%\Parameter\log` |
 /// | `config.toml` | `~/Library/Application Support/Parameter` | `~/.config/parameter` | `%APPDATA%\Parameter` |
-/// | the device id | `~/Library/Application Support/Parameter` | `~/.local/state/parameter` | `%LOCALAPPDATA%\Parameter` |
 ///
-/// On Linux each honours its XDG variable. The log and the device id are
-/// local on Windows, so they do not roam between machines with a profile;
-/// the config roams. `PARAMETER_HOME` puts all three in one folder.
+/// On Linux each honours its XDG variable. The log is local on Windows, so it
+/// does not roam between machines with a profile; the config roams.
+/// `PARAMETER_HOME` puts both in one folder.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Home {
     /// The log is in `log/` here.
     data: PathBuf,
     config: PathBuf,
-    /// The device id is here.
-    state: PathBuf,
 }
 
 /// The config file in [`Home`]. Its `log` key moves the log elsewhere, such
@@ -210,9 +207,7 @@ impl Home {
         let missing = || err("there is no home folder to keep the log in. Set PARAMETER_HOME");
         let data = dirs::data_local_dir().ok_or_else(missing)?.join(name);
         let config = dirs::config_dir().ok_or_else(missing)?.join(name);
-        // Only Linux has a place for state; elsewhere it is local data.
-        let state = dirs::state_dir().map_or_else(|| data.clone(), |dir| dir.join(name));
-        Ok(Self { data, config, state })
+        Ok(Self { data, config })
     }
 
     /// A home with everything in `dir`, as a test or a self-check uses.
@@ -220,8 +215,7 @@ impl Home {
         let dir = dir.into();
         Self {
             data: dir.clone(),
-            config: dir.clone(),
-            state: dir,
+            config: dir,
         }
     }
 
@@ -251,41 +245,18 @@ impl Home {
         }
         Ok(self.data.join("log"))
     }
-
-    /// This device's id: a random UUID, made the first time it is asked for,
-    /// and kept apart from the log, which may be synced, so each device keeps
-    /// its own. A file that does not hold one is given a new one.
-    pub fn device(&self) -> Result<String, Error> {
-        let path = self.state.join("device");
-        if let Ok(text) = fs::read_to_string(&path) {
-            let id = text.trim();
-            if is_uuid(id) {
-                return Ok(id.to_string());
-            }
-        }
-        let id = uuid::Uuid::new_v4().to_string();
-        fs::create_dir_all(&self.state).map_err(|error| err(format!("{}: {error}", self.state.display())))?;
-        fs::write(&path, format!("{id}\n")).map_err(|error| err(format!("{}: {error}", path.display())))?;
-        Ok(id)
-    }
-}
-
-/// A UUID as the log writes one: lowercase, with hyphens.
-fn is_uuid(id: &str) -> bool {
-    uuid::Uuid::try_parse(id).is_ok_and(|parsed| parsed.hyphenated().to_string() == id)
 }
 
 /// Adds answers to the log, in a file of its own.
 ///
-/// A writer is one session of one player. Its file is named
-/// `<device>-<file>.jsonl`, where `<file>` is a UUIDv7 made when the file is
-/// started, so no other writer ever adds to it. It starts a file when it
+/// A writer is one session of one player. Its file is named `<id>.jsonl`,
+/// where the id is a UUIDv7 made when the file is started, so no other writer
+/// ever adds to it. It starts a file when it
 /// starts, and another when the UTC month changes, so a file started in a
 /// past month never changes again. Nothing is locked.
 #[derive(Debug)]
 pub struct Writer {
     dir: PathBuf,
-    device: String,
     player: String,
     file: Mutex<Current>,
 }
@@ -301,24 +272,19 @@ struct Current {
 }
 
 impl Writer {
-    /// A writer for `player`, a short name such as `para`, on `device`, a
-    /// UUID such as [`Home::device`] gives.
-    pub fn new(dir: impl Into<PathBuf>, device: &str, player: &str) -> Result<Self, Error> {
-        if !is_uuid(device) {
-            return Err(err(format!("`{device}` is not a device id: a UUID, in lowercase")));
-        }
+    /// A writer for `player`, a short name such as `para`.
+    pub fn new(dir: impl Into<PathBuf>, player: &str) -> Self {
         let dir = dir.into();
         let file = Mutex::new(Current {
             month: year_month(now()),
-            path: file_path(&dir, device),
+            path: file_path(&dir),
             file: None,
         });
-        Ok(Self {
+        Self {
             dir,
-            device: device.to_string(),
             player: player.to_string(),
             file,
-        })
+        }
     }
 
     /// Add an answer. Its `id` and `player` are filled in here when they are
@@ -376,7 +342,7 @@ impl Writer {
         if current.month != month {
             *current = Current {
                 month,
-                path: file_path(&self.dir, &self.device),
+                path: file_path(&self.dir),
                 file: None,
             };
         }
@@ -399,9 +365,9 @@ impl Writer {
     }
 }
 
-/// A new file's path: the device, and a UUIDv7 that says when it was started.
-fn file_path(dir: &Path, device: &str) -> PathBuf {
-    dir.join(format!("{device}-{}.jsonl", uuid::Uuid::now_v7()))
+/// A new file's path: a UUIDv7, which says when it was started.
+fn file_path(dir: &Path) -> PathBuf {
+    dir.join(format!("{}.jsonl", uuid::Uuid::now_v7()))
 }
 
 /// A new answer's id: a UUIDv7, which sorts by time.
@@ -718,9 +684,6 @@ pub fn resolve(course: &Course, logged: &str) -> Vec<String> {
 mod tests {
     use super::*;
 
-    const LAPTOP: &str = "0b6f6a42-8c1e-4d2a-9f3b-5e7d1c2a4b60";
-    const PHONE: &str = "3c9e2f71-5a4b-4e8d-a1c6-7b2d9e0f8a13";
-
     fn scratch(tag: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!("parameter-log-{tag}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
@@ -747,27 +710,22 @@ mod tests {
     #[test]
     fn an_answer_reads_back_as_it_was_written() {
         let dir = scratch("roundtrip");
-        let writer = Writer::new(&dir, LAPTOP, "test").unwrap();
+        let writer = Writer::new(&dir, "test");
         let written = writer.answer(answer("a/q", 1)).unwrap();
         assert_eq!(written.id.len(), 36);
         assert_eq!(written.player.as_deref(), Some("test"));
         assert_eq!(Log::open(&dir).unwrap().answers(), vec![&written]);
-        // `<device>-<file>.jsonl`, where the file's id is a UUIDv7.
+        // `<id>.jsonl`, where the id is a UUIDv7.
         let name = writer.path().file_name().unwrap().to_str().unwrap().to_string();
-        let file = name
-            .strip_prefix(&format!("{LAPTOP}-"))
-            .unwrap()
-            .strip_suffix(".jsonl")
-            .unwrap();
-        assert_eq!(uuid::Uuid::try_parse(file).unwrap().get_version_num(), 7);
-        assert!(Writer::new(&dir, "laptop1", "test").is_err());
+        let id = name.strip_suffix(".jsonl").unwrap();
+        assert_eq!(uuid::Uuid::try_parse(id).unwrap().get_version_num(), 7);
         let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn a_new_month_starts_a_new_file() {
         let dir = scratch("month");
-        let writer = Writer::new(&dir, LAPTOP, "test").unwrap();
+        let writer = Writer::new(&dir, "test");
         writer.answer(answer("a/q", 1)).unwrap();
         let first = writer.path();
         // As if the first file was started last month.
@@ -782,8 +740,8 @@ mod tests {
     #[test]
     fn two_sessions_on_one_device_never_share_a_file() {
         let dir = scratch("sessions");
-        let one = Writer::new(&dir, LAPTOP, "para").unwrap();
-        let two = Writer::new(&dir, LAPTOP, "para").unwrap();
+        let one = Writer::new(&dir, "para");
+        let two = Writer::new(&dir, "para");
         assert_ne!(one.path(), two.path());
         one.answer(answer("a/q", 1)).unwrap();
         two.answer(answer("a/q", 2)).unwrap();
@@ -795,8 +753,8 @@ mod tests {
     #[test]
     fn devices_merge_and_a_copy_counts_once() {
         let dir = scratch("merge");
-        let laptop = Writer::new(&dir, LAPTOP, "test").unwrap();
-        let phone = Writer::new(&dir, PHONE, "test").unwrap();
+        let laptop = Writer::new(&dir, "test");
+        let phone = Writer::new(&dir, "test");
         let first = laptop.answer(answer("a/q", 10)).unwrap();
         let second = phone.answer(answer("a/q", 5)).unwrap();
         // A sync tool's conflicted copy of the laptop's file.
@@ -809,8 +767,8 @@ mod tests {
     #[test]
     fn a_retraction_takes_an_answer_back_wherever_it_is() {
         let dir = scratch("retract");
-        let laptop = Writer::new(&dir, LAPTOP, "test").unwrap();
-        let phone = Writer::new(&dir, PHONE, "test").unwrap();
+        let laptop = Writer::new(&dir, "test");
+        let phone = Writer::new(&dir, "test");
         let wrong = laptop.answer(answer("a/q", 10)).unwrap();
         phone.retract(&wrong.id, 11).unwrap();
         assert!(Log::open(&dir).unwrap().answers().is_empty());
@@ -820,8 +778,8 @@ mod tests {
     #[test]
     fn refreshing_reads_only_what_another_player_added() {
         let dir = scratch("refresh");
-        let one = Writer::new(&dir, LAPTOP, "one").unwrap();
-        let two = Writer::new(&dir, LAPTOP, "two").unwrap();
+        let one = Writer::new(&dir, "one");
+        let two = Writer::new(&dir, "two");
         let mut log = Log::open(&dir).unwrap();
         let mine = one.answer(answer("a/q", 1)).unwrap();
         log.insert(mine.clone());
@@ -836,7 +794,7 @@ mod tests {
     #[test]
     fn a_line_cut_short_is_left_until_it_is_ended() {
         let dir = scratch("torn");
-        let writer = Writer::new(&dir, LAPTOP, "test").unwrap();
+        let writer = Writer::new(&dir, "test");
         let first = writer.answer(answer("a/q", 1)).unwrap();
         let mut file = OpenOptions::new().append(true).open(writer.path()).unwrap();
         file.write_all(br#"{"id":"cut","at":2,"cou"#).unwrap();
@@ -853,7 +811,7 @@ mod tests {
             .map(|n| {
                 let dir = dir.clone();
                 std::thread::spawn(move || {
-                    let writer = Writer::new(&dir, LAPTOP, &format!("p{n}")).unwrap();
+                    let writer = Writer::new(&dir, &format!("p{n}"));
                     for at in 0..50 {
                         writer.answer(answer("a/q", at)).unwrap();
                     }
@@ -898,7 +856,7 @@ mod tests {
     #[test]
     fn a_lesson_is_logged_joined_and_taken_back_like_an_answer() {
         let dir = scratch("lesson");
-        let writer = Writer::new(&dir, LAPTOP, "test").unwrap();
+        let writer = Writer::new(&dir, "test");
         let shown = writer
             .lesson(Lesson {
                 id: String::new(),
@@ -957,7 +915,7 @@ mod tests {
     }
 
     #[test]
-    fn home_finds_the_log_and_keeps_a_device_id() {
+    fn home_finds_the_log() {
         let dir = scratch("home");
         let home = Home::at(&dir);
         if std::env::var_os("PARAMETER_LOG").is_none() {
@@ -966,9 +924,6 @@ mod tests {
             fs::write(home.config_file(), "log = \"/elsewhere/log\"\n").unwrap();
             assert_eq!(home.log_dir().unwrap(), PathBuf::from("/elsewhere/log"));
         }
-        let device = home.device().unwrap();
-        assert!(is_uuid(&device));
-        assert_eq!(home.device().unwrap(), device);
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -985,7 +940,6 @@ mod tests {
         } else if cfg!(windows) {
             assert!(shown(&home.data).contains("AppData/Local/Parameter"));
             assert!(shown(&home.config).contains("AppData/Roaming/Parameter"));
-            assert_eq!(home.state, home.data);
         } else {
             assert!(shown(&home.data).ends_with("parameter"));
             assert_ne!(home.config, home.data);
